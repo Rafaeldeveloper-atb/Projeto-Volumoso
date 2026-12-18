@@ -1,0 +1,86 @@
+// Camada de dados: reenvio do mesmo bip (uid), estado ilegível, colunas da planilha, aparelhos conectados.
+'use strict';
+const {criarGoogle, scriptLocal, clienteDe, abaDe} = require('./gas/google');
+
+let ok = 0, falhas = 0;
+const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, JSON.stringify(got).slice(0, 300)); } };
+const Z = (i, n) => `{"id":${i},"name":"${n}"}`;
+const RUA3B = Z(778754, 'SR1-3-1-5'), RUA4B = Z(778756, 'SR1-3-1-7'), RUA7B = Z(778762, 'SR1-3-1-13');
+
+function novo() {
+  const google = criarGoogle(), ctx = scriptLocal(google);
+  ctx.doGet({parameter: {}});
+  return {google, ctx, api: clienteDe(ctx, google.props.get('CHAVE'))};
+}
+
+// ---------- reenvio do mesmo bip: devolve o que já foi feito, sem gravar de novo ----------
+let {google, ctx, api} = novo();
+const D = {dev: 'C1', nome: 'Coletor 1'};
+const a = api('stage', Object.assign({raw: 'VC5', zona: RUA3B, uid: 'b1'}, D));
+const b = api('stage', Object.assign({raw: 'VC5', zona: RUA3B, uid: 'b1'}, D));
+chk('reenvio de stage: mesma mensagem e mesmo evento', b.status === 'ok' && b.repetido === true && b.msg === a.msg && b.evento === a.evento && b.cage.id === a.cage.id, b);
+chk('reenvio de stage: uma gaiola só', api('estado').cages.length === 1, null);
+const s1 = api('saida', Object.assign({raw: 'VC5', uid: 'b2'}, D)), s2 = api('saida', Object.assign({raw: 'VC5', uid: 'b2'}, D));
+chk('reenvio de saída', s2.repetido && s2.msg === s1.msg && s2.resumo && s2.resumo.caminho === 1 && s2.rota === 'VC5', s2);
+const c1 = api('chegada', Object.assign({raw: 'VC5', uid: 'b3'}, D)), c2 = api('chegada', Object.assign({raw: 'VC5', uid: 'b3'}, D));
+chk('reenvio de chegada', c2.repetido && c2.msg === c1.msg && c2.resumo.chegou === 1, c2);
+const st2 = api('stage', Object.assign({raw: 'VC6', zona: RUA3B, uid: 'b4'}, D));
+const d1 = api('desfazer', Object.assign({evento: st2.evento, uid: 'b5'}, D)), d2 = api('desfazer', Object.assign({evento: st2.evento, uid: 'b5'}, D));
+chk('reenvio de desfazer', d1.status === 'ok' && d2.status === 'ok' && d2.repetido && d2.msg === d1.msg, d2);
+const eventos = abaDe(google, 'Eventos').getLastRow() - 1;
+chk('reenvios não entram na aba Eventos', eventos === 5, eventos);
+chk('pedir de novo sem uid é outro bip', api('stage', Object.assign({raw: 'VC7', zona: RUA4B}, D)).status === 'ok' && api('stage', Object.assign({raw: 'VC7', zona: RUA4B}, D)).regra === 'R3', null);
+
+// o coletor pode ficar horas sem rede: o reenvio continua reconhecido depois de 400 bips de outros
+api('stage', Object.assign({raw: 'VE1', zona: RUA7B, uid: 'antigo'}, D));
+for (let i = 1; i <= 400; i++) api('stage', {raw: 'W' + i, zona: RUA7B, origem: 'painel', confirmar: true, uid: 'x' + i});
+const ant = api('stage', Object.assign({raw: 'VE1', zona: RUA7B, uid: 'antigo'}, D));
+chk('reenvio reconhecido depois de 400 bips', ant.repetido === true && ant.status === 'ok', ant);
+chk('reenvio antigo não duplica', api('estado').cages.filter(c => c.r[0] === 'VE1').length === 1, null);
+api('novoDia', {dev: 'P1', origem: 'painel'});
+const pos = api('stage', Object.assign({raw: 'VE1', zona: RUA7B, uid: 'antigo'}, D));
+chk('reenvio de ontem não vira bip de hoje', pos.repetido === true && api('estado').cages.length === 0, pos);
+
+// ---------- estado grande atravessa os pedaços do cache e da planilha ----------
+({google, ctx, api} = novo());
+for (let i = 1; i <= 400; i++) api('stage', {raw: 'W' + i, zona: RUA7B, origem: 'painel', confirmar: true, nome: 'Coletor com nome comprido ' + i, uid: 'g' + i});
+const pedacos = Number(google.cache.get('n')), linhasSis = abaDe(google, 'Sistema').getLastRow();
+chk('estado grande usa vários pedaços', pedacos >= 3 && linhasSis >= 3, [pedacos, linhasSis]);
+google.cache.clear();
+const grande = api('estado');
+chk('estado grande volta inteiro da planilha', grande.cages.length === 400 && grande.seq === 400, grande.cages && grande.cages.length);
+
+// ---------- aba Sistema ilegível: nunca recomeça o dia por cima ----------
+const sis = google.abas.get('Sistema'), guardado = sis.v.get('2:1');
+sis.v.set('2:1', 'J:{"isto foi apagado');
+google.cache.clear();
+let r = api('estado');
+chk('estado ilegível avisa', r.status === 'erro' && r.msg === 'Erro no Google: a aba Sistema está ilegível; nada foi gravado', r);
+r = api('stage', Object.assign({raw: 'VC1', zona: RUA3B, uid: 'z1'}, D));
+chk('bip com estado ilegível não grava', r.status === 'erro' && sis.v.get('2:1') === 'J:{"isto foi apagado', r);
+chk('novo dia com estado ilegível não apaga', api('novoDia', {origem: 'painel'}).status === 'erro' && abaDe(google, 'Gaiolas').getLastRow() === 401, null);
+sis.v.set('2:1', guardado);
+chk('consertada a aba, tudo volta', api('estado').cages.length === 400, null);
+
+// ---------- planilha: só as colunas usadas (limite de 10 milhões de células) ----------
+api('novoDia', {origem: 'painel'});
+const cols = ['Gaiolas', 'Eventos', 'Sistema', 'Painel', 'Arquivo gaiolas', 'Arquivo eventos'].map(n => [n, google.abas.get(n) && google.abas.get(n).colunas]);
+chk('abas com as colunas certas', cols.map(c => c[1]).join() === '15,9,1,1,15,9', cols);
+chk('grava tudo antes de soltar a trava', google.cont.flush >= 400, google.cont.flush);
+
+// ---------- aparelhos conectados ----------
+({google, ctx, api} = novo());
+api('estado', {dev: 'C1', origem: 'coletor', nome: 'Coletor 1'});
+api('estado', {dev: 'C2', origem: 'coletor', nome: 'Coletor 2'});
+api('estado', {dev: 'P1', origem: 'painel'});
+chk('conta coletores, não o painel', api('estado').devs === 2, api('estado').devs);
+chk('consulta rápida também conta', api('estado', {desde: 0}).devs === 2, null);
+r = api('estado', {desde: ''}); chk('desde vazio traz o estado inteiro', Array.isArray(r.cages) && !r.igual, r);
+const velho = ctx.agora; ctx.agora = () => velho() + 91000;
+api('estado', {dev: 'C3', origem: 'coletor'});
+chk('quem sumiu há 90 s sai da conta', api('estado').devs === 1, api('estado').devs);
+ctx.agora = velho;
+chk('cada aparelho tem a sua entrada no cache', google.cache.has('dv:C1') && google.cache.has('dv:C2') && !google.cache.has('dv:P1'), [...google.cache.keys()]);
+
+console.log(falhas ? `dados: FALHAS: ${falhas}` : 'dados: tudo certo', '· verificações ok:', ok);
+process.exit(falhas ? 1 : 0);

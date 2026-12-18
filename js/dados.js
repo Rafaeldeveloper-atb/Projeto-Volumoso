@@ -1,0 +1,80 @@
+// Os 41 stage zones fixos: exatamente os registros dos QR das placas ({"id":778744,"name":"SR1-3-1-1"}). NÃO ALTERAR.
+// É uma cópia da lista do script (servidor/Codigo.gs), para o coletor reconhecer a placa na hora, mesmo sem rede.
+// O teste testes/etiqueta.test.js confere que as duas listas são iguais.
+// Escrito para navegadores antigos (Chrome 55): sem módulos, sem sintaxe nova.
+(function () {
+  'use strict';
+  var ZONAS = [
+    {id: 778744, name: 'SR1-3-1-1', tipo: 'rua', lado: 'B', rua: 1, label: 'Rua 1 · Lado B'},
+    {id: 778751, name: 'SR1-3-1-2', tipo: 'sombra', lado: 'B', rua: 1, label: 'Sombra da rua 1 · Lado B'},
+    {id: 778752, name: 'SR1-3-1-3', tipo: 'rua', lado: 'B', rua: 2, label: 'Rua 2 · Lado B'},
+    {id: 778753, name: 'SR1-3-1-4', tipo: 'sombra', lado: 'B', rua: 2, label: 'Sombra da rua 2 · Lado B'},
+    {id: 778754, name: 'SR1-3-1-5', tipo: 'rua', lado: 'B', rua: 3, label: 'Rua 3 · Lado B'},
+    {id: 778755, name: 'SR1-3-1-6', tipo: 'sombra', lado: 'B', rua: 3, label: 'Sombra da rua 3 · Lado B'},
+    {id: 778756, name: 'SR1-3-1-7', tipo: 'rua', lado: 'B', rua: 4, label: 'Rua 4 · Lado B'},
+    {id: 778757, name: 'SR1-3-1-8', tipo: 'sombra', lado: 'B', rua: 4, label: 'Sombra da rua 4 · Lado B'},
+    {id: 778758, name: 'SR1-3-1-9', tipo: 'rua', lado: 'B', rua: 5, label: 'Rua 5 · Lado B'},
+    {id: 778759, name: 'SR1-3-1-10', tipo: 'sombra', lado: 'B', rua: 5, label: 'Sombra da rua 5 · Lado B'},
+    {id: 778760, name: 'SR1-3-1-11', tipo: 'rua', lado: 'B', rua: 6, label: 'Rua 6 · Lado B'},
+    {id: 778761, name: 'SR1-3-1-12', tipo: 'sombra', lado: 'B', rua: 6, label: 'Sombra da rua 6 · Lado B'},
+    {id: 778762, name: 'SR1-3-1-13', tipo: 'rua', lado: 'B', rua: 7, label: 'Rua 7 · Lado B'},
+    {id: 778763, name: 'SR1-3-1-14', tipo: 'sombra', lado: 'B', rua: 7, label: 'Sombra da rua 7 · Lado B'},
+    {id: 778764, name: 'SR1-3-1-15', tipo: 'rua', lado: 'A', rua: 1, label: 'Rua 1 · Lado A'},
+    {id: 778766, name: 'SR1-3-1-17', tipo: 'rua', lado: 'A', rua: 2, label: 'Rua 2 · Lado A'},
+    {id: 778768, name: 'SR1-3-1-19', tipo: 'rua', lado: 'A', rua: 3, label: 'Rua 3 · Lado A'},
+    {id: 778770, name: 'SR1-3-1-21', tipo: 'rua', lado: 'A', rua: 4, label: 'Rua 4 · Lado A'},
+    {id: 778772, name: 'SR1-3-1-23', tipo: 'rua', lado: 'A', rua: 5, label: 'Rua 5 · Lado A'},
+    {id: 778774, name: 'SR1-3-1-25', tipo: 'rua', lado: 'A', rua: 6, label: 'Rua 6 · Lado A'},
+    {id: 778776, name: 'SR1-3-1-27', tipo: 'rua', lado: 'A', rua: 7, label: 'Rua 7 · Lado A'},
+    {id: 778765, name: 'SR1-3-1-16', tipo: 'sombra-area', lado: 'A', rua: null, label: 'Área de sombras · Lado A'},
+    {id: 778779, name: 'SR1-3-1-30', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · A1'},
+    {id: 778781, name: 'SR1-3-1-32', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · A2'},
+    {id: 778783, name: 'SR1-3-1-34', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · A3'},
+    {id: 778785, name: 'SR1-3-1-36', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · A4'},
+    {id: 778787, name: 'SR1-3-1-38', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · A5'},
+    {id: 778789, name: 'SR1-3-1-40', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · A6'},
+    {id: 778791, name: 'SR1-3-1-42', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · A7'},
+    {id: 778793, name: 'SR1-3-1-44', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · A8'},
+    {id: 778795, name: 'SR1-3-1-46', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · A9'},
+    {id: 778778, name: 'SR1-3-1-29', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · B1'},
+    {id: 778780, name: 'SR1-3-1-31', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · B2'},
+    {id: 778782, name: 'SR1-3-1-33', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · B3'},
+    {id: 778784, name: 'SR1-3-1-35', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · B4'},
+    {id: 778786, name: 'SR1-3-1-37', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · B5'},
+    {id: 778788, name: 'SR1-3-1-39', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · B6'},
+    {id: 778790, name: 'SR1-3-1-41', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · B7'},
+    {id: 778792, name: 'SR1-3-1-43', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · B8'},
+    {id: 778794, name: 'SR1-3-1-45', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · Revisar caso'},
+    {id: 778796, name: 'SR1-3-1-47', tipo: 'tv', lado: null, rua: null, label: 'Área de TVs · Revisar caso'}
+  ];
+  var porNome = {}, porId = {};
+  ZONAS.forEach(function (z) { porNome[z.name] = z; porId[z.id] = z; });
+
+  /** Identifica o stage zone pelo conteúdo do QR (tolerante a teclado do coletor trocando aspas e chaves). Igual ao script. */
+  function zonaDe(raw) {
+    var s = String(raw == null ? '' : raw).trim(), o = null;
+    try { o = JSON.parse(s); } catch (e) { o = null; }
+    if (o && typeof o === 'object') {
+      if (porNome[o.name]) return porNome[o.name];
+      if (typeof o.id === 'number' && porId[o.id]) return porId[o.id];
+    }
+    var m = s.toUpperCase().match(/SR\d+-\d+-\d+-\d+/);
+    if (m && porNome[m[0]]) return porNome[m[0]];
+    var re = /(?:^|\D)(77\d{4})(?!\d)/g, k;
+    while ((k = re.exec(s))) if (porId[+k[1]]) return porId[+k[1]];
+    return null;
+  }
+
+  /** O QR (o texto exato) de uma rua, para o painel guardar uma gaiola numa rua. */
+  function qrDaRua(lado, rua) {
+    for (var i = 0; i < ZONAS.length; i++) {
+      var z = ZONAS[i];
+      if (z.tipo === 'rua' && z.lado === lado && z.rua === rua) return JSON.stringify({id: z.id, name: z.name});
+    }
+    return null;
+  }
+
+  window.ZONAS = ZONAS;
+  window.zonaDe = zonaDe;
+  window.qrDaRua = qrDaRua;
+})();

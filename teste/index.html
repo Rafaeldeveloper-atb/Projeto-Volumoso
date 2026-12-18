@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121641">
+<meta name="robots" content="noindex, nofollow">
+<title>Volumoso · teste do aparelho</title>
+<link rel="stylesheet" href="../css/fontes.css">
+<link rel="stylesheet" href="../css/teste.css">
+</head>
+<body>
+<div class="app">
+
+<header class="top"><span class="plate">Volumoso</span><span class="sub">teste do aparelho e da rede</span></header>
+
+<section class="card res" id="res" aria-live="polite">
+  <p class="ver"><i id="verI"></i><b id="verT">Testando…</b></p>
+  <p class="verp" id="verP">Leva poucos segundos.</p>
+</section>
+
+<section class="card">
+  <h2>Este aparelho</h2>
+  <ul class="itens" id="aparelho"></ul>
+</section>
+
+<section class="card">
+  <h2>Rede</h2>
+  <ul class="itens" id="rede"></ul>
+  <div class="ti" id="ti" hidden>
+    <p><b>Para a TI</b></p>
+    <p id="tiT"></p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Planilha</h2>
+  <ul class="itens" id="planilha"></ul>
+</section>
+
+<section class="card">
+  <h2>Leitor do coletor</h2>
+  <p class="dica">Toque no campo e bipe qualquer QR. O leitor precisa mandar <b>Enter</b> no fim do bipe.</p>
+  <input id="leitor" type="text" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Bipe aqui" aria-label="Campo do leitor">
+  <ul class="itens" id="bipe"></ul>
+</section>
+
+<div class="acoes">
+  <button type="button" class="big y" id="bCopiar">Copiar resultado</button>
+  <button type="button" class="big" id="bDeNovo">Testar de novo</button>
+</div>
+<p class="foot"><a href="../coletor/">Abrir o coletor</a></p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../js/config.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/teste.js"></script>
+</body>
+</html>

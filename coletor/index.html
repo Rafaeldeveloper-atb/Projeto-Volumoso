@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121641">
+<title>Volumoso · coletor</title>
+<link rel="stylesheet" href="../css/fontes.css">
+<link rel="stylesheet" href="../css/coletor.css">
+</head>
+<body>
+<div class="app">
+
+<header class="top">
+  <span class="plate">Volumoso</span><span class="sub">coletor</span>
+  <button type="button" class="net" id="net" aria-label="Conexão"><i></i><span id="netT">conectando…</span></button>
+  <button type="button" class="ib" id="bCfg" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg></button>
+</header>
+<div class="tap erro" id="aviso" hidden role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 8v5M12 16.5v.5"/><path d="M10.3 3.7 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0z" stroke-width="2"/></svg><span id="avisoT"></span></div>
+<div class="tap" id="tap" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5.5a2 2 0 0 1 4 0V11M13 9.5a2 2 0 0 1 4 0V13M9 11.5a2 2 0 0 0-4 0V15a7 7 0 0 0 14 0v-1.5a2 2 0 0 0-2-2"/></svg>Toque na tela uma vez para ativar o leitor do coletor.</div>
+<nav class="modes" aria-label="O que fazer"><button type="button" data-mode="stage" aria-pressed="true">Stage</button><button type="button" data-mode="saida" aria-pressed="false">Saída</button><button type="button" data-mode="chegada" aria-pressed="false">Chegada</button></nav>
+<ol class="steps" id="steps" aria-label="Etapas"></ol>
+
+<section class="card" id="card" aria-live="polite">
+  <div class="view" id="view">
+    <video id="video" playsinline muted></video>
+    <div class="art" id="art"></div>
+    <div class="frame"></div><div class="laser"></div>
+    <div class="vtag" id="vtag"></div>
+    <button type="button" class="torch" id="torch" aria-label="Lanterna" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M9 2h6l-1 6h-4zM10 8h4v12a2 2 0 0 1-4 0z"/></svg></button>
+    <span class="trig" id="trig" hidden>Aperte o gatilho do coletor</span>
+  </div>
+  <div class="body" id="body"></div>
+</section>
+
+<section class="lista" id="lista" hidden></section>
+<section class="hist" id="hist" aria-label="Últimas bipagens"></section>
+<p class="foot" id="foot">Volumoso · coletor</p>
+</div>
+
+<input id="wedge" type="text" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" aria-hidden="true" tabindex="-1">
+<input id="foto" type="file" accept="image/*" capture="environment" hidden>
+<div class="sheet" id="cfg" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="cfgT"></div></div>
+<div class="sheet" id="dig" hidden><div class="sh" role="dialog" aria-modal="true" aria-label="Digitar código">
+  <h2>Digitar código <button type="button" class="x" data-close aria-label="Fechar">×</button></h2>
+  <label>Conteúdo do QR<input type="text" id="digV" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex.: VC5"></label>
+  <button type="button" class="big y" id="digOk">Bipar</button>
+  <small>Para etiqueta rasgada ou para testar sem QR.</small>
+</div></div>
+<div id="toast" role="status"></div>
+
+<script src="../js/config.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/dados.js"></script>
+<script src="../js/etiqueta.js"></script>
+<script src="../js/coletor/base.js"></script>
+<script src="../js/coletor/rede.js"></script>
+<script src="../js/coletor/fluxo.js"></script>
+<script src="../js/coletor/lista.js"></script>
+<script src="../js/coletor/entradas.js"></script>
+<script src="../js/coletor/ajustes.js"></script>
+</body>
+</html>

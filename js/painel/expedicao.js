@@ -1,0 +1,37 @@
+// Painel · Expedição: as gaiolas a caminho da vaga (com o botão Chegou) e o que falta de cada rota.
+'use strict';
+let expTab = 'and';
+function atualizarExpN() {
+  const n = S ? S.cages.filter(c => c.st === 'cam').length + SEM.filter(c => c.st === 'cam').length : 0, b = $('#expN');
+  b.hidden = !n; b.textContent = n;
+}
+function abrirExped() { $('#exped').hidden = false; drawExped(); setTimeout(() => { const x = $('#exped .xb'); if (x) x.focus(); }, 30); }
+function drawExped() {
+  const RMp = routes(), all = [...RMp.values()];
+  const cam = S.cages.filter(c => c.st === 'cam').concat(SEM.filter(c => c.st === 'cam')).sort((a, b) => b.ts - a.ts);
+  const andam = all.filter(R => R.cam.length || R.exp);
+  const fase = R => R.N && (R.cam.length || R.exp) ? 0 : R.cam.length ? 1 : R.N ? 3 : 2;
+  const lista = (expTab === 'and' ? andam : all.filter(R => R.N || R.cam.length || R.exp))
+    .sort((a, b) => fase(a) - fase(b) || (a.side < b.side ? 1 : a.side > b.side ? -1 : 0) || a.rua - b.rua || byCode(a.code, b.code));
+  const pc = (n, t) => (t ? n / t * 100 : 0).toFixed(2) + '%';
+  const lugares = R => [...new Set(R.arm.map(whereOf))].join(' · ');
+  let h = `<div class="shd"><span class="plate">Expedição</span><span class="sum">${cam.length} a caminho · ${andam.length} ${andam.length === 1 ? 'rota' : 'rotas'} em andamento · dia ${fmtDia(S.dia)}</span><button type="button" class="xb" aria-label="Fechar">×</button></div>`;
+  h += `<h3 class="grp">A caminho da vaga · ${cam.length}</h3>`;
+  h += cam.length ? cam.map((c, i) => `<div class="xa" style="--d:${i * 30}ms"><span class="rr">${esc(lbl(c))}</span><span class="d">${c.side ? 'de ' + esc(whereOf(c)) : 'sem stage'}</span><time>${ha(c.ts)}</time><span class="who">${esc(c.nsa || '')}</span><button type="button" data-chegou="${c.id}" data-code="${esc(c.r[0])}">Chegou</button></div>`).join('')
+    : `<p class="empty">Nenhuma gaiola a caminho agora. Quando o expedidor bipar a saída, ela aparece aqui.</p>`;
+  h += `<div class="tabs" role="group" aria-label="Rotas">${[['and', 'Em andamento'], ['todas', 'Todas as rotas']].map(([k, t]) => `<button type="button" data-xtab="${k}" aria-pressed="${expTab === k}">${t}</button>`).join('')}</div>`;
+  h += `<div class="xleg"><span style="--c:var(--ok)">chegou na vaga</span><span style="--c:var(--haz)">a caminho</span><span style="--c:#9EA6BB">no stage</span></div><div style="height:10px"></div>`;
+  h += lista.length ? lista.map((R, i) => {
+    const t = R.exp + R.cam.length + R.N, falta = R.N ? `falta: ${lugares(R)}${R.cam.length ? ` · ${R.cam.length} a caminho` : ''}` : R.cam.length ? `${R.cam.length} a caminho` : 'completa no sistema';
+    return `<button type="button" class="xr" data-code="${esc(R.code)}" style="--d:${Math.min(i, 20) * 18}ms"><span class="xc">${esc(R.code)}</span><span class="xw">${R.rua ? 'Rua ' + R.rua : 'XPT'} · ${SIDE[R.side] || ''}</span><span class="xn"><b>${R.exp}</b>de ${t}</span><span class="xbar"><i class="k" style="width:${pc(R.exp, t)}"></i><i class="c" style="width:${pc(R.cam.length, t)}"></i><i class="s" style="width:${pc(R.N, t)}"></i></span><span class="xf${R.N || R.cam.length ? '' : ' ok'}">${esc(falta)}</span></button>`;
+  }).join('') : `<p class="empty">${expTab === 'and' ? 'Nenhuma rota em andamento ainda.' : 'Nenhuma rota no sistema hoje.'}</p>`;
+  $('#expB').innerHTML = h;
+}
+$('#exped').addEventListener('click', e => {
+  if (e.target === $('#exped') || e.target.closest('.xb')) { $('#exped').hidden = true; return; }
+  const tb = e.target.closest('[data-xtab]'); if (tb) { expTab = tb.dataset.xtab; drawExped(); return; }
+  const ch = e.target.closest('[data-chegou]'); if (ch) { ch.disabled = true; chegadaAoVivo(+ch.dataset.chegou, ch.dataset.code); return; }
+  const r = e.target.closest('.xr[data-code]'); if (r) { $('#exped').hidden = true; selId = 0; go({v: 'route', code: r.dataset.code}); }
+});
+$('#bExp').onclick = abrirExped;
+setInterval(() => { if (!$('#exped').hidden) drawExped(); }, 30000);        // "há N min" anda sozinho

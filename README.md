@@ -1,1 +1,15 @@
 # Projeto-Volumoso
+
+Stage zones das gaiolas do volumoso, com saída para a vaga e chegada.
+
+Três telas, sem nada instalado, sem custo e sem login:
+
+- **Painel**: planta 3D ao vivo, no computador do gestor.
+- **Coletor**: Zebra, Honeywell ou celular.
+- **Teste**: confere a rede e o aparelho.
+
+As telas ficam no GitHub Pages. Os dados ficam numa planilha Google, e um script da planilha responde ao site (sem tela).
+
+- Site: `https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/`
+- Ativar e usar: [COMO-ATIVAR.md](COMO-ATIVAR.md)
+- Mudar alguma coisa: [ONDE-MEXER.md](ONDE-MEXER.md)

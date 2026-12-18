@@ -1,0 +1,48 @@
+// Painel · estado do dia (vem da planilha: ver aovivo.js) e as contas em cima dele: rotas, ruas, XPT e diagnóstico.
+'use strict';
+// gaiola: {id, r:[rotas], side, rua, area: 'r' fileira | 'i' ilhota | 's' sombra, pos, st: 'arm' no stage | 'cam' a caminho da vaga | 'ok' chegou,
+//          t, ts (saída), tc (chegada), seq, conf, ns, nsa, nc (quem bipou)}
+let S = null;
+function lbl(c) {
+  if (c.r.length < 2) return c.r[0];
+  const p = c.r[0].replace(/\d+$/, '');
+  return c.r.every(x => x.replace(/\d+$/, '') === p) ? p + c.r.map(x => x.slice(p.length)).join('·') : c.r.join('·');
+}
+const AORD = {r: 0, x: 0, i: 1, s: 2};
+const ordCage = (a, b) => AORD[a.area] - AORD[b.area] || a.seq - b.seq;
+function routes() {
+  const m = new Map(), get = code => { let R = m.get(code); if (!R) m.set(code, R = {code, arm: [], cam: [], exp: 0, last: 0, ls: null}); return R; };
+  for (const c of S.cages) if (c.st === 'arm') for (const code of c.r) get(code).arm.push(c);
+  for (const c of S.cages) if (c.st === 'cam') for (const code of c.r) get(code).cam.push(c);
+  for (const e of S.expLog) { const R = get(e.code); R.exp++; if (e.t >= R.last) { R.last = e.t; R.ls = e; } }
+  for (const R of m.values()) {
+    R.arm.sort(ordCage); R.N = R.arm.length;
+    const ref = R.arm[0] || R.cam[0] || R.ls; R.side = ref.side; R.rua = ref.rua;
+    R.som = R.arm.filter(c => c.area === 's'); R.inRua = R.arm.filter(c => c.area !== 's');
+  }
+  return m;
+}
+const nOf = (R, c) => R.arm.indexOf(c) + 1;
+const whereOf = c => c.rua === 0 ? `XPT · ${SIDE[c.side]}` : `${{r: 'Rua', i: 'Ilhota da rua', s: 'Sombra da rua'}[c.area]} ${c.rua} · ${SIDE[c.side]}`;
+function ruaInfo(side, r) {
+  const g = G[side][r - 1], cells = Array.from({length: 18}, () => []), ilh = Array.from({length: 5}, () => []), som = [];
+  for (const c of S.cages) if (c.st === 'arm' && c.side === side && c.rua === r) (c.area === 'r' ? cells[c.pos] : c.area === 'i' ? ilh[c.pos] : som).push(c);
+  som.sort((a, b) => a.pos - b.pos || a.seq - b.seq);
+  const all = [...cells.flat(), ...ilh.flat(), ...som], codes = [...new Set(all.flatMap(c => c.r))].sort(byCode);
+  return {g, cells, ilh, som, all, codes, color: Object.fromEntries(codes.map((c, i) => [c, PAL[i % PAL.length]])),
+    nR: cells.flat().length, nI: ilh.flat().length, nS: som.length, prov: all.filter(c => c.conf === 'prov').length};
+}
+function xptInfo(side) {
+  const cells = Array.from({length: 40}, () => []);
+  for (const c of S.cages) if (c.st === 'arm' && c.side === side && c.rua === 0) cells[c.pos].push(c);
+  const all = cells.flat(), codes = [...new Set(all.flatMap(c => c.r))].sort(byCode);
+  return {cells, all, codes, color: Object.fromEntries(codes.map((c, i) => [c, PAL[i % PAL.length]])), cap: XPOS[side].length};
+}
+function sideStats(sd) { let arm = 0, som = 0, free = 0; for (let r = 1; r <= 7; r++) { const I = ruaInfo(sd, r); arm += I.all.length; som += I.nS; free += 18 - I.cells.filter(x => x.length).length; } return {arm, som, free}; }
+function diag(I) {
+  const cnt = new Map(); for (const c of I.all) for (const code of c.r) cnt.set(code, (cnt.get(code) || 0) + 1);
+  const rep = [...cnt].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1] || byCode(a[0], b[0]));
+  const fil = new Set(I.cells.flat().flatMap(c => c.r));
+  const noFil = rep.filter(([code]) => !fil.has(code));
+  return {rep, noFil, mix: I.all.filter(c => c.r.length > 1), over: I.som.length - I.g.sslots.length};
+}

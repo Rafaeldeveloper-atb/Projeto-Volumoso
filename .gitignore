@@ -1,0 +1,3 @@
+# Instalados e gerados pelos testes (npm install e telas.test.js): não vão para o site.
+testes/node_modules/
+testes/telas/prints/

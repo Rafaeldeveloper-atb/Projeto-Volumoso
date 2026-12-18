@@ -1,0 +1,98 @@
+// Painel · ao vivo: a conversa com a planilha (sempre por js/api.js), o selo "Ao vivo" e a consulta a cada 2 s.
+// Cada bip de qualquer coletor chega aqui: a gaiola cai no lugar dela, sai para a vaga ou chega.
+'use strict';
+const INTERVALO = 2000;                    // consulta a cada 2 s; com a aba do painel escondida, para e volta ao aparecer
+const PANEL_ID = 'painel-' + Math.random().toString(36).slice(2, 8);
+const MSG_CHAVE_PAINEL = 'Chave inválida. Abra o painel pelo link da aba Painel da planilha.';
+const LEITURAS = ['estado', 'rota'];
+let DEVS = 0, SEM = [], DRIFT = 0, pollT = 0, pollOcupado = false, avisoPoll = '', falha = null;
+const fmtDia = d => d ? String(d).split('-').reverse().join('/') : '—';
+const ha = t => { const m = Math.max(0, Math.round((Date.now() + DRIFT - t) / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`; };
+
+// Devolve a resposta do script ({status: 'erro', msg} quando ele recusa, ex.: sistema ocupado) ou null sem conexão.
+async function api(acao, body) {
+  const dados = Object.assign({dev: PANEL_ID, nome: 'Painel', origem: 'painel'}, body || {});
+  try {
+    const r = await (LEITURAS.includes(acao) ? API.consultar(acao, dados) : API.gravar(acao, dados));
+    falha = null;
+    if (r && r.agora) DRIFT = r.agora - Date.now();
+    return r;
+  } catch (e) {
+    if (e.tipo === 'servidor') { falha = null; return {status: 'erro', msg: e.message}; }
+    falha = e; return null;
+  }
+}
+const motivoFalha = () => !falha ? API.MSG.rede : falha.tipo === 'chave' ? MSG_CHAVE_PAINEL : API.MSG[falha.tipo] || API.MSG.rede;
+function avisarFalha() { toast(motivoFalha(), '', null, true); }
+const semRede = () => !falha || falha.tipo === 'rede' || falha.tipo === 'tempo';
+
+function aplicarEstado(d) {
+  const vis = d.cages.filter(c => c.area !== 'n');
+  SEM = d.cages.filter(c => c.area === 'n');
+  S = {cages: vis.map(c => Object.assign({}, c)), expLog: [], seq: d.seq, dia: d.dia};
+  for (const c of vis) if (c.st === 'ok') for (const code of c.r) S.expLog.push({code, side: c.side, rua: c.rua, area: c.area, t: c.tc});
+  if (typeof d.devs === 'number') DEVS = d.devs;
+  atualizarExpN();
+}
+function setLive(on) {
+  $('#bLive').classList.toggle('off', !on);
+  $('#liveT').textContent = !on ? (falha && falha.tipo === 'chave' ? 'Chave inválida' : falha && falha.tipo === 'config' ? 'Falta configurar' : 'Reconectando…')
+    : DEVS ? `Ao vivo · ${DEVS} ${DEVS === 1 ? 'aparelho' : 'aparelhos'}` : 'Ao vivo';
+}
+// Fim da abertura: liga a consulta e, se a primeira leitura falhou, avisa o motivo.
+function iniciarAoVivo(est) {
+  const ok = !!(est && Array.isArray(est.cages));
+  setLive(ok); agendar();
+  if (!ok) toast(est && est.msg ? est.msg : semRede() ? 'Sem conexão com a planilha. Tentando de novo…' : motivoFalha(), '', null, true);
+}
+async function consultar() {
+  if (pollOcupado) return; pollOcupado = true;
+  try {
+    const d = await api('estado', {desde: S ? S.seq : null});
+    if (!d || d.status === 'erro') {                    // sem rede: só o selo muda; chave ou erro do script: avisa uma vez
+      setLive(false);
+      const aviso = d ? d.msg : semRede() ? '' : motivoFalha();
+      if (aviso && aviso !== avisoPoll) toast(aviso, '', null, true);
+      avisoPoll = aviso; return;
+    }
+    avisoPoll = '';
+    if (d.igual) { if (typeof d.devs === 'number') DEVS = d.devs; setLive(true); return; }
+    if (Array.isArray(d.cages)) { aoMudar(d); setLive(true); }
+  } finally { pollOcupado = false; }
+}
+// A próxima consulta sai 2 s depois do início da anterior: um bip aparece no painel em até 2 s mais o tempo da resposta.
+function agendar(espera = INTERVALO) {
+  clearTimeout(pollT);
+  if (document.hidden) return;
+  pollT = setTimeout(async () => { const t0 = Date.now(); await consultar(); agendar(Math.max(0, INTERVALO - (Date.now() - t0))); }, espera);
+}
+document.addEventListener('visibilitychange', () => { if (booted && !document.hidden) agendar(0); });
+const quem = e => e.nome || (e.origem === 'painel' ? 'painel' : 'coletor');
+function aoMudar(d) {
+  const antes = S ? S.seq : 0, novos = (d.ev || []).filter(e => e.seq > antes), primeira = !S || S.seq < 0;
+  aplicarEstado(d);
+  if (primeira) { render(); syncSprites('anim'); return; }      // o painel abriu sem rede: o dia chega inteiro, sem avisar bips antigos
+  if (novos.some(e => e.tipo === 'novo-dia')) { st = {v: 'home'}; render(); syncHash(); requestAnimationFrame(camera); syncSprites('anim'); toast('Novo dia: mapa limpo'); return; }
+  render();
+  const outros = novos.filter(e => e.dev !== PANEL_ID);
+  const voos = outros.filter(e => e.tipo === 'stage' && e.prev && e.cage && e.cage.side);
+  for (const e of voos) flyArc(slotOf(e.prev), slotOf(e.cage));
+  setTimeout(() => {
+    syncSprites('anim');
+    for (const e of outros) {
+      if (e.tipo === 'stage' && e.cage && e.cage.side) ring(slotOf(e.cage));
+      if (e.tipo === 'saida') { const c = S.cages.find(x => x.id === e.ids[0]); if (c && c.side) ring(slotOf(c)); }
+    }
+  }, voos.length ? 650 : 0);
+  if (!$('#exped').hidden) drawExped();
+  const u = outros[outros.length - 1];
+  if (u) {
+    const mais = outros.length > 1 ? ` (+${outros.length - 1})` : '', c = u.tipo === 'stage' && u.cage && u.cage.side ? u.cage : null;
+    toast(`${u.msg}${u.detalhe && u.tipo !== 'stage' ? ' · ' + u.detalhe : ''} · ${quem(u)}${mais}`, c ? 'Ver' : u.tipo === 'chegada' || u.tipo === 'saida' ? 'Expedição' : '',
+      c ? () => { selId = c.id; go({v: 'route', code: c.r[0]}); } : () => abrirExped());
+  }
+}
+function prgHTML(R) {
+  if (!(R.cam.length || R.exp)) return '';
+  return `<p class="prg"><b>${R.exp}</b> ${R.exp === 1 ? 'chegou' : 'chegaram'} na vaga · <b>${R.cam.length}</b> a caminho · <b>${R.N}</b> no stage</p>`;
+}

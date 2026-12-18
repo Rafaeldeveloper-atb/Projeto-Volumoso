@@ -1,0 +1,17 @@
+{
+  "name": "volumoso-testes",
+  "private": true,
+  "description": "Testes do Volumoso: motor, chave, dados, concorrência, etiqueta, compatibilidade com Chrome 55 e telas (Playwright).",
+  "scripts": {
+    "test": "node todos.js"
+  },
+  "browserslist": [
+    "Chrome >= 55"
+  ],
+  "devDependencies": {
+    "es-check": "^9.1.4",
+    "playwright": "1.63.0",
+    "stylelint": "^16.10.0",
+    "stylelint-no-unsupported-browser-features": "^8.0.2"
+  }
+}
