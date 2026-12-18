@@ -21,6 +21,19 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const CURVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c2-8 8-12 15-12"/><path d="m14.5 2.5 4.5 3.5-3.5 4.5"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" width="22" height="22"><path d="M12 5v14M5 12h14"/></svg>';
 G.big[2] = Math.min(G.big[2], G.zone.B[0]); G.tint[2] = Math.min(G.tint[2], G.zone.B[0]);
+// No Lado A a parede da doca encosta na sombra das ruas 1 e 2, e a planta saiu sem as vagas de sombra ali (nenhuma na rua 1,
+// só a de baixo na rua 2). Completa com a coluna de sombra de uma rua cheia do mesmo lado, descida até a rua, com as mesmas
+// peças de gaiola: assim a gaiola cai na sombra e o foco abre ali como nas outras ruas.
+for (const sd of ['B', 'A']) {
+  const ruas = G[sd], cheia = Math.max(...ruas.map(g => g.sslots.length)), mi = ruas.findIndex(g => g.sslots.length === cheia), mod = ruas[mi];
+  const pecas = G.spr.filter(p => p[0] === sd && p[1] === mi + 1 && p[2] === 's');
+  ruas.forEach((g, i) => {
+    if (g.sslots.length === cheia) return;
+    const dy = g.block[1] - mod.block[1];
+    g.sslots = mod.sslots.map(b => [b[0], b[1] + dy, b[2], b[3] + dy]);
+    G.spr = G.spr.filter(p => !(p[0] === sd && p[1] === i + 1 && p[2] === 's')).concat(pecas.map(p => [sd, i + 1, 's', p[3], p[4], p[5] + dy].concat(p.slice(6))));
+  });
+}
 
 // vagas do XPT na ordem de preenchimento (a partir da esteira): servem para contar as vagas livres
 const XPOS = {};

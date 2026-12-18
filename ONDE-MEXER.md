@@ -82,7 +82,8 @@ As abas Gaiolas e Eventos ganham as colunas **QR da gaiola** e **Vaga** no fim. 
 | Textos da tela vermelha, da rota digitada e da tela verde | `qrErrado()` e o resto de `js/coletor/gaiola.js`. Os textos que vêm do script (gaiola em uso, gaiola sem rota) ficam em `gaiolaOcupada()` e `gaiolaFora()`, em `servidor/Codigo.gs`. |
 | Layout do PDF de impressão (tamanho do QR, letra, 2 por folha) | `etiqueta()` e `pdf()` em `qr/gerar.js`. Depois rode `node qr/gerar.js`. |
 | Painel sem espera: stage, saída e chegada aparecem na hora | `gravar()` em `js/painel/acoes.js` mostra na hora e o script confirma por trás. O lugar do stage é previsto por `preverStage()`, que repete a regra de `motorStage` (`servidor/Codigo.gs`). Se mudar a regra do motor, mude a previsão também; o script sempre corrige o lugar. |
-| Filtro por letra na Expedição (VC, VJ…) | `familia()` e `drawExped()` em `js/painel/expedicao.js` |
+| Filtro da Expedição: primeiro a letra (VC, VJ…), depois a rota (VC6), tudo em ordem | `familia()`, `botoes()` e `drawExped()` em `js/painel/expedicao.js` |
+| Vagas de sombra que faltam na planta (Lado A, ruas 1 e 2, onde encosta a parede da doca) | começo de `js/painel/base.js`: completa com a coluna de uma rua cheia do mesmo lado |
 
 ## Próximas fases (ainda não feitas)
 

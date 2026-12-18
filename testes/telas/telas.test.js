@@ -37,6 +37,7 @@ const D = {};
 vm.runInNewContext(fs.readFileSync(path.join(RAIZ, 'js', 'dados.js'), 'utf8'), {window: D});
 const qrDe = (tipo, lado, rua) => { const z = D.ZONAS.find(x => x.tipo === tipo && x.lado === lado && x.rua === rua); return JSON.stringify({id: z.id, name: z.name}); };
 const RUA3B = qrDe('rua', 'B', 3), SOM3B = qrDe('sombra', 'B', 3), RUA4B = qrDe('rua', 'B', 4), RUA5B = qrDe('rua', 'B', 5), RUA6B = qrDe('rua', 'B', 6);
+const RUA1A = qrDe('rua', 'A', 1), RUA2A = qrDe('rua', 'A', 2);
 // Os QR das gaiolas e o da expedição vêm do próprio script (servidor/Codigo.gs), como os arquivos de qr/.
 const SG = {};
 vm.runInNewContext(fs.readFileSync(path.join(RAIZ, 'servidor', 'Codigo.gs'), 'utf8'), SG);
@@ -234,7 +235,7 @@ async function medir(co, pn, noPainel, acao) {
     await pn.click('#bExp');
     await pn.waitForSelector('#expB .xr');
     t = await txt(pn, '#expB');
-    chk('expedição mostra o que falta', t.includes('VS1') && t.includes('falta: Sombra da rua 3'), t);
+    chk('expedição mostra o que falta', t.includes('VS1') && t.includes('1 no stage: Sombra da rua 3'), t);
     await pn.waitForTimeout(700);
     await print(pn, 'g8_expedicao');
     await pn.click('#expB .xr[data-code="VS1"]');
@@ -332,25 +333,55 @@ async function medir(co, pn, noPainel, acao) {
     chk('painel: diagnóstico da rua', t.includes('5 rotas repetidas') && t.includes('Sombra com 5: o desenho tem 4 vagas'), t);
     chk('o aviso some sozinho', await esperar(pn, () => !document.querySelector('#toast').classList.contains('on'), null, 10000));
     await print(pn, 'g11_rua3');
-    // muitas gaiolas a caminho: a Expedição junta pela letra da rota e filtra
+    // muitas gaiolas a caminho: a Expedição filtra pela letra e depois pela rota, sempre em ordem
     for (const i of [0, 1, 2]) bipeDireto('saida', {gaiola: QRG(300 + i), expedicao: EXPED, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `exp-${i}`});
-    for (const [i, x] of [['VJ1', 330], ['VJ6', 331]]) {
+    for (const [i, x] of [['VJ6', 331], ['VJ1', 330]]) {
       bipeDireto('stage', {raw: i, gaiola: QRG(x), zona: RUA6B, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `vj-${x}`});
       bipeDireto('saida', {gaiola: QRG(x), expedicao: EXPED, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `vjs-${x}`});
     }
+    bipeDireto('stage', {raw: 'VJ6', gaiola: QRG(332), zona: RUA6B, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vj-332'});
     chk('cinco gaiolas a caminho no selo da Expedição', await esperar(pn, () => document.querySelector('#expN').textContent === '5'), await txt(pn, '#expN'));
     await pn.click('#bExp');
     await pn.waitForSelector('#expB [data-fam]');
-    t = (await pn.$$eval('#expB [data-fam]', es => es.map(e => e.textContent))).join(' | ');
-    chk('Expedição: um filtro por letra da rota', t === 'Todas · 5 | VJ · 2 | VS · 3', t);
+    const botoesExp = async sel => (await pn.$$eval(sel, es => es.map(e => e.textContent))).join(' | ');
+    t = await botoesExp('#expB [data-fam]');
+    chk('Expedição: filtro por letra, sem número que pareça rota', t === 'Todas | VJ | VS', t);
     t = (await pn.$$eval('#expB .fh', es => es.map(e => e.textContent))).join(' ');
-    chk('Expedição: a caminho junto por letra', t === 'VJ VS', t);
+    chk('Expedição: em "Todas", um título por letra nas duas listas', t === 'VJ VS VJ VS', t);
+    t = await pn.$$eval('#expB .xa .rr', es => es.map(e => e.textContent));
+    chk('Expedição: a caminho em ordem de rota', t.length === 5 && t.join() === t.slice().sort((a, b) => a.localeCompare(b, 'pt', {numeric: true})).join() && t.slice(0, 2).join() === 'VJ1,VJ6', t);
     await pn.click('#expB [data-fam="VJ"]');
+    t = await botoesExp('#expB [data-rota]');
+    chk('filtrar VJ: aparecem as rotas VJ, em ordem', t === 'Todas VJ | VJ1 | VJ6', t);
     t = (await pn.$$eval('#expB .xa .rr', es => es.map(e => e.textContent))).join(' ');
-    chk('Expedição: filtrar VJ mostra só VJ', t === 'VJ1 VJ6' && (await pn.$$eval('#expB .xr', es => es.map(e => e.dataset.code))).every(c => c.startsWith('VJ')), t);
+    chk('filtrar VJ mostra só VJ', t === 'VJ1 VJ6' && (await pn.$$eval('#expB .xr', es => es.map(e => e.dataset.code))).join() === 'VJ1,VJ6', t);
+    await pn.click('#expB [data-rota="VJ6"]');
+    t = await txt(pn, '#expB');
+    chk('filtrar VJ6: a gaiola a caminho e a que ainda está no stage', (await pn.$$eval('#expB .xa .rr', es => es.map(e => e.textContent))).join() === 'VJ6'
+      && (await pn.$$eval('#expB .xr', es => es.map(e => e.dataset.code))).join() === 'VJ6' && t.includes('1 a caminho · 1 no stage: Rua 6 · Lado B'), t);
     await pn.waitForTimeout(500);
     await print(pn, 'x5_expedicao_filtro');
     await pn.keyboard.press('Escape');
+    // sombra do Lado A nas ruas 1 e 2 (onde a parede da doca encosta): a gaiola aparece e o foco abre ali
+    for (const [x, rota, zona] of [[340, 'VK1', RUA1A], [341, 'VK1', RUA1A], [342, 'VK1', RUA1A], [343, 'VW3', RUA2A], [344, 'VW3', RUA2A]]) {
+      r = bipeDireto('stage', {raw: rota, gaiola: QRG(x), zona, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `vk-${x}`});
+      if (r.status !== 'ok') chk(`stage ${rota} no Lado A`, false, r);
+    }
+    const pecas = ['A-1-s-0', 'A-1-s-1', 'A-2-s-0'];
+    chk('sombra do Lado A, ruas 1 e 2: as gaiolas aparecem na planta', await esperar(pn, ks => ks.every(k => { const e = document.querySelector(`#cg i[data-k="${k}"]`); return e && !e.hidden; }), pecas), pecas);
+    await irPara(pn, '#lado-a');
+    chk('sem bolinha de "sombra acima do desenho" no Lado A', !(await pn.$('.ovf')), await txt(pn, '#ov'));
+    await pn.click('.rr[data-r="1"]');
+    chk('rua 1 do Lado A: foco na rua e na sombra', await esperar(pn, () => document.querySelectorAll('#holes rect').length === 2), await pn.$$eval('#holes rect', es => es.length));
+    t = await txt(pn, '.panel .slbl');
+    chk('painel: a sombra da rua 1 tem 2 de 2', t.includes('Sombra da rua 1') && t.includes('2 de 2'), t);
+    await pn.fill('#q', 'VK1'); await pn.keyboard.press('Enter');
+    await pn.click('[data-act=som]');
+    chk('ver sombra da VK1: as duas gaiolas da sombra acesas', await esperar(pn, () => ['A-1-s-0', 'A-1-s-1'].every(k => document.querySelector(`#cg i[data-k="${k}"]`).classList.contains('hot'))), null);
+    const furo = await pn.evaluate(() => [...document.querySelectorAll('#holes rect')].map(e => [+e.getAttribute('x') / VB[0], +e.getAttribute('y') / VB[1]]));
+    chk('o foco abre na sombra, ao lado da rua 1', furo.some(([x, y]) => x > .95 && y > .18 && y < .24), furo);
+    await pn.waitForTimeout(1200);
+    await print(pn, 'g12_sombra_lado_a');
     await pn.click('#bLive');
     await pn.waitForSelector('#con:not([hidden]) [data-dia=pedir]');
     await pn.click('#con [data-dia=pedir]');
