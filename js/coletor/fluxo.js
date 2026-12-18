@@ -1,5 +1,5 @@
 // Coletor · fluxo: os três passos (stage na rua · saída para a vaga · chegada na vaga), as telas de resultado e o histórico.
-// O caminho pelo QR colado na gaiola (rota digitada, QR da expedição, vaga, tela vermelha) fica em gaiola.js.
+// O primeiro bip é sempre o QR colado na gaiola; o que vem depois dele (rota, expedição, vaga, tela vermelha) fica em gaiola.js.
 'use strict';
 
 // ---------- histórico (só deste aparelho) ----------
@@ -15,7 +15,7 @@ $('#hist').addEventListener('click', e => { const b = e.target.closest('[data-h]
 
 // ================= os três passos do fluxo =================
 const M = {mode: ['stage', 'saida', 'chegada'].includes(ls.get('vol-mode', 'stage')) ? ls.get('vol-mode', 'stage') : 'stage', step: 1, g: null, z: null, view: 'scan', busy: false, res: null};
-let lastOk = null, autoT = 0, errT = 0;
+let autoT = 0, errT = 0;
 const cool = new Map();
 const TTL_OK = 3800, TTL_RAPIDO = 2600, TTL_FILA = 3000;
 const coolKey = (src, raw, step) => `${src === 'camera' ? 'c' : 'k'}|${M.mode}|${step}|${raw}`;
@@ -30,14 +30,12 @@ function setMode(m) {
 document.querySelector('.modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b && b.dataset.mode !== M.mode) setMode(b.dataset.mode); });
 function reset() { clearTimeout(autoT); $('#rota').hidden = true; M.step = 1; M.g = null; M.z = null; M.view = 'scan'; M.res = null; M.busy = false; M.uid = null; render(); }
 function drawSteps() {
-  const qr = qrObrigatorio() || !!(M.g && M.g.gaiola);
-  if (M.mode === 'chegada' || (M.mode === 'saida' && !(M.g && M.g.gaiola && M.step === 2))) {
-    $('#steps').innerHTML = `<li class="one">${M.mode === 'saida' ? (qr ? 'Expedidor: bipe o QR da gaiola e depois o QR da expedição. Ela sai da lista na hora.' : 'Expedidor: bipe a gaiola quando ela sair para a vaga. Ela sai da lista na hora.')
-      : qr ? 'Na vaga: bipe o QR da gaiola que chegou e toque na vaga. Ela sai do painel e da expedição.' : 'Na vaga: bipe a gaiola que chegou. O sistema dá a baixa e mostra o que falta da rota.'}</li>`;
+  if (M.mode === 'chegada' || (M.mode === 'saida' && M.step !== 2)) {
+    $('#steps').innerHTML = `<li class="one">${M.mode === 'saida' ? 'Bipe o QR da gaiola e depois o QR da expedição.' : 'Bipe o QR da gaiola que chegou na vaga.'}</li>`;
     return;
   }
-  const L = M.mode === 'saida' ? ['Gaiola', 'Expedição'] : qr ? ['Gaiola', 'Rota', 'Rua'] : ['Gaiola', 'Rua'], done = M.view === 'ok';
-  const cur = M.mode === 'saida' || !qr ? M.step : M.step === 2 ? 3 : M.g && M.g.gaiola ? 2 : 1;
+  const L = M.mode === 'saida' ? ['Gaiola', 'Expedição'] : ['Gaiola', 'Rota', 'Rua'], done = M.view === 'ok';
+  const cur = M.mode === 'saida' ? M.step : M.step === 2 ? 3 : M.g ? 2 : 1;
   $('#steps').innerHTML = L.map((t, i) => { const k = i + 1, okk = done || cur > k; return `${i ? `<b class="${okk || cur >= k ? 'ok' : ''}"><u></u></b>` : ''}<li class="${okk ? 'ok' : cur === k ? 'on' : ''}"><i>${okk ? '✓' : k}</i>${t}</li>`; }).join('');
 }
 const gchip = (rot, titulo, sub) => `<div class="gchip"><span class="tag${rot.length > 5 ? ' lg' : ''}">${esc(rot)}</span><div><b>${esc(titulo)}</b>${esc(sub)}</div><button type="button" data-act="trocar">Trocar</button></div>`;
@@ -52,7 +50,7 @@ function render() {
     if (art.dataset.k !== kind) { art.dataset.k = kind; art.innerHTML = ART[kind](); art.classList.remove('swap'); void art.offsetWidth; art.classList.add('swap'); }
     view.classList.toggle('cam', MODO === 'camera' && !!stream);
     $('#trig').hidden = MODO !== 'leitor';
-    $('#vtag').innerHTML = `<span>${exp ? 'QR da expedição' : M.step === 2 ? 'QR da rua' : qrObrigatorio() ? 'QR da gaiola' : 'Etiqueta da gaiola'}</span>`;
+    $('#vtag').innerHTML = `<span>${exp ? 'QR da expedição' : M.step === 2 ? 'QR da rua' : 'QR da gaiola'}</span>`;
     let h = '';
     if (M.step === 1) h += `<h1 class="ttl">${M.mode === 'stage' ? 'Bipe o QR da <em>gaiola</em>' : M.mode === 'saida' ? 'Bipe a gaiola que vai para a <em>vaga</em>' : 'Bipe a gaiola que <em>chegou</em>'}</h1>`;
     else if (exp) {
@@ -67,7 +65,7 @@ function render() {
       if (info && info.gaiolas && info.gaiolas.length) sub = `Já tem gaiola na ${info.gaiolas[0].onde}`;
       else if (info && info.letra_em) sub = `${info.letra} está na ${info.letra_em.onde}`;
       else if (!info) sub = online === false ? 'Sem conexão: a planilha confere depois' : 'Conferindo…';
-      h += gchip(G.rot, G.gaiola ? `Gaiola ${G.gaiola.codigo}` : 'Gaiola bipada', sub);
+      h += gchip(G.rot, `Gaiola ${G.gaiola.codigo}`, sub);
     }
     const modos = [['leitor', 'Leitor', ICON.gun], ['camera', 'Câmera', ICON.cam], ['foto', 'Foto', ICON.pic]].filter(m => m[0] !== 'camera' || PODE_CAM);
     h += `<div class="tools">${modos.map(m => `<button type="button" data-modo="${m[0]}" aria-pressed="${MODO === m[0]}">${m[2]}${m[1]}</button>`).join('')}<button type="button" data-act="digitar">${ICON.kb}Digitar</button></div>`;
@@ -77,7 +75,6 @@ function render() {
   else if (M.view === 'busy') body.innerHTML = `<div class="res"><div class="ic q">${ICON.wait}</div><div class="dest">Conferindo na planilha…</div></div>`;
   else if (M.view === 'ok') body.innerHTML = viewOk(M.res);
   else if (M.view === 'ask') body.innerHTML = viewAsk(M.res);
-  else if (M.view === 'escolher') body.innerHTML = viewEscolher(M.res);
   else if (M.view === 'bloq') body.innerHTML = viewBloq(M.res);
   else if (M.view === 'chegou') body.innerHTML = viewChegou();
   else if (M.view === 'corredor') body.innerHTML = viewCorredor();
@@ -89,8 +86,7 @@ function erro(msg, troca) {
   beep('bad'); const v = $('#view'); v.classList.remove('bad'); void v.offsetWidth; v.classList.add('bad');
   const old = document.querySelector('.err'); if (old) old.remove();
   const e = document.createElement('div'); e.className = 'err'; e.setAttribute('role', 'alert');
-  const usar = troca && (gaiolaDe(troca) ? gaiolaDe(troca).codigo : rotulo(lerEtiqueta(troca)));
-  e.innerHTML = `${ICON.x}<span>${esc(msg)}</span>${troca ? `<button type="button" data-troca="${esc(troca)}">Usar ${esc(usar)}</button>` : ''}`;
+  e.innerHTML = `${ICON.x}<span>${esc(msg)}</span>${troca ? `<button type="button" data-troca="${esc(troca)}">Usar ${esc(gaiolaDe(troca).codigo)}</button>` : ''}`;
   $('#card').append(e); clearTimeout(errT); errT = setTimeout(() => e.remove(), 4200);
 }
 function ok() { beep('ok'); const v = $('#view'); v.classList.remove('flash'); void v.offsetWidth; v.classList.add('flash'); const old = document.querySelector('.err'); if (old) old.remove(); }
@@ -115,42 +111,30 @@ function conectarPeloQR(raw) {
   atualizar(true); filaEnviar();
   return true;
 }
-async function aoGaiola(raw, src) {
+/** Primeiro bip: só o QR colado na gaiola vale. Qualquer outro dá a tela vermelha. */
+function aoGaiola(raw, src) {
   const gq = gaiolaDe(raw);
   if (gq) return aoQRGaiola(gq, raw);
-  if (expedicaoDe(raw) || qrObrigatorio()) { if (src === 'camera') suprimir(raw, 8000, 1); const [t, x] = qrErrado(raw, src); return telaVermelha(t, x); }
-  const z = zonaDe(raw);
-  if (z) return erro(z.tipo === 'tv' ? 'Esse QR é da área de TVs. Bipe a etiqueta da gaiola.' : `Isso é o QR da ${z.label}. Bipe a etiqueta da gaiola.`);
-  const rs = lerEtiqueta(raw); if (!rs.length) return erro('Não li a etiqueta. Bipe de novo.');
-  if (M.mode === 'stage' && lastOk && lastOk.raw === raw && Date.now() - lastOk.t < 8000 && !M.dupOk) {
-    M.res = {status: 'confirmar', motivo: 'dup', msg: `Mesma etiqueta de agora há pouco (${rotulo(rs)}). É outra gaiola?`, sim: 'Sim, outra gaiola', nao: 'Não, bipei de novo', raw};
-    M.view = 'ask'; beep('tap'); return render();
-  }
-  M.dupOk = false;
-  M.g = {raw, rs, rot: rotulo(rs), info: null};
-  if (M.mode === 'saida') { ok(); return enviar('saida', {}); }
-  if (M.mode === 'chegada') { ok(); return enviar('chegada', {}); }
-  M.step = 2; ok(); render();
-  try {
-    const info = await api('rota', {raw});
-    if (!M.g || M.g.raw !== raw) return;
-    M.g.info = info; if (M.view === 'scan') render();
-  } catch (_) { if (M.view === 'scan') render(); }
+  if (src === 'camera') suprimir(raw, 8000, 1);
+  const [t, x] = qrErrado(raw);
+  telaVermelha(t, x);
 }
 function aoZona(raw, src) {
-  if (M.g && (raw === M.g.raw || (M.g.gaiola && raw === M.g.gaiola.raw))) { if (src !== 'camera') erro('Essa gaiola já foi bipada. Agora bipe o QR da rua.'); return; }
-  if (expedicaoDe(raw)) return erro('Esse é o QR da expedição. No stage, bipe o QR da rua.');
+  if (raw === M.g.gaiola.raw) { if (src !== 'camera') erro('Essa gaiola já foi bipada. Agora bipe o QR da rua.'); return; }
   const z = zonaDe(raw);
-  if (!z) { if (src === 'camera') suprimir(raw, 8000, 2); const rs = lerEtiqueta(raw); return erro('Isso não é QR de rua. Bipe o QR da rua.', rs.length ? raw : null); }
+  if (!z) {
+    if (src === 'camera') suprimir(raw, 8000, 2);
+    if (gaiolaDe(raw)) return erro('Esse é o QR de outra gaiola. Bipe o QR da rua.', raw);
+    return erro(pareceZona(raw) ? 'Esse Stage Zone não é do volumoso. Bipe o QR da rua.' : expedicaoDe(raw) ? 'Esse é o QR da expedição. No stage, bipe o QR da rua.' : 'Isso não é QR de rua. Bipe o QR da rua.');
+  }
   if (z.tipo === 'tv') return erro('Esse QR é da área de TVs. Aqui é o volumoso: bipe o QR da rua.');
   M.z = {raw, z}; ok();
   enviar('stage', {});
 }
 // uma porta só para os três passos: stage, saida e chegada
 async function enviar(acao, extra) {
-  const body = Object.assign({raw: M.g.raw, uid: M.uid || (M.uid = API.novoUid()), comEstado: acao !== 'stage'}, acao === 'stage' ? {zona: M.z.raw} : {},
-    M.g.gaiola ? {gaiola: M.g.gaiola.raw} : {}, extra);
-  const qrBruto = M.g.gaiola ? M.g.gaiola.raw : M.g.raw;
+  const qrBruto = M.g.gaiola.raw;
+  const body = Object.assign({raw: M.g.raw, gaiola: qrBruto, uid: M.uid || (M.uid = API.novoUid()), comEstado: acao !== 'stage'}, acao === 'stage' ? {zona: M.z.raw} : {}, extra);
   M.view = 'busy'; M.busy = true; render();
   let r;
   try { r = await api(acao, body, 2); }
@@ -163,17 +147,15 @@ async function enviar(acao, extra) {
   }
   M.busy = false;
   if (r.estado) aplicarEstado(r.estado);
-  if (typeof r.qr === 'boolean' && EST) EST.qr = r.qr;
   if (r.status === 'bloqueado' && MOTIVOS_QR.indexOf(r.motivo) >= 0) return telaVermelha(r.msg);
   if (r.status === 'ok') {
-    if (acao === 'stage') lastOk = {raw: M.g.raw, t: Date.now()};
+    suprimir(qrBruto, 8000, 1);                     // a câmera ainda vê a mesma gaiola: não começa outra volta com ela
     const curto = acao === 'stage' ? r.msg.replace(/^.*?→\s*/, '→ ') : acao === 'saida' ? 'a caminho · ' + (r.detalhe || '')
       : (r.cage && r.cage.vg ? `vaga ${r.cage.vg} · ` : '') + (r.msg.split('·')[1] || '').trim() + (r.detalhe ? ' · ' + r.detalhe : '');
     histAdd({kind: acao, st: acao, rot: rotulo(r.cage ? r.cage.r : M.g.rs || [M.g.rot]), msg: curto, evento: r.evento, raw: qrBruto, zona: M.z && M.z.raw});
     M.uid = null; return mostrarOk(Object.assign({acao}, r));
   }
   if (r.status === 'confirmar') { M.res = Object.assign({acao}, r); M.view = 'ask'; beep('tap'); return render(); }
-  if (r.status === 'escolher') { M.res = Object.assign({acao}, r); M.view = 'escolher'; beep('tap'); return render(); }
   M.uid = null; M.view = 'scan'; M.step = acao === 'stage' ? 2 : 1; render(); erro(r.msg);
 }
 function mostrarOk(r) {
@@ -209,19 +191,18 @@ function progBar(p) {
 }
 function viewOk(r) {
   const fila = r.status === 'fila', a = r.acao, c = r.cage;
-  if (a === 'chegada' && !fila && c && c.vg) return viewExpedida(r);
+  if (a === 'chegada' && !fila) return viewExpedida(r);
   const rot = c ? rotulo(c.r) : M.g ? M.g.rot : '';
   let ic = ICON.ok, cls = '', dest = '', extra = '';
   const det = r.detalhe || '';
   if (a === 'stage') { dest = '→ ' + (r.msg && r.msg.includes('→') ? r.msg.split('→')[1].trim() : ''); extra = fila ? '' : miniRua(c); }
   else if (a === 'saida') { ic = ICON.out; cls = ' out'; dest = 'A caminho da vaga'; extra = fila ? '' : progBar(r.resumo); }
-  else { dest = fila ? 'Chegada' : 'Chegou · ' + ((r.msg || '').split('·')[1] || '').trim(); extra = fila ? '' : progBar(r.resumo); }
+  else dest = 'Chegada';                             // só na fila: a chegada que deu certo vai para a tela verde
   if (fila) { ic = ICON.wait; cls = ' q'; }
-  const warn = r.semSaida || /não estava/.test(det);
   const ttl = fila ? TTL_FILA : a === 'stage' ? TTL_OK : TTL_RAPIDO;
   return `<div class="res"><div class="ic${cls}">${ic}</div>
     <div class="rt">${esc(rot)}</div><div class="dest">${esc(dest)}</div>
-    ${det ? `<div class="det${warn ? ' w' : ''}">${esc(det)}</div>` : ''}${extra}
+    ${det ? `<div class="det">${esc(det)}</div>` : ''}${extra}
     <div class="row">${r.evento ? `<button type="button" class="big n" data-act="desfazer">Desfazer</button>` : ''}<button type="button" class="big y" data-act="prox">Próxima gaiola</button></div>
     <div class="next"><i style="--ttl:${ttl}ms"></i></div></div>`;
 }
@@ -230,25 +211,16 @@ function viewAsk(r) {
     nao = `<button type="button" class="big ${r.prefer === 'nao' ? 'y' : 'n'}" data-act="nao">${esc(r.nao || 'Cancelar')}</button>`;
   return `<div class="ask"><div class="ic">${ICON.warn}</div><p>${esc(r.msg)}</p>${r.prefer === 'nao' ? nao + sim : sim + nao}</div>`;
 }
-function viewEscolher(r) {
-  return `<div class="ask"><p>${esc(r.msg)}</p><div class="op">${(r.opcoes || []).map(o => `<button type="button" data-escolha="${o.id}"><span>${esc(o.onde)}</span><small>${o.n} ${o.n > 1 ? 'gaiolas' : 'gaiola'}</small></button>`).join('')}</div>
-    <button type="button" class="big n" data-act="cancelar">Cancelar</button></div>`;
-}
 $('#card').addEventListener('click', e => {
   const tr = e.target.closest('[data-troca]'); if (tr) { const raw = tr.dataset.troca; const old = document.querySelector('.err'); if (old) old.remove(); M.step = 1; M.view = 'scan'; return aoGaiola(raw); }
   const md = e.target.closest('[data-modo]'); if (md) { MODO = md.dataset.modo; ls.set('vol-modo', MODO); ls.set('vol-modo-escolhido', true); if (MODO !== 'camera') camStop(); else camFail = false; return render(); }
-  const es = e.target.closest('[data-escolha]'); if (es) return enviar('saida', {id: +es.dataset.escolha});
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
-  if (act === 'trocar' && M.g) suprimir(M.g.gaiola ? M.g.gaiola.raw : M.g.raw, 5000, 1);
+  if (act === 'trocar' && M.g) suprimir(M.g.gaiola.raw, 5000, 1);
   if (act === 'trocar' || act === 'cancelar' || act === 'prox') return reset();
   if (act === 'digitar') return abrirDig();
   if (act === 'foto') return $('#foto').click();
   if (act === 'desfazer') { const ev = M.res && M.res.evento; clearTimeout(autoT); reset(); return desfazer(ev); }
-  if (act === 'sim' || act === 'nao') {
-    const r = M.res;
-    if (r.motivo === 'dup') { if (act === 'sim') { M.dupOk = true; M.view = 'scan'; return aoGaiola(r.raw); } suprimir(r.raw, 8000, 1); return reset(); }
-    if (act === 'nao') { if (r.motivo === 'sem-stage' || r.motivo === 'outra-rua' || r.acao !== 'stage') return reset(); M.view = 'scan'; M.step = 2; M.z = null; return render(); }
-    return enviar(r.acao || 'stage', {confirmar: true});
-  }
+  if (act === 'sim') return enviar('stage', {confirmar: true});         // só o stage pergunta (letra em outra rua, sombra com vaga)
+  if (act === 'nao') { M.view = 'scan'; M.step = 2; M.z = null; return render(); }
 });

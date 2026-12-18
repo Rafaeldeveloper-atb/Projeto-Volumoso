@@ -116,7 +116,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 @media (max-width:312.5px){.res .dest{font-size:20px}}
 @media (min-width:406.3px){.res .dest{font-size:26px}}
 .res .det{color:var(--mute);font-weight:600;margin-top:6px;text-wrap:balance}
-.res .det.w{color:#8A5A00;background:#FFF3C4;border-radius:8px;padding:4px 10px}
 .mini{width:100%;max-width:360px;margin:2px 0}
 .res>.mini{margin-top:12px}
 .mini svg{width:100%;height:auto;display:block}
@@ -156,6 +155,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .res.vermelha .ic,.res.verde .ic{width:84px;height:84px;background:#fff}
 .res.vermelha .ic{color:var(--err)}
 .res.verde .ic{color:var(--ok)}
+.res.vermelha .rt{font-size:36px;line-height:1.05;text-wrap:balance}
 .res.vermelha .dest,.res.verde .dest{color:#fff}
 .res.vermelha .det,.res.verde .det{color:rgba(255,255,255,.92)}
 .res.vermelha>.big{margin-top:16px}

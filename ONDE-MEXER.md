@@ -15,6 +15,8 @@ Todas usam:
 - `js/config.js`: o endereço do script.
 - `js/api.js`: a única parte que conversa com o script.
 
+No endereço principal do site, celular e coletor vão direto para o coletor, levando a chave se ela vier no link. Computador e tablet ficam no painel. Quem decide é `js/aparelho.js`. Para abrir o painel num celular, ponha `?painel` no fim do endereço.
+
 ## O resto do projeto
 
 | Pasta ou arquivo | O que é |
@@ -22,7 +24,7 @@ Todas usam:
 | `servidor/Codigo.gs` | O script da planilha (sem tela). Tem a chave, as regras do stage, da saída e da chegada, a gravação com trava e as abas. É ele que decide. |
 | `js/dados.js` | Os 41 stage zones (QR das placas), cópia exata da lista do script, e os corredores das vagas da expedição. |
 | `js/etiqueta.js` | A leitura da etiqueta e dos QR da gaiola e da expedição. É cópia exata de `lerEtiqueta()`, `gaiolaDe()` e `expedicaoDe()` do script. |
-| `qr/` | Os QR das 600 gaiolas (`qr/gaiolas/<código>.svg`), a lista `qr/gaiolas.csv` (abre no Excel) e o QR da expedição (`qr/expedicao.svg`). Quem gera é `qr/gerar.js`, a partir do próprio script: não edite à mão. Ainda sem layout de impressão. |
+| `qr/` | Os QR para imprimir e a lista. Quem gera é `qr/gerar.js`, a partir do próprio script: não edite à mão. Tem `gaiolas.pdf` (2 QR por folha A4, 300 folhas, para cortar no meio), `expedicao.pdf` (o QR da expedição), `gaiolas.csv` (a lista, para o Excel) e um SVG por QR (para outro layout, como adesivo). |
 | `planta/` | A planta 3D em qualidade cheia (`base.webp`, `gaiolas.webp`) e a geometria (`geo.js`). Foi gerada da planta aprovada: não edite à mão. |
 | `lib/` | `jsQR.js` lê QR pela câmera e pela foto. `qrcode.js` desenha o QR do "Conectar coletor". As licenças estão junto. |
 | `fontes/` | Barlow e Barlow Condensed, servidas pelo próprio site (licença OFL). |
@@ -46,22 +48,13 @@ Cada gaiola tem o seu QR, com o mesmo formato dos stage zones: `{"id":1031908,"n
 
 ### Tela vermelha
 
-Aparece quando:
+No primeiro bip só vale o QR da gaiola. Se vier outra coisa, a tela fica vermelha e nada é gravado:
 
-- vem a placa da rota do cliente, um stage zone ou o QR da expedição no lugar da gaiola;
-- a gaiola já está em uso;
-- a gaiola não tem rota no dia.
+- **Stage zone** (qualquer um, até os que não são do volumoso, como SR1-3-1-26): "Você bipou um Stage Zone".
+- **Qualquer outro QR**, como a placa da rota do cliente: "Bipe o QR da gaiola".
+- **Gaiola já em uso, ou sem rota no dia:** o aviso diz qual é o caso.
 
-Nada é gravado. O script confere de novo, então nem um coletor desatualizado consegue gravar errado.
-
-### QR obrigatório
-
-Fica no painel: **Conectar coletor → QR da gaiola obrigatório**.
-
-- **Desligado (é como começa):** o coletor aceita o QR da gaiola e também a placa da rota, do jeito de antes.
-- **Ligado:** só vale o QR da gaiola. A placa dá tela vermelha.
-
-Ligue no dia em que todas as gaiolas estiverem com o QR colado.
+O script confere de novo. Um stage zone nunca vira rota (nada de rota "SR1").
 
 ### Na planilha
 
@@ -86,13 +79,14 @@ As abas Gaiolas e Eventos ganham as colunas **QR da gaiola** e **Vaga** no fim. 
 | Áreas em construção (XPT, Big, Tintas e pneus) | `js/painel/acoes.js` (fim do arquivo) e a janela `#cons` em `index.html` |
 | Quantas gaiolas têm QR (600) | `GAIOLAS` em `servidor/Codigo.gs` e em `js/etiqueta.js`. Depois rode `node qr/gerar.js`. Os 600 códigos de hoje não mudam; os novos entram depois deles. |
 | Corredores das vagas e total de vagas | `CORREDORES` em `js/dados.js` e `VAGAS` em `servidor/Codigo.gs`. O teste `gaiolas.test.js` confere que batem. |
-| Textos da tela vermelha, da rota digitada e da tela verde | `js/coletor/gaiola.js`. Os textos que vêm do script (gaiola em uso, gaiola sem rota, QR obrigatório) ficam em `servidor/Codigo.gs`: `gaiolaOcupada`, `gaiolaFora` e `semQR`. |
+| Textos da tela vermelha, da rota digitada e da tela verde | `qrErrado()` e o resto de `js/coletor/gaiola.js`. Os textos que vêm do script (gaiola em uso, gaiola sem rota) ficam em `gaiolaOcupada()` e `gaiolaFora()`, em `servidor/Codigo.gs`. |
+| Layout do PDF de impressão (tamanho do QR, letra, 2 por folha) | `etiqueta()` e `pdf()` em `qr/gerar.js`. Depois rode `node qr/gerar.js`. |
 
 ## Próximas fases (ainda não feitas)
 
-### Layout de impressão dos QR (tela "Etiquetas")
+### Tela "Etiquetas" no painel
 
-Os 600 QR já existem em `qr/`, só os códigos. Falta o layout para imprimir (folha A4, A3 ou adesivo). Para fazer isso dentro do painel:
+O PDF para imprimir já existe: `qr/gaiolas.pdf`. Se um dia quiser imprimir só algumas etiquetas direto do painel (para repor uma rasgada, por exemplo):
 
 1. Crie o arquivo `js/painel/etiquetas.js`.
 2. Carregue esse arquivo em `index.html`, depois de `vertudo.js`.
@@ -127,6 +121,6 @@ Para rodar um teste só, use `node motor.test.js`, `node telas/telas.test.js` e 
 | `dados.test.js` | Reenviar o mesmo bip (mesmo uid) não duplica. Também confere o estado ilegível, as colunas da planilha e a contagem de aparelhos conectados. |
 | `concorrencia.test.js` | Vários coletores bipando ao mesmo tempo, em execuções separadas. Roda também sem a trava, para provar que o teste pega a perda de bips. |
 | `etiqueta.test.js` | O site lê etiquetas e QR exatamente como o script. |
-| `gaiolas.test.js` | Os 600 QR de gaiola: únicos e lidos igual no site e no script. Nenhum erro de um símbolo vira outra gaiola, e os SVG de `qr/` são lidos de volta. Também o fluxo pelo QR no motor: rota digitada, regra da sombra, QR da expedição, vaga, Desfazer e QR obrigatório. |
+| `gaiolas.test.js` | Os 600 QR de gaiola: únicos e lidos igual no site e no script. Nenhum erro de um símbolo vira outra gaiola. Os SVG e as 600 etiquetas do PDF são desenhados em pixels e lidos de volta. Também o fluxo pelo QR no motor: rota digitada, regra da sombra, stage zone que não vira rota, QR da expedição, vaga e Desfazer. |
 | `compat.test.js` | O coletor e a página de teste rodam no Chrome 55 (es-check, acorn e stylelint). As páginas não puxam nada de fora. O código não tem console.log, debugger, TODO nem "a implementar". |
-| `telas/telas.test.js` | Um dia inteiro no navegador, com o Google simulado. Cobre os 4 passos, as quatro entradas do bip (leitor, câmera, foto e digitar), os bloqueios, Desfazer, Novo dia, CSV, sem internet, script fora do ar, chave inválida, troca de chave, dois coletores, o QR da gaiola (painel liga o QR obrigatório, tela vermelha, rota digitada, QR da expedição, corredor, vaga e tela verde) e a página de teste. Tira 29 prints em 3 tamanhos (em `testes/telas/prints`, que não vão para o GitHub) e falha com qualquer erro no console. |
+| `telas/telas.test.js` | Um dia inteiro no navegador, com o Google simulado.<br>**Cobre:** o stage pelo QR da gaiola com a rota digitada, a saída pelo QR da expedição, a chegada com corredor, vaga e tela verde, a tela vermelha, as quatro entradas do bip (leitor, câmera, foto e digitar), os bloqueios, Desfazer, Novo dia, CSV, sem internet, script fora do ar, chave inválida, troca de chave, dois coletores, o endereço principal abrindo o coletor no aparelho e a página de teste.<br>**Prints:** tira 24 em 3 tamanhos (ficam em `testes/telas/prints`, que não vão para o GitHub).<br>**Falha** com qualquer erro no console. |

@@ -43,17 +43,16 @@
 <div class="sheet" id="cfg" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="cfgT"></div></div>
 <div class="sheet" id="dig" hidden><div class="sh" role="dialog" aria-modal="true" aria-label="Digitar código">
   <h2>Digitar código <button type="button" class="x" data-close aria-label="Fechar">×</button></h2>
-  <label>Conteúdo do QR<input type="text" id="digV" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex.: VC5"></label>
+  <label>Conteúdo do QR<input type="text" id="digV" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex.: G-2Z76X"></label>
   <button type="button" class="big y" id="digOk">Bipar</button>
   <small>Para etiqueta rasgada ou para testar sem QR.</small>
 </div></div>
 <div class="sheet" id="rota" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="rotaT">
-  <h2 id="rotaT">Rota da gaiola <button type="button" class="x" data-close aria-label="Fechar">×</button></h2>
+  <h2 id="rotaT">Qual é a rota? <button type="button" class="x" data-close aria-label="Fechar">×</button></h2>
   <div class="gq" id="rotaG"></div>
-  <label>Rota escrita na placa<input type="text" id="rotaV" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex.: VC1"></label>
+  <input type="text" id="rotaV" aria-label="Rota" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex.: VC4">
   <p class="rerr" id="rotaE" role="alert" hidden></p>
-  <button type="button" class="big y" id="rotaOk">Confirmar rota</button>
-  <small>Gaiola mista: separe as rotas com espaço (ex.: VX6 VX7).</small>
+  <button type="button" class="big y" id="rotaOk">OK</button>
 </div></div>
 <div id="toast" role="status"></div>
 

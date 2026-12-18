@@ -1,8 +1,8 @@
 // Testes de tela com o Playwright e o Google simulado (testes/telas/servidor.js roda o servidor/Codigo.gs de verdade).
-// Um dia de operação: o painel no computador, um coletor Zebra e um celular com câmera, nas etapas stage, saída,
-// chegada e expedição; bloqueios, Desfazer, novo dia, CSV, sem internet, resposta perdida, script fora do ar,
-// chave inválida, troca de chave, dois coletores ao mesmo tempo, o QR da gaiola (rota digitada, QR da expedição,
-// corredor e vaga, tela vermelha e tela verde), site sem o endereço do script e a página de teste.
+// Um dia de operação: o painel no computador, um coletor Zebra e um celular com câmera, nas etapas stage (QR da gaiola,
+// rota digitada e QR da rua), saída (QR da gaiola e QR da expedição), chegada (corredor, vaga e tela verde) e expedição;
+// tela vermelha, bloqueios, Desfazer, novo dia, CSV, sem internet, resposta perdida, script fora do ar, chave inválida,
+// troca de chave, dois coletores ao mesmo tempo, site sem o endereço do script e a página de teste.
 // As quatro entradas do bip: leitor (teclado), câmera ao vivo (vídeo falso), foto e digitar.
 // Tira os prints (testes/telas/prints) nos 3 tamanhos: computador 1440×900, coletor 360×640 e celular 412×860.
 // Falha com qualquer erro ou aviso no console. Só passam as linhas de rede do próprio navegador nos trechos em que
@@ -40,6 +40,8 @@ const RUA3B = qrDe('rua', 'B', 3), SOM3B = qrDe('sombra', 'B', 3), RUA4B = qrDe(
 // Os QR das gaiolas e o da expedição vêm do próprio script (servidor/Codigo.gs), como os arquivos de qr/.
 const SG = {};
 vm.runInNewContext(fs.readFileSync(path.join(RAIZ, 'servidor', 'Codigo.gs'), 'utf8'), SG);
+const QRG = n => { const g = SG.gaiolaDoNumero(n); return JSON.stringify({id: g.id, name: g.name}); }, nomeG = n => SG.gaiolaDoNumero(n).name;
+const EXPED = JSON.stringify(SG.EXPEDICAO);
 
 let ok = 0, falhas = 0;
 const chk = (nome, cond, got) => {
@@ -75,25 +77,34 @@ function lerColetor(co) {
   return co.evaluate(() => {
     const t = s => { const e = document.querySelector(s); return e ? e.innerText.trim() : ''; };
     return {rt: t('#body .res .rt'), dest: t('#body .res .dest'), det: t('#body .res .det'), fila: !!document.querySelector('#body .res .ic.q'),
-            ask: t('#body .ask p'), err: t('.err span'), escolhas: document.querySelectorAll('#body [data-escolha]').length,
+            ask: t('#body .ask p'), err: t('.err span'),
             net: t('#netT'), aviso: document.querySelector('#aviso').hidden ? '' : t('#avisoT')};
   });
 }
 /** Bipa como o leitor do coletor: o texto chega como teclado e termina com Enter. Espera a tela responder. */
-async function bipar(co, texto, alvo = '#body .res .rt, #body .ask, #body [data-escolha], .err', ms = 20000) {
+async function bipar(co, texto, alvo = '#body .res .rt, #body .ask, .err', ms = 20000) {
   await co.evaluate(() => { const e = document.querySelector('.err'); if (e) e.remove(); });
-  if (await co.$('#body [data-act=prox]')) await co.click('#body [data-act=prox]');
+  await co.evaluate(() => { const b = document.querySelector('#body [data-act=prox]'); if (b) b.click(); });   // de uma vez: a tela de ok pode sumir sozinha
   await esperar(co, () => document.activeElement && document.activeElement.id === 'wedge', null, 2000);
   await co.keyboard.type(texto, {delay: 4});
   await co.keyboard.press('Enter');
   await co.waitForSelector(alvo, {timeout: ms});
   return lerColetor(co);
 }
-/** Stage pelo coletor: a etiqueta da gaiola e depois o QR da rua (ou da sombra). */
-async function stage(co, gaiola, zona) {
-  const g = await bipar(co, gaiola, '#body .gchip, #body .ask, .err');
-  if (g.ask || g.err) return g;
-  await esperar(co, () => !/Conferindo/.test(document.querySelector('#body .gchip').innerText));
+// Cada stage usa uma gaiola ainda não usada no dia (um QR novo). gaiolas: rota → números das gaiolas, na ordem.
+let proxGaiola = 1;
+const gaiolas = {};
+/** Digita a rota na folha que abre depois do QR da gaiola e espera a tela pedir o QR da rua. */
+async function digitarRota(co, rota) {
+  await co.fill('#rotaV', rota); await co.press('#rotaV', 'Enter');
+  await esperar(co, () => { const c = document.querySelector('#body .gchip'); return !!c && !/Conferindo/.test(c.innerText); });
+}
+/** Stage pelo coletor: o QR da gaiola, a rota digitada e o QR da rua (ou da sombra). */
+async function stage(co, rota, zona, n = proxGaiola++) {
+  const g = await bipar(co, QRG(n), '#rota:not([hidden]), #body .res.vermelha');
+  if (g.rt) return g;
+  (gaiolas[rota] = gaiolas[rota] || []).push(n);
+  await digitarRota(co, rota);
   return bipar(co, zona);
 }
 
@@ -125,8 +136,8 @@ async function medir(co, pn, noPainel, acao) {
   const s = await iniciar({atraso: ATRASO});
   const estadoPlanilha = () => resposta(scriptLocal(s.estado.google).doGet({parameter: {a: 'estado', k: s.chave()}}));
   const contar = rota => estadoPlanilha().cages.filter(c => c.r.includes(rota)).length;
-  const video = criarVideo([['VT1', 2], ['', 0.5], [RUA3B, 2.5]]);
-  const fotoSemQR = criarFoto('', path.join(path.dirname(video), 'sem-qr.bmp')), fotoVT1 = criarFoto('VT1', path.join(path.dirname(video), 'vt1.bmp'));
+  const video = criarVideo([[QRG(500), 2], ['', 0.5], [RUA3B, 2.5]]);                     // o celular filma a gaiola 500 e a rua 3
+  const fotoSemQR = criarFoto('', path.join(path.dirname(video), 'sem-qr.bmp')), fotoGaiola = criarFoto(QRG(501), path.join(path.dirname(video), 'gaiola.bmp'));
   const br = await chromium.launch({args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video}`]});
   const print = async (pg, nome, inteira) => {                 // do topo da tela, com as animações paradas (prints iguais a cada vez)
     await pg.evaluate(() => window.scrollTo(0, 0));
@@ -153,40 +164,38 @@ async function medir(co, pn, noPainel, acao) {
     await pn.waitForTimeout(2500);
     await print(pn, 'g1_painel_vazio');
 
-    // ===================== 2. coletor Zebra: stage =====================
-    const co = await abrir('coletor', 'coletor', `${s.SITE}coletor/?k=${s.chave()}`);
+    // ===================== 2. coletor Zebra: stage pelo QR da gaiola =====================
+    const co = await abrir('coletor', 'coletor', `${s.SITE}?k=${s.chave()}`);         // o endereço principal leva o coletor ao coletor
+    chk('no coletor, o endereço principal abre o coletor', /\/coletor\/$/.test(co.url()), co.url());
     chk('coletor conectado', await conectado(co), await lerColetor(co));
     chk('a chave sai da barra de endereço do coletor', !co.url().includes('k='), co.url());
     chk('três modos', await co.locator('.modes button').count() === 3);
     m = await medir(co, pn, 'VS1 → Rua 3', () => stage(co, 'VS1', RUA3B));
-    chk('stage pelo coletor', m.r.rt === 'VS1' && m.r.dest === '→ Rua 3 · Lado B', m.r);
+    chk('stage: QR da gaiola, rota digitada e QR da rua', m.r.rt === 'VS1' && m.r.dest === '→ Rua 3 · Lado B', m.r);
     await print(co, 'c3_ok');
     chk(`painel mostra o stage em até ${LIMITE_PAINEL / 1000} s`, m.ms !== null && m.ms <= LIMITE_PAINEL, m.ms);
     chk('painel: a gaiola cai no mapa', await esperarMapa(pn, 1), await noMapa(pn));
     await pn.waitForTimeout(700);
     await print(pn, 'g2_painel_bipe');
-
-    r = await bipar(co, 'VS1', '#body .gchip, #body .ask, .err');
-    chk('mesma etiqueta logo em seguida pergunta', r.ask.startsWith('Mesma etiqueta de agora há pouco (VS1)'), r);
-    await co.click('#body .ask [data-act=sim]');
-    await co.waitForSelector('#body .gchip');
-    await esperar(co, () => !/Conferindo/.test(document.querySelector('#body .gchip').innerText));
-    r = await bipar(co, RUA3B);
-    chk('a segunda VS1 vira excedente na sombra', r.rt === 'VS1' && r.dest === '→ Sombra da rua 3 · Lado B', r);
+    chk('planilha: a gaiola guarda o QR', estadoPlanilha().cages.some(c => c.g === nomeG(gaiolas.VS1[0]) && c.r[0] === 'VS1'), null);
+    r = await stage(co, 'VS1', RUA3B);
+    chk('outra gaiola da VS1 vai sozinha para a sombra', r.rt === 'VS1' && r.dest === '→ Sombra da rua 3 · Lado B', r);
     r = await stage(co, 'VS2', RUA3B);
     chk('VS2 na rua 3', r.dest === '→ Rua 3 · Lado B', r);
     r = await stage(co, 'VU1', RUA4B);
     chk('VU1 na rua 4', r.dest === '→ Rua 4 · Lado B', r);
     chk('quatro gaiolas no painel', await esperarMapa(pn, 4), await noMapa(pn));
 
-    // ===================== 3. saída para a vaga =====================
+    // ===================== 3. saída para a vaga: QR da gaiola e QR da expedição =====================
     await co.click('[data-mode=saida]');
     chk('lista do expedidor', await esperar(co, () => { const l = document.querySelector('#lista').innerText; return l.includes('VS1') && l.includes('Rua 4'); }), await txt(co, '#lista'));
     await print(co, 'g3_saida_lista', true);
-    r = await bipar(co, 'VS1');
-    chk('rota em dois lugares: escolher de onde saiu', r.escolhas === 2 && r.ask === 'De onde saiu a VS1?', r);
-    await print(co, 'g4_escolher');
-    m = await medir(co, pn, 'VS1 a caminho da vaga', async () => { await co.click('#body [data-escolha]'); await co.waitForSelector('#body .res .rt'); return lerColetor(co); });
+    await bipar(co, QRG(gaiolas.VS1[0]), '#body .gchip');
+    chk('saída: depois da gaiola, o QR da expedição', await esperar(co, () => /de Rua 3 · Lado B/.test(document.querySelector('#body .gchip').innerText)) && await txt(co, '#body .ttl') === 'Agora, bipe o QR da expedição', await txt(co, '#body'));
+    await print(co, 'g4_saida_expedicao');
+    r = await bipar(co, RUA3B, '.err');
+    chk('saída: stage zone no lugar da expedição avisa', r.err === 'Isso é um Stage Zone. Bipe o QR da expedição.', r);
+    m = await medir(co, pn, 'VS1 a caminho da vaga', () => bipar(co, EXPED));
     chk('saída ok', m.r.dest === 'A caminho da vaga' && m.r.det === 'saiu da Rua 3 · Lado B', m.r);
     await print(co, 'g5_saida_ok');
     chk(`painel mostra a saída em até ${LIMITE_PAINEL / 1000} s`, m.ms !== null && m.ms <= LIMITE_PAINEL, m.ms);
@@ -194,18 +203,31 @@ async function medir(co, pn, noPainel, acao) {
     chk('painel: selo da expedição', await esperar(pn, () => { const b = document.querySelector('#expN'); return !b.hidden && b.textContent === '1'; }));
     chk('lista do expedidor atualizada', await esperar(co, () => { const c = document.querySelector('#lista [data-r="VS1"]'); return c && c.innerText.trim() === 'VS1'; }), await txt(co, '#lista'));
 
-    // ===================== 4. chegada na vaga =====================
+    // ===================== 4. chegada na vaga: QR da gaiola, chegou?, corredor, vaga e tela verde =====================
     await co.click('[data-mode=chegada]');
     chk('a caminho na lista da chegada', await esperar(co, () => { const l = document.querySelector('#lista').innerText; return l.includes('VS1') && l.includes('0 de 2'); }), await txt(co, '#lista'));
     await print(co, 'g6_chegada_lista', true);
-    m = await medir(co, pn, 'VS1 chegou · 1 de 2', () => bipar(co, 'VS1'));
-    chk('chegou 1 de 2', m.r.dest === 'Chegou · 1 de 2' && m.r.det.includes('Sombra da rua 3'), m.r);
+    await bipar(co, QRG(gaiolas.VS1[0]), '#body [data-act=chegou]');
+    chk('chegada: pergunta se chegou', await esperar(co, () => document.querySelector('#body .ask p').textContent === 'VS1 chegou na vaga?'), await txt(co, '#body'));
+    await print(co, 'q5_chegou');
+    await co.click('#body [data-act=chegou]');
+    await co.waitForSelector('#body [data-corredor]');
+    t = (await co.$$eval('#body [data-corredor] span', es => es.map(e => e.textContent))).join(' | ');
+    chk('os quatro corredores', t === 'Vagas 1 a 15 | Vagas 16 a 44 | Vagas 45 a 54 | Vagas 55 a 64', t);
+    await print(co, 'q6_corredor');
+    await co.click('#body [data-corredor="3"]');
+    await co.waitForSelector('#body [data-vaga]');
+    t = (await co.$$eval('#body [data-vaga]', es => es.map(e => e.dataset.vaga))).join();
+    chk('corredor 55 a 64: as 10 vagas', t === '55,56,57,58,59,60,61,62,63,64', t);
+    await print(co, 'q7_vagas');
+    m = await medir(co, pn, 'VS1 chegou na vaga 58 · 1 de 2', async () => { await co.click('#body [data-vaga="58"]'); await co.waitForSelector('#body .res.verde'); return lerColetor(co); });
+    chk('tela verde: na vaga e expedida', m.r.rt === 'VS1' && m.r.dest === 'Na vaga 58 · expedida' && m.r.det.includes('Sombra da rua 3'), m.r);
     await print(co, 'g7_chegou');
     chk(`painel mostra a chegada em até ${LIMITE_PAINEL / 1000} s`, m.ms !== null && m.ms <= LIMITE_PAINEL, m.ms);
+    chk('planilha: a vaga fica na gaiola', estadoPlanilha().cages.some(c => c.g === nomeG(gaiolas.VS1[0]) && c.st === 'ok' && c.vg === 58), null);
     chk('falta buscar', await esperar(co, () => { const l = document.querySelector('#lista').innerText; return l.includes('Falta buscar') && l.includes('Sombra da rua 3'); }), await txt(co, '#lista'));
-    r = await bipar(co, 'ZZ9');
-    chk('chegada de rota fora do sistema pergunta', r.ask === 'ZZ9 não está no sistema. Registrar a chegada mesmo assim?', r);
-    await co.click('#body [data-act=nao]');
+    r = await bipar(co, QRG(599), '#body .res.vermelha');
+    chk('chegada de gaiola que ninguém stageou: tela vermelha', r.rt === 'Essa gaiola ainda não foi stageada.', r);
 
     // ===================== 5. painel: expedição, saída, desfazer e chegada pelo painel =====================
     chk('expedição sem nada a caminho', await esperar(pn, () => document.querySelector('#expN').hidden));
@@ -291,12 +313,12 @@ async function medir(co, pn, noPainel, acao) {
     chk('coletor: as listas também zeram', await esperar(co, () => document.querySelector('#lista').innerText.includes('Nenhuma gaiola a caminho agora.')), await txt(co, '#lista'));
 
     // ===================== 11. rua 3 cheia, como na foto aprovada =====================
-    // 25 bips seguidos do coletor, gravados direto no script (sem esperar a tela): VS1 a VS20 e de novo VS1 a VS5.
+    // 25 bips seguidos do coletor (25 gaiolas), gravados direto no script sem esperar a tela: VS1 a VS20 e de novo VS1 a VS5.
     const [devCo, nomeCo] = await co.evaluate(() => [DEV, NOME]);
     const bipeDireto = clienteDe(scriptLocal(s.estado.google), s.chave());
     const rotas3 = Array.from({length: 20}, (_, i) => 'VS' + (i + 1)).concat(['VS1', 'VS2', 'VS3', 'VS4', 'VS5']);
     const regras = rotas3.map((x, i) => {
-      const resp = bipeDireto('stage', {raw: x, zona: RUA3B, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `rua3-${i}`});
+      const resp = bipeDireto('stage', {raw: x, gaiola: QRG(300 + i), zona: RUA3B, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `rua3-${i}`});
       return resp.status === 'ok' ? resp.regra : resp.status;
     });
     chk('rua 3 cheia: 18 nas fileiras, 2 nas ilhotas e 5 excedentes na sombra',
@@ -318,11 +340,14 @@ async function medir(co, pn, noPainel, acao) {
     // ===================== 12. celular: câmera ao vivo =====================
     const cel = await abrir('celular', 'celular', `${s.SITE}coletor/?k=${s.chave()}`, {permissions: ['camera']});
     chk('celular começa na câmera', await esperar(cel, () => !!document.querySelector('[data-modo=camera][aria-pressed=true]')));
+    await cel.waitForSelector('#rota:not([hidden])', {timeout: 30000});
+    chk('a câmera leu o QR da gaiola', await txt(cel, '#rotaG .tag') === nomeG(500), await txt(cel, '#rotaG'));
+    await digitarRota(cel, 'VT1');
     m = await medir(cel, pn, 'VT1 → Rua 3', async () => {
       await cel.waitForFunction(() => { const e = document.querySelector('#body .res .rt'); return e && e.textContent === 'VT1'; }, null, {timeout: 30000, polling: 100});
       return lerColetor(cel);
     });
-    chk('a câmera leu a gaiola e a rua', m.r.rt === 'VT1' && m.r.dest === '→ Rua 3 · Lado B', m.r);
+    chk('a câmera leu a rua', m.r.rt === 'VT1' && m.r.dest === '→ Rua 3 · Lado B', m.r);
     await print(cel, 'g10_camera');
     chk(`painel mostra o bip da câmera em até ${LIMITE_PAINEL / 1000} s`, m.ms !== null && m.ms <= LIMITE_PAINEL, m.ms);
     await fechar(cel);
@@ -330,28 +355,44 @@ async function medir(co, pn, noPainel, acao) {
 
     // ===================== 13. bloqueios e desfazer no coletor =====================
     await co.click('[data-mode=stage]');
-    r = await bipar(co, RUA3B, '#body .gchip, .err');
-    chk('placa da rua no lugar da gaiola', r.err === 'Isso é o QR da Rua 3 · Lado B. Bipe a etiqueta da gaiola.', r);
+    r = await bipar(co, RUA3B, '#body .res.vermelha');
+    chk('stage zone no lugar da gaiola: tela vermelha', r.rt === 'Você bipou um Stage Zone' && r.det === 'Primeiro bipe o QR da gaiola.', r);
+    await print(co, 'q2_vermelha');
+    r = await bipar(co, '{"id":778775,"name":"SR1-3-1-26"}', '#body .res.vermelha');
+    chk('stage zone que não é do volumoso também é stage zone (nunca a rota "SR1")', r.rt === 'Você bipou um Stage Zone', r);
+    r = await bipar(co, '{"id":123456,"name":"VC4"}', '#body .res.vermelha');
+    chk('placa da rota ou qualquer outro QR: bipe o QR da gaiola', r.rt === 'Bipe o QR da gaiola' && r.det === '', r);
+    r = await bipar(co, QRG(500), '#body .res.vermelha');
+    chk('gaiola que já está no stage: tela vermelha', r.rt === 'Essa gaiola já está com VT1 na Rua 3 · Lado B.', r);
+    chk('a tela vermelha não grava nada', contar('VC4') === 0 && estadoPlanilha().cages.filter(c => c.g === nomeG(500)).length === 1, null);
+    await co.click('#body [data-act=prox]');
     await co.click('[data-modo=foto]');                                    // foto: a câmera do aparelho tira e o coletor lê o QR
     await co.setInputFiles('#foto', fotoSemQR);
     chk('foto sem QR: bip ilegível', await esperar(co, () => { const e = document.querySelector('.err span'); return !!e && e.textContent === 'Não achei QR na foto. Chegue mais perto e tente de novo.'; }), await lerColetor(co));
     await co.evaluate(() => document.querySelector('.err').remove());
-    await co.setInputFiles('#foto', fotoVT1);
-    chk('foto com QR: lê a gaiola', await esperar(co, () => { const e = document.querySelector('#body .gchip .tag'); return !!e && e.textContent === 'VT1' && !/Conferindo/.test(document.querySelector('#body .gchip').innerText); }), await lerColetor(co));
+    await co.setInputFiles('#foto', fotoGaiola);
+    chk('foto com QR: lê a gaiola', await esperar(co, x => !document.querySelector('#rota').hidden && document.querySelector('#rotaG .tag').textContent === x, nomeG(501)), await lerColetor(co));
+    await co.fill('#rotaV', 'xyz'); await co.press('#rotaV', 'Enter');
+    chk('rota digitada errada avisa', await txt(co, '#rotaE') === 'Digite a rota (ex.: VC4).', await txt(co, '#rotaE'));
+    await co.fill('#rotaV', 'SR1-3-1-26'); await co.press('#rotaV', 'Enter');
+    chk('stage zone digitado no lugar da rota avisa', await txt(co, '#rotaE') === 'Isso é um Stage Zone. Digite a rota (ex.: VC4).', await txt(co, '#rotaE'));
+    await digitarRota(co, 'VT1');
     await co.click('[data-modo=leitor]');
     r = await bipar(co, RUA4B);
     chk('bloqueio: rota já está em outra rua', r.err === 'VT1 já está na Rua 3 · Lado B. Leve para lá e bipe o QR dessa rua.', r);
     await co.click('#body [data-act=trocar]');
-    await co.click('[data-act=digitar]');                                  // digitar: etiqueta que o leitor não pega
-    await co.fill('#digV', 'VZ1'); await co.press('#digV', 'Enter');
-    chk('digitar a gaiola', await esperar(co, () => { const e = document.querySelector('#body .gchip .tag'); return !!e && e.textContent === 'VZ1' && !/Conferindo/.test(document.querySelector('#body .gchip').innerText); }), await lerColetor(co));
+    await co.click('[data-act=digitar]');                                  // digitar: o código escrito em cima do QR
+    await co.fill('#digV', nomeG(502).toLowerCase().replace('-', '')); await co.press('#digV', 'Enter');
+    chk('digitar o código da gaiola', await esperar(co, x => !document.querySelector('#rota').hidden && document.querySelector('#rotaG .tag').textContent === x, nomeG(502)), await lerColetor(co));
+    await digitarRota(co, 'VZ1');
     r = await bipar(co, SOM3B);
     chk('bloqueio: sombra só para excedente', r.err === 'A rua 3 não tem nenhuma VZ. Sombra é só para excedente: bipe o QR da rua.', r);
     await print(co, 'x2_bloqueio');
-    r = await bipar(co, 'VZ2', '.err');
-    chk('gaiola no lugar da rua oferece trocar', r.err === 'Isso não é QR de rua. Bipe o QR da rua.' && await txt(co, '.err [data-troca]') === 'Usar VZ2', r);
+    r = await bipar(co, QRG(503), '.err');
+    chk('outra gaiola no lugar da rua oferece trocar', r.err === 'Esse é o QR de outra gaiola. Bipe o QR da rua.' && await txt(co, '.err [data-troca]') === `Usar ${nomeG(503)}`, r);
     await co.click('.err [data-troca]');
-    chk('trocou para VZ2', await esperar(co, () => { const e = document.querySelector('#body .gchip .tag'); return e && e.textContent === 'VZ2' && !/Conferindo/.test(document.querySelector('#body .gchip').innerText); }));
+    chk('trocou de gaiola', await esperar(co, x => !document.querySelector('#rota').hidden && document.querySelector('#rotaG .tag').textContent === x, nomeG(503)));
+    await digitarRota(co, 'VZ2');
     r = await bipar(co, RUA4B);
     chk('VZ2 na rua 4', r.rt === 'VZ2' && r.dest === '→ Rua 4 · Lado B', r);
     chk('painel: VZ2 no mapa', await esperarMapa(pn, 2), await noMapa(pn));
@@ -426,90 +467,7 @@ async function medir(co, pn, noPainel, acao) {
     chk('e manda o que estava na fila', await conectado(co, 15000) && contar('VZ7') === 1, [await lerColetor(co), contar('VZ7')]);
     chk('painel: VZ7 no mapa', await esperarMapa(pn, 14), await noMapa(pn));
 
-    // ===================== 20. QR da gaiola: o painel liga o QR obrigatório e o coletor segue o fluxo novo =====================
-    const QRG = n => { const g = SG.gaiolaDoNumero(n); return JSON.stringify({id: g.id, name: g.name}); }, nomeG = n => SG.gaiolaDoNumero(n).name;
-    const EXPED = JSON.stringify(SG.EXPEDICAO);
-    await pn.click('#bLive');
-    await pn.waitForSelector('#con:not([hidden]) .qrg');
-    chk('painel: QR da gaiola começa desligado', await txt(pn, '#con .qrg b') === 'QR da gaiola obrigatório: desligado', await txt(pn, '#con .qrg'));
-    await pn.click('#con [data-qr=pedir]');
-    chk('ligar o QR pede confirmação', (await txt(pn, '#con .ft span')).startsWith('Ligar o QR obrigatório?'), await txt(pn, '#con .ft'));
-    await pn.click('#con [data-qr=sim]');
-    chk('painel liga o QR obrigatório', await esperarToast(pn, 'QR da gaiola ligado: o coletor só aceita o QR colado na gaiola') && await esperar(pn, () => !!document.querySelector('#con .qrg.on')), await txt(pn, '#tmsg'));
-    await print(pn, 'q1_painel_qr_ligado');
-    await pn.keyboard.press('Escape');
-    // o coletor no Stage só consulta a cada 45 s: o primeiro bip pela placa já volta bloqueado do script
-    r = await stage(co, 'VQ9', RUA6B);
-    chk('placa da rota com o QR ligado: o script bloqueia (tela vermelha)', r.rt === 'Bloqueado' && r.dest === 'Bipe o QR colado na gaiola. A placa da rota não vale aqui.', r);
-    await co.click('#body [data-act=prox]');
-    chk('o coletor passa a pedir o QR da gaiola', await esperar(co, () => document.querySelector('#vtag').textContent === 'QR da gaiola'), await txt(co, '#vtag'));
-    r = await bipar(co, '{"id":123456,"name":"VQ9"}', '#body .res.vermelha');
-    chk('placa da rota no coletor: tela vermelha na hora', r.rt === 'Bloqueado' && r.dest === 'Esse QR é da placa da rota VQ9' && r.det === 'A placa é do cliente. Bipe o QR colado na gaiola.', r);
-    await print(co, 'q2_vermelha_placa');
-    await bipar(co, QRG(1), '#rota:not([hidden])');
-    chk('QR da gaiola: pede a rota', await txt(co, '#rotaG .tag') === nomeG(1), await txt(co, '#rotaG'));
-    await print(co, 'q3_rota');
-    await co.fill('#rotaV', 'vq1'); await co.press('#rotaV', 'Enter');
-    await esperar(co, () => { const g = document.querySelector('#body .gchip'); return g && !/Conferindo/.test(g.innerText); });
-    m = await medir(co, pn, 'VQ1 → Rua 6', () => bipar(co, RUA6B));
-    chk('stage pelo QR da gaiola com a rota digitada', m.r.rt === 'VQ1' && m.r.dest === '→ Rua 6 · Lado B', m.r);
-    chk(`painel mostra o stage pelo QR em até ${LIMITE_PAINEL / 1000} s`, m.ms !== null && m.ms <= LIMITE_PAINEL, m.ms);
-    chk('planilha: a gaiola guarda o QR', estadoPlanilha().cages.some(c => c.g === nomeG(1) && c.r[0] === 'VQ1' && c.st === 'arm'), null);
-    r = await bipar(co, QRG(1), '#body .res.vermelha');
-    chk('a mesma gaiola de novo: tela vermelha', r.rt === 'Bloqueado' && r.dest === `A gaiola ${nomeG(1)} já está no stage com VQ1 (Rua 6 · Lado B). Para corrigir, use Desfazer.`, r);
-    await bipar(co, QRG(2), '#rota:not([hidden])');
-    await co.fill('#rotaV', 'VQ1'); await co.press('#rotaV', 'Enter');
-    await esperar(co, () => { const g = document.querySelector('#body .gchip'); return g && !/Conferindo/.test(g.innerText); });
-    r = await bipar(co, RUA6B);
-    chk('outra gaiola da mesma rota vai sozinha para a sombra', r.rt === 'VQ1' && r.dest === '→ Sombra da rua 6 · Lado B', r);
-    // saída: o QR da gaiola e depois o QR da expedição
-    await co.click('[data-mode=saida]');
-    await bipar(co, QRG(1), '#body .gchip');
-    chk('saída: depois da gaiola, o QR da expedição', await esperar(co, () => /de Rua 6 · Lado B/.test(document.querySelector('#body .gchip').innerText)) && await txt(co, '#body .ttl') === 'Agora, bipe o QR da expedição', await txt(co, '#body'));
-    await print(co, 'q4_saida_expedicao');
-    r = await bipar(co, RUA6B, '.err');
-    chk('saída: QR da rua no lugar da expedição avisa', r.err === 'Esse é o QR da Rua 6 · Lado B. Na saída, bipe o QR da expedição.', r);
-    m = await medir(co, pn, 'VQ1 a caminho da vaga', () => bipar(co, EXPED));
-    chk('saída pelo QR da expedição', m.r.dest === 'A caminho da vaga' && m.r.det === 'saiu da Rua 6 · Lado B', m.r);
-    chk(`painel mostra a saída pelo QR em até ${LIMITE_PAINEL / 1000} s`, m.ms !== null && m.ms <= LIMITE_PAINEL, m.ms);
-    // chegada no celular de quem está na vaga: chegou? → corredor → vaga → tela verde
-    const ctxQ = await br.newContext(Object.assign({}, TAM.celular));
-    await ctxQ.addInitScript(() => { localStorage.setItem('vol-modo', '"leitor"'); localStorage.setItem('vol-modo-escolhido', 'true'); localStorage.setItem('vol-mode', '"chegada"'); });
-    const cq = vigiar('celular na vaga', await ctxQ.newPage());
-    abertas.push(['celular na vaga', cq]);
-    await cq.goto(`${s.SITE}coletor/?k=${s.chave()}`);
-    chk('celular na vaga conectado', await conectado(cq), await lerColetor(cq));
-    await bipar(cq, QRG(1), '#body [data-act=chegou]');
-    chk('chegada: pergunta se chegou', await esperar(cq, () => document.querySelector('#body .ask p').textContent === 'VQ1 chegou na vaga?'), await txt(cq, '#body'));
-    await print(cq, 'q5_chegou');
-    await cq.click('#body [data-act=chegou]');
-    await cq.waitForSelector('#body [data-corredor]');
-    t = (await cq.$$eval('#body [data-corredor] span', es => es.map(e => e.textContent))).join(' | ');
-    chk('os quatro corredores', t === 'Vagas 1 a 15 | Vagas 16 a 44 | Vagas 45 a 54 | Vagas 55 a 64', t);
-    await print(cq, 'q6_corredor');
-    await cq.click('#body [data-corredor="3"]');
-    await cq.waitForSelector('#body [data-vaga]');
-    t = (await cq.$$eval('#body [data-vaga]', es => es.map(e => e.dataset.vaga))).join();
-    chk('corredor 55 a 64: as 10 vagas', t === '55,56,57,58,59,60,61,62,63,64', t);
-    await print(cq, 'q7_vagas');
-    m = await medir(cq, pn, 'VQ1 chegou na vaga 58', async () => { await cq.click('#body [data-vaga="58"]'); await cq.waitForSelector('#body .res.verde'); return lerColetor(cq); });
-    chk('tela verde: na vaga e expedida', m.r.rt === 'VQ1' && m.r.dest === 'Na vaga 58 · expedida' && m.r.det.startsWith('1 de 2 chegou'), m.r);
-    chk(`painel mostra a chegada pelo QR em até ${LIMITE_PAINEL / 1000} s`, m.ms !== null && m.ms <= LIMITE_PAINEL, m.ms);
-    await print(cq, 'q8_expedida');
-    chk('planilha: a vaga fica na gaiola', estadoPlanilha().cages.some(c => c.g === nomeG(1) && c.st === 'ok' && c.vg === 58), null);
-    await fechar(cq);
-    chk('painel: a gaiola que chegou sai da expedição', await esperar(pn, () => document.querySelector('#expN').hidden), await txt(pn, '#expN'));
-    await pn.fill('#q', 'VQ1'); await pn.keyboard.press('Enter');
-    chk('painel: a rota diz a vaga', await esperar(pn, () => document.querySelector('.panel').innerText.includes('1 chegou na vaga 58')), await txt(pn, '.panel'));
-    await pn.waitForTimeout(600);
-    await print(pn, 'q9_painel_rota');
-    await pn.click('#bLive');
-    await pn.click('#con [data-qr=pedir]');
-    await pn.click('#con [data-qr=sim]');
-    chk('painel desliga o QR obrigatório', await esperarToast(pn, 'QR da gaiola desligado: o coletor aceita também a placa da rota'), await txt(pn, '#tmsg'));
-    await pn.keyboard.press('Escape');
-
-    // ===================== 21. site publicado sem o endereço do script =====================
+    // ===================== 20. site publicado sem o endereço do script =====================
     s.estado.semEndereco = true;
     const pn2 = await abrir('painel sem endereço', 'computador', s.SITE);
     await pn2.waitForSelector('body.ready', {timeout: 30000});
@@ -522,7 +480,7 @@ async function medir(co, pn, noPainel, acao) {
     await fechar(co4);
     s.estado.semEndereco = false;
 
-    // ===================== 22. página de teste, nos 3 tamanhos =====================
+    // ===================== 21. página de teste, nos 3 tamanhos =====================
     const GOOGLE = /^https:\/\/(script\.google\.com|script\.googleusercontent\.com|docs\.google\.com)\//;
     for (const [tam, nome] of [['coletor', 't1_teste_coletor'], ['celular', 't2_teste_celular'], ['computador', 't3_teste_computador']]) {
       const ctx = await br.newContext(Object.assign({}, TAM[tam], {permissions: ['clipboard-read', 'clipboard-write']}));
@@ -556,7 +514,7 @@ async function medir(co, pn, noPainel, acao) {
     await print(tb, 't4_teste_bloqueado', true);
     await fechar(tb);
 
-    // ===================== 23. como os pedidos saem =====================
+    // ===================== 22. como os pedidos saem =====================
     chk('nenhuma pré-consulta (CORS simples)', s.estado.preconsultas === 0, s.estado.preconsultas);
     const posts = s.estado.pedidos.filter(p => p.metodo === 'POST');
     chk('gravações por POST com corpo text/plain', posts.length > 20 && posts.every(p => /^text\/plain/.test(p.tipo)), [...new Set(posts.map(p => p.tipo))]);

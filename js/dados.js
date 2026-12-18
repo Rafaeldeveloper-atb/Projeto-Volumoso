@@ -65,6 +65,9 @@
     return null;
   }
 
+  /** Um QR de stage zone, mesmo um que não é do volumoso (ex.: SR1-3-1-26): nunca é rota nem gaiola. */
+  function pareceZona(raw) { return !!zonaDe(raw) || /SR\d+-\d+-\d+-\d+/.test(String(raw == null ? '' : raw).toUpperCase()); }
+
   /** O QR (o texto exato) de uma rua, para o painel guardar uma gaiola numa rua. */
   function qrDaRua(lado, rua) {
     for (var i = 0; i < ZONAS.length; i++) {
@@ -80,6 +83,7 @@
 
   window.ZONAS = ZONAS;
   window.zonaDe = zonaDe;
+  window.pareceZona = pareceZona;
   window.qrDaRua = qrDaRua;
   window.CORREDORES = CORREDORES;
 })();

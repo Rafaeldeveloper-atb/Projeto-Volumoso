@@ -1,13 +1,13 @@
 // QR das gaiolas e da expedição. Confere:
 //  - os 600 códigos e a leitura deles (no script e no espelho do site);
-//  - os arquivos de qr/ (cada SVG é desenhado em pixels e lido de volta);
+//  - os arquivos de qr/ (cada SVG e cada etiqueta do PDF de impressão são desenhados em pixels e lidos de volta);
 //  - o fluxo pelo QR no motor: stage com a rota digitada, saída com o QR da expedição, chegada com a vaga,
-//    QR errado bloqueado, Desfazer e o QR obrigatório.
+//    QR errado bloqueado, stage zone que não é do volumoso, Desfazer e novo dia.
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm');
+const fs = require('fs'), path = require('path'), vm = require('vm'), zlib = require('zlib');
 const {criarGoogle, scriptLocal, clienteDe, abaDe} = require('./gas/google');
 const jsQR = require('../lib/jsQR.js');
-const {gerar} = require('../qr/gerar.js');
+const {gerar, A4, MEIO} = require('../qr/gerar.js');
 
 const RAIZ = path.join(__dirname, '..');
 let ok = 0, falhas = 0;
@@ -68,6 +68,9 @@ chk('outros QR não são o da expedição', expNao.every(v => !servidor.expedica
 // o site lê exatamente como o script
 const todos = [...QR.map(conteudo), ...variantes, ...naoGaiola, ...expSim, ...expNao];
 chk(`gaiolaDe igual no site e no script (${todos.length} textos)`, todos.every(v => js(site.gaiolaDe(v)) === js(servidor.gaiolaDe(v))), todos.filter(v => js(site.gaiolaDe(v)) !== js(servidor.gaiolaDe(v))));
+const zonas = ['{"id":778775,"name":"SR1-3-1-26"}', 'SR1-3-1-26', 'Ç"id":778752,"name":"SR1-3-1-3"Ç', '778754', 'sr2-1-1-1', ...todos.slice(0, 50)];
+chk('pareceZona igual no site e no script', zonas.every(v => site.pareceZona(v) === servidor.pareceZona(v)) && zonas.slice(0, 5).every(v => site.pareceZona(v)) && !site.pareceZona(conteudo(g1)) && !site.pareceZona('VC1'),
+  zonas.filter(v => site.pareceZona(v) !== servidor.pareceZona(v)));
 chk('expedicaoDe igual no site e no script', todos.every(v => site.expedicaoDe(v) === servidor.expedicaoDe(v)), todos.filter(v => site.expedicaoDe(v) !== servidor.expedicaoDe(v)));
 
 // os corredores da chegada (js/dados.js) cobrem as vagas que o script aceita, sem buraco nem repetição
@@ -76,7 +79,7 @@ chk(`corredores cobrem as vagas 1 a ${servidor.VAGAS}`, vagas.join() === Array.f
 
 // ---------- os arquivos de qr/ ----------
 const arquivos = gerar();
-const iguais = Object.entries(arquivos).filter(([rel, txt]) => fs.existsSync(path.join(RAIZ, 'qr', rel)) && fs.readFileSync(path.join(RAIZ, 'qr', rel), 'utf8') === txt).length;
+const iguais = Object.entries(arquivos).filter(([rel, c]) => fs.existsSync(path.join(RAIZ, 'qr', rel)) && fs.readFileSync(path.join(RAIZ, 'qr', rel)).equals(Buffer.from(c))).length;
 chk('qr/ está igual ao que o gerador faz (rode node qr/gerar.js se mudar o script)', iguais === Object.keys(arquivos).length, Object.keys(arquivos).length - iguais);
 chk('nenhum QR sobrando em qr/gaiolas', fs.readdirSync(path.join(RAIZ, 'qr', 'gaiolas')).length === 600, fs.readdirSync(path.join(RAIZ, 'qr', 'gaiolas')).length);
 const csv = arquivos['gaiolas.csv'].split('\r\n');
@@ -95,6 +98,32 @@ const lidos = QR.filter(g => lerSVG(arquivos[`gaiolas/${g.name}.svg`]) === conte
 chk(`os 600 SVG são lidos de volta com o conteúdo certo (${lidos})`, lidos === 600, 600 - lidos);
 chk('o SVG da expedição é lido de volta', lerSVG(arquivos['expedicao.svg']) === EXP, lerSVG(arquivos['expedicao.svg']));
 
+/** As etiquetas de um PDF de impressão: [texto grande, conteúdo do QR lido de volta] por metade de folha. */
+function lerPDF(buf) {
+  const s = buf.toString('latin1'), out = [], re = /\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const ini = m.index + m[0].length, cont = zlib.inflateSync(buf.subarray(ini, ini + +m[1])).toString('latin1');
+    const textos = [...cont.matchAll(/\/F1 56 Tf [\d.]+ [\d.]+ Td \((.*?)\) Tj/g)].map(x => x[1]);
+    const rets = [...cont.matchAll(/^([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re$/gm)].map(x => x.slice(1).map(Number));
+    [A4[1], MEIO].forEach((topo, k) => {                                  // metade de cima e metade de baixo, 1 ponto = 1 pixel
+      const W = Math.ceil(A4[0]), H = Math.ceil(MEIO), px = new Uint8ClampedArray(W * H * 4).fill(255);
+      for (const [x, y, w, h] of rets.filter(r => r[1] < topo && r[1] >= topo - MEIO)) {
+        for (let yy = Math.floor(topo - y - h); yy < Math.ceil(topo - y); yy++) for (let xx = Math.floor(x); xx < Math.ceil(x + w); xx++) px.fill(0, (yy * W + xx) * 4, (yy * W + xx) * 4 + 3);
+      }
+      const r = jsQR(px, W, H);
+      out.push([textos[k], r ? r.data : null]);
+    });
+  }
+  return out;
+}
+const pdfG = lerPDF(arquivos['gaiolas.pdf']);
+chk('gaiolas.pdf: 300 folhas com 2 etiquetas cada', /\/Type \/Pages \/Count 300 /.test(arquivos['gaiolas.pdf'].toString('latin1')) && pdfG.length === 600, pdfG.length);
+const etiquetasCertas = pdfG.filter(([t, q], i) => t === QR[i].name && q === conteudo(QR[i])).length;
+chk(`gaiolas.pdf: as 600 etiquetas têm o código certo e o QR lido de volta (${etiquetasCertas})`, etiquetasCertas === 600, pdfG.find(([t, q], i) => !(t === QR[i].name && q === conteudo(QR[i]))));
+const pdfE = lerPDF(arquivos['expedicao.pdf']);
+chk('expedicao.pdf: 2 etiquetas da expedição', pdfE.length === 2 && pdfE.every(([t, q]) => t === 'EXPEDI\\307\\303O' && q === EXP), pdfE);
+
 // ---------- o fluxo pelo QR, no motor ----------
 const Z = (i, n) => `{"id":${i},"name":"${n}"}`;
 const RUA2B = Z(778752, 'SR1-3-1-3'), SOM2B = Z(778753, 'SR1-3-1-4'), RUA3B = Z(778754, 'SR1-3-1-5');
@@ -109,7 +138,7 @@ const che = (i, vaga, x = {}) => api('chegada', Object.assign({gaiola: Q(i), vag
 let r = stg(0, 'VC1', RUA2B);
 chk('stage pelo QR: a gaiola fica com a rota digitada', r.status === 'ok' && r.cage.g === C(0) && r.cage.r[0] === 'VC1' && r.regra === 'R2' && r.msg === 'VC1 → Rua 2 · Lado B', r);
 r = stg(0, 'VC2', RUA3B);
-chk('a mesma gaiola não entra duas vezes', r.status === 'bloqueado' && r.motivo === 'gaiola-ocupada' && r.msg === `A gaiola ${C(0)} já está no stage com VC1 (Rua 2 · Lado B). Para corrigir, use Desfazer.`, r);
+chk('a mesma gaiola não entra duas vezes', r.status === 'bloqueado' && r.motivo === 'gaiola-ocupada' && r.msg === 'Essa gaiola já está com VC1 na Rua 2 · Lado B.', r);
 // a regra de antes continua: 5 gaiolas da mesma rota na rua 2 → 1 na rua e 4 na sombra, mesmo passando do desenho
 const sombra = [1, 2, 3, 4].map(i => stg(i, 'VC1', RUA2B));
 chk('5 da mesma rota na rua 2: 1 na rua e 4 na sombra, sozinho', sombra.every((x, k) => x.status === 'ok' && x.regra === 'R3' && x.cage.area === 's' && x.cage.pos === k && x.cage.rua === 2),
@@ -119,7 +148,11 @@ chk('a 6ª também vai para a sombra, mesmo sem vaga no desenho', r.regra === 'R
 r = api('stage', Object.assign({raw: 'VC9', gaiola: 'G-2Z76Y', zona: RUA2B}, D));
 chk('QR de gaiola inválido bloqueia', r.status === 'bloqueado' && r.motivo === 'nao-gaiola', r);
 r = stg(6, 'xyz!', RUA2B);
-chk('rota digitada errada bloqueia', r.status === 'bloqueado' && r.motivo === 'rota', r);
+chk('rota digitada errada bloqueia', r.status === 'bloqueado' && r.motivo === 'rota' && r.msg === 'Digite a rota (ex.: VC4).', r);
+r = stg(6, 'SR1-3-1-26', RUA3B);
+chk('stage zone que não é do volumoso nunca vira a rota "SR1"', r.status === 'bloqueado' && r.motivo === 'rota' && r.msg === 'Isso é um Stage Zone. Digite a rota da gaiola.', r);
+r = api('stage', {raw: '{"id":778775,"name":"SR1-3-1-26"}', zona: RUA3B, origem: 'painel', dev: 'P1', nome: 'Painel'});
+chk('nem pela etiqueta (painel)', r.status === 'bloqueado' && r.msg === 'Isso é um QR de stage zone. Primeiro bipe a gaiola.', r);
 r = stg(6, '{"id":555,"name":"VS3"}', RUA3B);
 chk('rota pela placa bipada no campo da rota', r.status === 'ok' && r.cage.r[0] === 'VS3' && r.cage.g === C(6), r);
 r = stg(7, 'VX6 VX7', RUA3B);
@@ -129,9 +162,9 @@ chk('sombra pelo QR segue a regra da sombra', r.status === 'ok' && r.regra === '
 
 // consulta do QR (o coletor mostra antes do segundo bip)
 r = api('gaiola', {raw: Q(0)});
-chk('consulta: a gaiola, a rota e onde está', r.gaiola === C(0) && r.cage.r[0] === 'VC1' && r.onde === 'Rua 2 · Lado B' && r.rotulo === 'VC1' && r.resumo.total === 7 && r.ocupada.includes('já está no stage'), r);
+chk('consulta: a gaiola, a rota e onde está', r.gaiola === C(0) && r.cage.r[0] === 'VC1' && r.onde === 'Rua 2 · Lado B' && r.rotulo === 'VC1' && r.resumo.total === 7 && r.ocupada === 'Essa gaiola já está com VC1 na Rua 2 · Lado B.', r);
 r = api('gaiola', {raw: Q(9)});
-chk('consulta: gaiola livre', r.gaiola === C(9) && r.cage === null && r.fora === `A gaiola ${C(9)} não está com nenhuma rota hoje. Faça o stage dela primeiro.`, r);
+chk('consulta: gaiola livre', r.gaiola === C(9) && r.cage === null && r.fora === 'Essa gaiola ainda não foi stageada.', r);
 r = api('gaiola', {raw: 'VC1'});
 chk('consulta: placa da rota não é gaiola', r.gaiola === null, r);
 
@@ -141,7 +174,7 @@ chk('saída sem o QR da expedição bloqueia', r.status === 'bloqueado' && r.mot
 r = sai(0);
 chk('saída pelo QR: a caminho da vaga', r.status === 'ok' && r.cage.st === 'cam' && r.msg === 'VC1 a caminho da vaga' && r.detalhe === 'saiu da Rua 2 · Lado B' && r.resumo.caminho === 1 && r.resumo.stage === 6, r);
 r = sai(0);
-chk('a mesma gaiola não sai duas vezes', r.status === 'bloqueado' && r.motivo === 'ja-saiu' && r.msg.startsWith(`A gaiola ${C(0)} (VC1) já saiu para a vaga às `), r);
+chk('a mesma gaiola não sai duas vezes', r.status === 'bloqueado' && r.motivo === 'ja-saiu' && r.msg === 'Essa gaiola (VC1) já saiu para a vaga.', r);
 r = sai(9);
 chk('gaiola sem rota não sai', r.status === 'bloqueado' && r.motivo === 'gaiola-livre', r);
 r = sai(2);
@@ -156,7 +189,7 @@ r = che(0, 58);
 chk('chegada pelo QR com a vaga', r.status === 'ok' && r.cage.st === 'ok' && r.cage.vg === 58 && r.msg === 'VC1 chegou na vaga 58 · 1 de 7' && r.detalhe.startsWith('falta 6: '), r);
 const evChegada = r.evento;
 r = che(0, 58);
-chk('a mesma gaiola não chega duas vezes', r.status === 'bloqueado' && r.motivo === 'gaiola-livre' && /^A gaiola G-\w+ \(VC1\) já chegou na vaga 58 às \d\d:\d\d\.$/.test(r.msg), r);
+chk('a mesma gaiola não chega duas vezes', r.status === 'bloqueado' && r.motivo === 'gaiola-livre' && r.msg === 'Essa gaiola (VC1) já chegou na vaga 58.', r);
 r = che(3, 12);
 chk('chegada sem bip de saída', r.status === 'ok' && r.semSaida === true && r.detalhe === 'sem bip de saída' && r.cage.vg === 12, r);
 r = api('desfazer', Object.assign({evento: evChegada}, D));
@@ -178,29 +211,15 @@ const linha0 = gv.getRange(1 + est.cages.find(c => c.g === C(0) && c.r[0] === 'V
 chk('planilha: QR da gaiola e vaga na linha da gaiola', linha0[15] === C(0) && linha0[16] === 60 && linha0[7] === 'Chegou na vaga', linha0);
 chk('planilha: QR da gaiola nos eventos', ev.getRange(2, 10).getValues()[0][0] === C(0), ev.getRange(1, 1, 3, 10).getValues());
 
-// QR obrigatório (o painel liga quando todas as gaiolas tiverem o QR)
-chk('começa desligado', api('estado').qr === false, null);
-r = api('stage', Object.assign({raw: 'VS7', zona: RUA3B}, D));
-chk('desligado: a placa da rota ainda vale', r.status === 'ok' && r.cage.g === '', r);
-r = api('config', {qr: true, dev: 'P1', nome: 'Painel', origem: 'painel'});
-chk('ligar o QR obrigatório', r.status === 'ok' && r.qr === true && r.msg === 'QR da gaiola ligado: o coletor só aceita o QR colado na gaiola', r);
-est = api('estado');
-chk('estado avisa os coletores', est.qr === true && est.ev.some(e => e.tipo === 'config'), est.qr);
-r = api('stage', Object.assign({raw: 'VS8', zona: RUA3B}, D));
-chk('ligado: placa da rota no stage bloqueia', r.status === 'bloqueado' && r.motivo === 'exige-qr' && r.msg === 'Bipe o QR colado na gaiola. A placa da rota não vale aqui.' && r.qr === true, r);
-chk('ligado: placa da rota na saída e na chegada bloqueia', api('saida', Object.assign({raw: 'VS7'}, D)).motivo === 'exige-qr' && api('chegada', Object.assign({raw: 'VS7'}, D)).motivo === 'exige-qr', null);
-r = api('stage', {raw: 'VS8', zona: RUA3B, origem: 'painel', dev: 'P1', nome: 'Painel'});
-chk('ligado: o painel ainda stageia pela rota', r.status === 'ok', r);
-r = stg(11, 'VS9', RUA3B);
-chk('ligado: o QR da gaiola continua valendo', r.status === 'ok' && r.cage.g === C(11), r);
+// QR nosso no lugar da etiqueta, e o novo dia libera as gaiolas
 r = api('stage', Object.assign({raw: Q(12), zona: RUA3B}, D));
-chk('QR da gaiola no lugar da etiqueta (coletor desatualizado) bloqueia', r.status === 'bloqueado' && r.motivo === 'coletor-antigo', r);
+chk('QR da gaiola no lugar da etiqueta (coletor desatualizado) bloqueia', r.status === 'bloqueado' && r.motivo === 'coletor-antigo' && r.msg === 'Recarregue a página do coletor.', r);
 r = api('saida', Object.assign({raw: EXP}, D));
 chk('QR da expedição no lugar da gaiola bloqueia', r.status === 'bloqueado' && r.motivo === 'expedicao', r);
+r = api('stage', {raw: 'VS8', zona: RUA3B, origem: 'painel', dev: 'P1', nome: 'Painel'});
+chk('o painel ainda stageia digitando a rota', r.status === 'ok' && r.cage.g === '', r);
 r = api('novoDia', {dev: 'P1', origem: 'painel'});
-chk('novo dia mantém o QR obrigatório ligado', r.status === 'ok' && r.estado.qr === true && r.estado.cages.length === 0, r.estado && r.estado.qr);
-r = api('config', {qr: false, dev: 'P1', origem: 'painel'});
-chk('desligar o QR obrigatório', r.status === 'ok' && r.qr === false && api('stage', Object.assign({raw: 'VS7', zona: RUA3B}, D)).status === 'ok', r);
+chk('novo dia limpa', r.status === 'ok' && r.estado.cages.length === 0 && !('qr' in r.estado), r.estado && r.estado.cages.length);
 chk('novo dia libera as gaiolas', stg(0, 'VC1', RUA2B).status === 'ok', null);
 
 console.log(falhas ? `gaiolas: FALHAS: ${falhas}` : 'gaiolas: tudo certo', '· verificações ok:', ok);

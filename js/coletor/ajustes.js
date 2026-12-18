@@ -25,7 +25,7 @@ function abrirDetalhe(h) {
 async function desfazer(ev) {
   if (!ev) return;
   try { const r = await api('desfazer', {evento: ev, comEstado: M.mode !== 'stage'}); toast(r.msg); if (r.estado) aplicarEstado(r.estado);
-    if (r.status === 'ok') { const h = HIST.find(x => x.evento === ev); if (h) { h.st = 'w'; h.msg = 'desfeito'; ls.set('vol-hist', HIST); drawHist(); } lastOk = null; } }
+    if (r.status === 'ok') { const h = HIST.find(x => x.evento === ev); if (h) { h.st = 'w'; h.msg = 'desfeito'; ls.set('vol-hist', HIST); drawHist(); } } }
   catch (e) { toast(e && (e.tipo === 'chave' || e.tipo === 'config') ? e.message : 'Sem conexão: não deu para desfazer'); }
 }
 $('#cfg').addEventListener('click', e => { const u = e.target.closest('[data-undo]'); if (u) { fecharCfg(); return desfazer(+u.dataset.undo); } if (e.target === $('#cfg') || e.target.closest('[data-close]')) fecharCfg(); });

@@ -34,6 +34,7 @@ async function filaEnviar() {
   const item = FILA[0];
   try {
     let r = await api(item.acao, item.body);
+    // bip guardado antes do QR da gaiola (saída pela placa, rota em dois lugares): sai a primeira gaiola da fila da rota
     if (r && r.status === 'escolher' && r.opcoes && r.opcoes.length) r = await api(item.acao, Object.assign({}, item.body, {id: r.opcoes[0].id}));
     FILA = FILA.filter(x => x !== item); ls.set('vol-fila', FILA);
     histMark(item.hid, r); if (r.status !== 'ok') toast(`Da fila: ${r.msg}`); setNet(true);
@@ -51,7 +52,7 @@ async function atualizar(forcar) {
   if (pollBusy) return; pollBusy = true;
   try {
     const r = await api('estado', {desde: forcar || !EST ? null : EST.seq});
-    if (r && !r.igual && Array.isArray(r.cages)) guardarEstado(r);
+    if (r && !r.igual && Array.isArray(r.cages)) { EST = r; drawLista(); }
     else if (r && r.igual && EST) EST.devs = r.devs;
   } catch (_) {} finally { pollBusy = false; }
 }
@@ -61,6 +62,4 @@ function agendar() {
   const ms = M.mode === 'stage' ? 45000 : 3000;
   pollT = setTimeout(async () => { if (M.mode !== 'stage' || Date.now() - pingT > 40000) { pingT = Date.now(); await atualizar(); } agendar(); }, ms);
 }
-function aplicarEstado(e) { if (e && Array.isArray(e.cages)) guardarEstado(e); }
-/** Estado novo. Se o QR obrigatório da gaiola mudou (o painel liga e desliga), a tela de bipar se redesenha. */
-function guardarEstado(e) { const antes = !!(EST && EST.qr); EST = e; drawLista(); if (!!e.qr !== antes && M.view === 'scan' && !M.busy) render(); }
+function aplicarEstado(e) { if (e && Array.isArray(e.cages)) { EST = e; drawLista(); } }

@@ -42,7 +42,7 @@ Tudo grátis e sem instalar nada. O site fica no GitHub Pages, os dados ficam nu
 
 ## 4. Painel e coletores
 
-11. **Painel.** No computador do painel, abra o link da aba **Painel** da planilha. A chave fica guardada nesse navegador e some da barra de endereço. Salve o site nos favoritos.
+11. **Painel.** No computador do painel, abra o link da aba **Painel** da planilha. A chave fica guardada nesse navegador e some da barra de endereço. Salve o site nos favoritos. No celular ou no coletor, esse mesmo link abre direto o coletor.
 12. **Coletores e celulares.** No painel, clique em **Conectar coletor**.
     - **Coletor:** abra o Chrome, toque na barra de endereço e bipe o QR da tela.
     - **Celular:** aponte a câmera para o QR.
@@ -56,21 +56,20 @@ Tudo grátis e sem instalar nada. O site fica no GitHub Pages, os dados ficam nu
     - **Honeywell:** abra Configurações → **Honeywell Settings → Scanning → Internal Scanner → Default profile → Data Processing Settings**. Em **Suffix**, digite `\n` (Enter). Deixe o Wedge ligado, no modo padrão.
     - Confira bipando no campo do leitor da página `teste/`. Deve aparecer "Enter chegou".
 
-## 5. QR das gaiolas (quando as etiquetas estiverem prontas)
+## 5. QR das gaiolas
 
-Cada gaiola ganha um QR só dela. Os 600 QR estão em `qr/gaiolas/`, com a lista em `qr/gaiolas.csv`. O QR da expedição está em `qr/expedicao.svg`; imprima quantas cópias precisar, para os pontos de saída. O layout de impressão (A4, A3 ou adesivo) é a próxima etapa.
+Cada gaiola ganha um QR só dela.
 
-14. Cole um QR em cada gaiola.
-15. No painel, abra **Conectar coletor → QR da gaiola obrigatório → Ligar**. A partir daí, a placa da rota dá tela vermelha nos coletores.
-
-    Antes de ligar, os dois jeitos valem: o QR da gaiola e a placa da rota.
+14. Imprima `qr/gaiolas.pdf`: 300 folhas A4, com 2 QR por folha. Corte na linha do meio; cada etiqueta tem o código escrito grande (ex.: G-2Z76X). O arquivo também abre direto no site: `https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/qr/gaiolas.pdf`.
+15. Imprima `qr/expedicao.pdf`, com o QR da expedição, e cole nos pontos de saída. Pode tirar quantas cópias quiser.
+16. Cole um QR em cada gaiola.
 
 Como fica o trabalho:
 
 - **Stage:** bipe o QR da gaiola, digite a rota (ex.: VC1) e bipe o QR da rua ou da sombra.
 - **Saída:** bipe o QR da gaiola e depois o QR da expedição. A gaiola aparece "a caminho" na Expedição, sem precisar avisar no rádio.
 - **Chegada:** quem está na vaga bipa o QR da gaiola. Depois toca **Sim, chegou**, escolhe o corredor (1–15, 16–44, 45–54 ou 55–64) e toca na vaga. A tela fica verde e a gaiola sai da planta e da Expedição, como expedida.
-- **QR errado:** se vier a placa da rota do cliente, um stage zone ou uma gaiola sem rota, a tela fica vermelha e nada é gravado.
+- **QR errado:** no primeiro bip só vale o QR da gaiola. Se vier outra coisa, a tela fica vermelha ("Você bipou um Stage Zone" ou "Bipe o QR da gaiola") e nada é gravado.
 
 ## No dia a dia
 

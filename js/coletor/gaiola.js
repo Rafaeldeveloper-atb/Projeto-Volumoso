@@ -1,13 +1,11 @@
-// Coletor · QR da gaiola: o fluxo com o QR colado em cada gaiola (os 600 códigos do servidor/Codigo.gs).
+// Coletor · QR da gaiola: o que vem depois do primeiro bip (os 600 códigos do servidor/Codigo.gs).
 //   Stage:   QR da gaiola → rota digitada → QR da rua ou da sombra.
 //   Saída:   QR da gaiola → QR da expedição.
 //   Chegada: QR da gaiola → "chegou?" → corredor → vaga → tela verde (a gaiola sai do painel e da expedição).
-// QR errado (placa da rota do cliente, stage zone ou expedição fora de hora) mostra a tela vermelha e não grava nada.
-// Com o QR obrigatório desligado no painel, a placa da rota ainda vale: é o fluxo de fluxo.js, que não muda.
+// Qualquer outro QR no primeiro bip dá a tela vermelha e não grava nada.
 'use strict';
-const qrObrigatorio = () => !!(EST && EST.qr);
-// respostas do script que são de QR errado ou de gaiola no estado errado: vão para a tela vermelha
-const MOTIVOS_QR = ['nao-gaiola', 'gaiola-ocupada', 'gaiola-livre', 'ja-saiu', 'exige-qr', 'coletor-antigo', 'expedicao'];
+// respostas do script que são de gaiola errada: vão para a tela vermelha
+const MOTIVOS_QR = ['nao-gaiola', 'gaiola-ocupada', 'gaiola-livre', 'ja-saiu', 'coletor-antigo', 'expedicao'];
 
 // ---------- tela vermelha: nada é gravado ----------
 function telaVermelha(titulo, texto) {
@@ -17,24 +15,20 @@ function telaVermelha(titulo, texto) {
   beep('bad'); render();
 }
 function viewBloq(r) {
-  return `<div class="res vermelha" role="alert"><div class="ic">${ICON.x}</div><div class="rt">Bloqueado</div><div class="dest">${esc(r.titulo)}</div>
-    ${r.texto ? `<div class="det">${esc(r.texto)}</div>` : ''}<button type="button" class="big y" data-act="prox">Entendi</button></div>`;
+  return `<div class="res vermelha" role="alert"><div class="ic">${ICON.x}</div><div class="rt">${esc(r.titulo)}</div>
+    ${r.texto ? `<div class="det">${esc(r.texto)}</div>` : ''}<button type="button" class="big y" data-act="prox">OK</button></div>`;
 }
-/** O que veio no lugar do QR da gaiola: [título, o que fazer]. */
-function qrErrado(raw, src) {
-  if (expedicaoDe(raw)) return ['Esse é o QR da expedição', 'Primeiro bipe o QR colado na gaiola.'];
-  const z = zonaDe(raw);
-  if (z) return [`Esse é o QR da ${z.label}`, 'Primeiro bipe o QR colado na gaiola.'];
-  if (src === 'digitado') return ['Isso não é o código de uma gaiola', 'Digite o código que está no QR da gaiola (ex.: G-2Z76X).'];
-  const rs = lerEtiqueta(raw).filter(x => ROTA_RE.test(x));
-  if (rs.length) return [`Esse QR é da placa da rota ${rotulo(rs)}`, 'A placa é do cliente. Bipe o QR colado na gaiola.'];
-  return ['Esse QR não é de gaiola', 'Bipe o QR colado na gaiola.'];
+/** O que veio no lugar do QR da gaiola: [o que é, o que fazer]. */
+function qrErrado(raw) {
+  if (pareceZona(raw)) return ['Você bipou um Stage Zone', 'Primeiro bipe o QR da gaiola.'];
+  if (expedicaoDe(raw)) return ['Esse é o QR da expedição', 'Primeiro bipe o QR da gaiola.'];
+  return ['Bipe o QR da gaiola', ''];
 }
 
 // ---------- o QR da gaiola foi bipado ----------
 async function aoQRGaiola(gq, raw) {
   const G = {gaiola: {codigo: gq.codigo, raw, info: null}, raw: '', rs: null, rot: gq.codigo, info: null};
-  M.g = G; M.dupOk = false; ok();
+  M.g = G; ok();
   if (M.mode === 'stage') abrirRota();
   else if (M.mode === 'saida') { M.step = 2; render(); }
   else { M.view = 'chegou'; beep('tap'); render(); }
@@ -50,9 +44,9 @@ async function aoQRGaiola(gq, raw) {
   render();
 }
 
-// ---------- stage: a rota da gaiola, digitada (ou a placa bipada dentro do campo) ----------
+// ---------- stage: a rota da gaiola, digitada ----------
 function abrirRota() {
-  $('#rotaG').innerHTML = `<span class="tag">${esc(M.g.gaiola.codigo)}</span><span>QR da gaiola lido. Agora, a rota que vai nela.</span>`;
+  $('#rotaG').innerHTML = `<span class="tag">${esc(M.g.gaiola.codigo)}</span>`;
   const i = $('#rotaV'); i.value = ''; $('#rotaE').hidden = true;
   $('#rota').hidden = false; render();
   setTimeout(() => i.focus(), 60);
@@ -60,7 +54,7 @@ function abrirRota() {
 function fecharRota() { $('#rota').hidden = true; reset(); }
 function confirmarRota() {
   const v = $('#rotaV').value.trim(), rs = lerEtiqueta(v);
-  if (!rs.length || !rs.every(x => ROTA_RE.test(x))) { $('#rotaE').textContent = 'Digite a rota como está na placa (ex.: VC1).'; $('#rotaE').hidden = false; beep('bad'); return; }
+  if (pareceZona(v) || !rs.length || !rs.every(x => ROTA_RE.test(x))) { $('#rotaE').textContent = pareceZona(v) ? 'Isso é um Stage Zone. Digite a rota (ex.: VC4).' : 'Digite a rota (ex.: VC4).'; $('#rotaE').hidden = false; beep('bad'); return; }
   const G = M.g; G.raw = v; G.rs = rs; G.rot = rotulo(rs);
   $('#rota').hidden = true; M.step = 2; render();
   api('rota', {raw: v}).then(info => { if (M.g === G) { G.info = info; if (M.view === 'scan') render(); } }, () => { if (M.g === G && M.view === 'scan') render(); });
@@ -76,8 +70,7 @@ function aoExpedicao(raw, src) {
   if (gq && gq.codigo === M.g.gaiola.codigo) { if (src !== 'camera') erro('Essa gaiola já foi bipada. Agora bipe o QR da expedição.'); return; }
   if (src === 'camera') suprimir(raw, 8000, 2);
   if (gq) return erro('Esse é o QR de outra gaiola. Bipe o QR da expedição.', raw);
-  const z = zonaDe(raw);
-  erro(z ? `Esse é o QR da ${z.label}. Na saída, bipe o QR da expedição.` : 'Isso não é o QR da expedição. Bipe o QR da expedição.');
+  erro(pareceZona(raw) ? 'Isso é um Stage Zone. Bipe o QR da expedição.' : 'Bipe o QR da expedição.');
 }
 
 // ---------- chegada: chegou? → corredor → vaga ----------
@@ -101,7 +94,7 @@ function viewCorredor() {
     const nota = aqui.length ? `${M.g.rot} na vaga ${aqui.join(', ')}` : i === ult ? 'último usado' : `${c.ate - c.de + 1} vagas`;
     return `<button type="button" data-corredor="${i}"${aqui.length || i === ult ? ' class="ult"' : ''}><span>Vagas ${c.de} a ${c.ate}</span><small>${esc(nota)}</small></button>`;
   };
-  return `<div class="ask"><p>Em qual corredor está a vaga?</p><div class="op">${CORREDORES.map(bt).join('')}</div>
+  return `<div class="ask"><p>Em qual corredor?</p><div class="op">${CORREDORES.map(bt).join('')}</div>
     <button type="button" class="big n" data-act="cancelar">Cancelar</button></div>`;
 }
 function viewVaga() {
