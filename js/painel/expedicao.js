@@ -1,6 +1,8 @@
 // Painel · Expedição: as gaiolas a caminho da vaga (com o botão Chegou) e o que falta de cada rota.
+// Com muitas gaiolas a caminho, o painel junta pela letra da rota (VC, VJ…) e dá um botão para filtrar cada uma.
 'use strict';
-let expTab = 'and';
+let expTab = 'and', expFam = '';
+const familia = code => code.replace(/\d+$/, '');
 function atualizarExpN() {
   const n = S ? S.cages.filter(c => c.st === 'cam').length + SEM.filter(c => c.st === 'cam').length : 0, b = $('#expN');
   b.hidden = !n; b.textContent = n;
@@ -8,16 +10,25 @@ function atualizarExpN() {
 function abrirExped() { $('#exped').hidden = false; drawExped(); setTimeout(() => { const x = $('#exped .xb'); if (x) x.focus(); }, 30); }
 function drawExped() {
   const RMp = routes(), all = [...RMp.values()];
-  const cam = S.cages.filter(c => c.st === 'cam').concat(SEM.filter(c => c.st === 'cam')).sort((a, b) => b.ts - a.ts);
+  const todasCam = S.cages.filter(c => c.st === 'cam').concat(SEM.filter(c => c.st === 'cam'));
+  const fams = [...new Set(todasCam.map(c => familia(c.r[0])))].sort(byCode);
+  if (fams.indexOf(expFam) < 0) expFam = '';                                // a letra filtrada já chegou toda: volta para todas
+  const daFam = code => !expFam || familia(code) === expFam;
+  const cam = todasCam.filter(c => daFam(c.r[0])).sort((a, b) => byCode(familia(a.r[0]), familia(b.r[0])) || byCode(a.r[0], b.r[0]) || a.ts - b.ts);
   const andam = all.filter(R => R.cam.length || (R.exp && R.N));          // a rota que chegou inteira já foi: fica só em "Todas as rotas"
   const fase = R => R.N && (R.cam.length || R.exp) ? 0 : R.cam.length ? 1 : R.N ? 3 : 2;
-  const lista = (expTab === 'and' ? andam : all.filter(R => R.N || R.cam.length || R.exp))
+  const lista = (expTab === 'and' ? andam : all.filter(R => R.N || R.cam.length || R.exp)).filter(R => daFam(R.code))
     .sort((a, b) => fase(a) - fase(b) || (a.side < b.side ? 1 : a.side > b.side ? -1 : 0) || a.rua - b.rua || byCode(a.code, b.code));
   const pc = (n, t) => (t ? n / t * 100 : 0).toFixed(2) + '%';
   const lugares = R => [...new Set(R.arm.map(whereOf))].join(' · ');
-  let h = `<div class="shd"><span class="plate">Expedição</span><span class="sum">${cam.length} a caminho · ${andam.length} ${andam.length === 1 ? 'rota' : 'rotas'} em andamento · dia ${fmtDia(S.dia)}</span><button type="button" class="xb" aria-label="Fechar">×</button></div>`;
-  h += `<h3 class="grp">A caminho da vaga · ${cam.length}</h3>`;
-  h += cam.length ? cam.map((c, i) => `<div class="xa" style="--d:${i * 30}ms"><span class="rr">${esc(lbl(c))}</span><span class="d">${c.side ? 'de ' + esc(whereOf(c)) : 'sem stage'}${c.g ? ' · ' + esc(c.g) : ''}</span><time>${ha(c.ts)}</time><span class="who">${esc(c.nsa || '')}</span><button type="button" data-chegou="${c.id}" data-code="${esc(c.r[0])}">Chegou</button></div>`).join('')
+  let h = `<div class="shd"><span class="plate">Expedição</span><span class="sum">${todasCam.length} a caminho · ${andam.length} ${andam.length === 1 ? 'rota' : 'rotas'} em andamento · dia ${fmtDia(S.dia)}</span><button type="button" class="xb" aria-label="Fechar">×</button></div>`;
+  h += `<h3 class="grp">A caminho da vaga · ${todasCam.length}</h3>`;
+  if (fams.length > 1) {
+    const n = f => todasCam.filter(c => familia(c.r[0]) === f).length;
+    h += `<div class="tabs fam" role="group" aria-label="Filtrar pela letra da rota"><button type="button" data-fam="" aria-pressed="${!expFam}">Todas · ${todasCam.length}</button>${fams.map(f => `<button type="button" data-fam="${esc(f)}" aria-pressed="${expFam === f}">${esc(f)} · ${n(f)}</button>`).join('')}</div>`;
+  }
+  const titulo = (c, i) => fams.length > 1 && !expFam && (i === 0 || familia(cam[i - 1].r[0]) !== familia(c.r[0])) ? `<h4 class="fh">${esc(familia(c.r[0]))}</h4>` : '';
+  h += cam.length ? cam.map((c, i) => `${titulo(c, i)}<div class="xa" style="--d:${Math.min(i, 20) * 30}ms"><span class="rr">${esc(lbl(c))}</span><span class="d">${c.side ? 'de ' + esc(whereOf(c)) : 'sem stage'}${c.g ? ' · ' + esc(c.g) : ''}</span><time>${ha(c.ts)}</time><span class="who">${esc(c.nsa || '')}</span><button type="button" data-chegou="${c.id}" data-code="${esc(c.r[0])}">Chegou</button></div>`).join('')
     : `<p class="empty">Nenhuma gaiola a caminho agora. Quando o expedidor bipar a saída, ela aparece aqui.</p>`;
   h += `<div class="tabs" role="group" aria-label="Rotas">${[['and', 'Em andamento'], ['todas', 'Todas as rotas']].map(([k, t]) => `<button type="button" data-xtab="${k}" aria-pressed="${expTab === k}">${t}</button>`).join('')}</div>`;
   h += `<div class="xleg"><span style="--c:var(--ok)">chegou na vaga</span><span style="--c:var(--haz)">a caminho</span><span style="--c:#9EA6BB">no stage</span></div><div style="height:10px"></div>`;
@@ -30,6 +41,7 @@ function drawExped() {
 $('#exped').addEventListener('click', e => {
   if (e.target === $('#exped') || e.target.closest('.xb')) { $('#exped').hidden = true; return; }
   const tb = e.target.closest('[data-xtab]'); if (tb) { expTab = tb.dataset.xtab; drawExped(); return; }
+  const fm = e.target.closest('[data-fam]'); if (fm) { expFam = fm.dataset.fam; drawExped(); return; }
   const ch = e.target.closest('[data-chegou]'); if (ch) { ch.disabled = true; chegadaAoVivo(+ch.dataset.chegou, ch.dataset.code); return; }
   const r = e.target.closest('.xr[data-code]'); if (r) { $('#exped').hidden = true; selId = 0; go({v: 'route', code: r.dataset.code}); }
 });

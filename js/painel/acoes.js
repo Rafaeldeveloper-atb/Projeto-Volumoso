@@ -1,5 +1,5 @@
 // Painel · o que o painel grava na planilha: stagear numa rua (o motor do script decide fileira, ilhota ou sombra),
-// saída para a vaga, chegada e desfazer. E o aviso das áreas que ainda não têm stage zones (XPT, Big, Tintas e pneus).
+// saída para a vaga, chegada e desfazer, sem esperar a resposta. E o aviso das áreas sem stage zones (XPT, Big, Tintas e pneus).
 'use strict';
 
 // ---------- stagear pelo painel: quem decide fileira, ilhota ou sombra é o motor de regras ----------
@@ -26,53 +26,135 @@ function doStageUI(confirmed) {
   if (!codes.length || codes.length > 4 || codes.some(c => !/^[A-Z]{1,4}\d{1,3}$/.test(c))) { toast('Use de 1 a 4 rotas, ex.: VS14 ou VX6 VX7', '', null, true); return; }
   stageAoVivo(codes, z, confirmed);
 }
+// ---------- gravar sem esperar: o painel mostra na hora e o script confirma por trás ----------
+// As gravações vão uma de cada vez, na ordem. Enquanto alguma está no caminho, a consulta de 2 s espera, e o que o painel
+// já mostrou ("previsões") é refeito em cima de cada resposta do script, para o mapa não piscar.
+let gravando = 0, filaGravar = Promise.resolve();
+const previsoes = new Set();
+function gravar(pedidos, prever) {
+  gravando++;
+  if (prever) { previsoes.add(prever); prever(); }
+  const feito = filaGravar.then(async () => {
+    let r = null;
+    for (const [acao, dados] of pedidos) { r = await api(acao, Object.assign({comEstado: true}, dados)); if (!r || r.status !== 'ok') break; }
+    return r;
+  });
+  filaGravar = feito;
+  return feito.then(r => {
+    gravando--; if (prever) previsoes.delete(prever);
+    if (r && r.estado) aplicarEstado(r.estado); else S.seq = -1;   // sem resposta: a próxima consulta traz o dia inteiro de novo
+    for (const f of previsoes) f();
+    if (!gravando) agendar(0);
+    return r;
+  });
+}
+/** Aviso de uma gravação: sai na hora com o que o painel já sabe e troca pelo texto do script quando ele responde. */
+function aviso(msg) {
+  const a = {msg, evento: 0, pend: null};
+  a.desfazer = () => { if (a.evento) desfazerAoVivo(a.evento); else if (a.pend) a.pend.then(r => { if (r && r.status === 'ok') desfazerAoVivo(r.evento); }); };
+  a.mostrar = () => { a.visto = true; toast(a.msg, 'Desfazer', a.desfazer); };
+  a.atualizar = (texto, ev) => {
+    const aberto = a.visto && $('#toast').classList.contains('on') && $('#tmsg').textContent === a.msg;
+    a.msg = texto; a.evento = ev; if (aberto) a.mostrar();
+  };
+  return a;
+}
+
+// O motor do script decide fileira, ilhota ou sombra. Para não esperar a resposta, o painel prevê com a mesma regra
+// (motorStage em servidor/Codigo.gs) e já mostra a gaiola; a resposta do script confirma ou corrige o lugar.
+const FILL_R = [8, 7, 6, 5, 4, 3, 2, 1, 0, 17, 16, 15, 14, 13, 12, 11, 10, 9], FILL_I = [4, 3, 2, 1, 0];
+/** Onde a gaiola vai cair: {area, pos, prev}. null quando o script vai perguntar antes (rota ou letra em outra rua). */
+function preverStage(codes, z, confirmado) {
+  const arm = S.cages.filter(c => c.st === 'arm'), fam = arm.filter(c => c.side === z.side && c.rua === z.rua);
+  const tem = c => c.r.some(x => codes.indexOf(x) >= 0), letra = codes[0].replace(/\d+$/, ''), temLetra = c => c.r.some(x => x.replace(/\d+$/, '') === letra);
+  if (!confirmado && arm.some(c => tem(c) && fam.indexOf(c) < 0)) return null;
+  if (!confirmado && !arm.some(tem) && !fam.some(temLetra) && arm.some(temLetra)) return null;
+  const sombra = () => { let p = 0; while (fam.some(c => c.area === 's' && c.pos === p)) p++; return p; };
+  const livre = (area, ordem) => ordem.find(p => !fam.some(c => c.area === area && c.pos === p));
+  const prev = fam.find(c => (c.area === 'r' || c.area === 'i') && tem(c));
+  if (prev) return {area: 's', pos: sombra(), prev};
+  const r = livre('r', FILL_R); if (r !== undefined) return {area: 'r', pos: r};
+  const i = livre('i', FILL_I); if (i !== undefined) return {area: 'i', pos: i};
+  return {area: 's', pos: sombra()};
+}
 async function stageAoVivo(codes, z, confirmar) {
   if (stageEnviando) return;                                     // Enter duas vezes não grava duas gaiolas
   const zona = qrDaRua(z.side, z.rua); if (!zona) { toast('Stage zone da rua não encontrado.', '', null, true); return; }
-  stageEnviando = true;
-  const r = await api('stage', {raw: codes.join(' '), zona, confirmar: !!confirmar, comEstado: true});
+  const raw = codes.join(' '), p = preverStage(codes, z, confirmar);
+  let temp = null, av = null;
+  if (p) {                                                       // mostra na hora; a janela fecha já
+    temp = {id: -Date.now(), r: codes, side: z.side, rua: z.rua, area: p.area, pos: p.pos, st: 'arm', t: Date.now() + DRIFT, ts: 0, tc: 0,
+            seq: S.seq + 1, conf: 'prov', ns: 'Painel', nsa: '', nc: '', g: '', vg: 0};
+    closeStage(); av = aviso(`${lbl(temp)} → ${whereOf(temp)}`);
+  } else stageEnviando = true;                                   // o script vai perguntar: espera com a janela aberta
+  const pend = gravar([['stage', {raw, zona, confirmar: !!confirmar}]], temp && (() => S.cages.push(temp)));
+  if (av) { av.pend = pend; mostrarStage(temp, p.prev, av); }
+  const r = await pend;
   stageEnviando = false;
-  if (!r) { avisarFalha(); return; }
-  if (r.status === 'confirmar') { openStage(z, esc(r.msg), codes.join(' ')); return; }
-  if (r.status !== 'ok') { toast(r.msg, '', null, true); return; }
-  closeStage(); aplicarEstado(r.estado);
-  const c = r.cage, ev = (r.estado.ev || []).find(e => e.seq === r.evento), prev = ev && ev.prev;
+  if (!r) { if (temp) { S.cages = S.cages.filter(c => c !== temp); render(); syncSprites('anim'); } avisarFalha(); return; }
+  if (r.status === 'confirmar') { render(); syncSprites('anim'); openStage(z, esc(r.msg), raw); return; }
+  if (r.status !== 'ok') { render(); syncSprites('anim'); toast(r.msg, '', null, true); return; }
+  const texto = r.detalhe ? `${r.msg} · ${r.detalhe}` : r.msg;
+  if (av) { render(); if (av.visto) syncSprites('anim'); av.atualizar(texto, r.evento); return; }
+  closeStage();
+  const ev = (r.estado.ev || []).find(e => e.seq === r.evento);
+  av = aviso(texto); av.evento = r.evento;
+  mostrarStage(r.cage, ev && ev.prev, av);
+}
+/** Leva o painel até a rua, faz a gaiola cair no lugar dela (voando da gaiola da mesma rota, se for excedente) e avisa. */
+function mostrarStage(c, prev, av) {
   const same = st.v === 'rua' && st.side === c.side && st.r === c.rua;
   if (!same) go({v: 'rua', side: c.side, r: c.rua}); else render();
   setTimeout(() => {
     if (prev) flyArc(slotOf(prev), slotOf(c));
     setTimeout(() => { syncSprites('anim'); ring(slotOf(c)); setTimeout(() => peekCage(c), 600); }, prev ? 650 : 0);
-    toast(r.detalhe ? `${r.msg} · ${r.detalhe}` : r.msg, 'Desfazer', () => desfazerAoVivo(r.evento));
+    av.mostrar();
   }, same ? 120 : (RM ? 0 : 1000));
 }
 
-// ---------- saída para a vaga, chegada e desfazer: um toque no painel ----------
+// ---------- saída para a vaga, chegada e desfazer: um toque no painel, e o mapa muda na hora ----------
 async function saidaAoVivo(cs, code) {
-  let r = null;
-  for (const c of cs) { r = await api('saida', {raw: code, id: c.id, comEstado: true}); if (!r || r.status !== 'ok') break; }
-  if (!r) { avisarFalha(); return; }
-  if (r.estado) aplicarEstado(r.estado);
-  if (r.status !== 'ok') { render(); syncSprites('anim'); toast(r.msg, '', null, true); return; }
-  const c0 = cs[0], R = routes().get(code);
+  const ids = cs.map(c => c.id), agora = Date.now() + DRIFT, c0 = cs[0];
+  const prever = () => { for (const c of S.cages) if (ids.indexOf(c.id) >= 0) { c.st = 'cam'; c.ts = agora; c.nsa = 'Painel'; } atualizarExpN(); };
+  const av = aviso(cs.length > 1 ? `${code}: ${cs.length} gaiolas a caminho da vaga` : `${lbl(c0)} a caminho da vaga · saiu da ${whereOf(c0)}`);
+  const pend = gravar(ids.map(id => ['saida', {raw: code, id}]), prever);
+  av.pend = pend;
+  const R = routes().get(code);
   if (!R || !R.N) st = {v: 'rua', side: c0.side, r: c0.rua};
   render(); syncHash(); requestAnimationFrame(() => requestAnimationFrame(camera));
   syncSprites('anim'); for (const c of cs) ring(slotOf(c));
-  if (cs.length > 1) toast(`${code}: ${cs.length} gaiolas a caminho da vaga`, 'Expedição', () => abrirExped());
-  else toast(`${r.msg} · ${r.detalhe}`, 'Desfazer', () => desfazerAoVivo(r.evento));
+  if (!$('#exped').hidden) drawExped();
+  if (cs.length > 1) toast(av.msg, 'Expedição', () => abrirExped()); else av.mostrar();
+  const r = await pend;
+  render(); syncSprites('anim'); if (!$('#exped').hidden) drawExped();
+  if (!r) { avisarFalha(); return; }
+  if (r.status !== 'ok') { toast(r.msg, '', null, true); return; }
+  if (cs.length === 1) av.atualizar(`${r.msg} · ${r.detalhe}`, r.evento);
 }
 async function chegadaAoVivo(id, code) {
-  const r = await api('chegada', {raw: code, id, comEstado: true});
-  if (!r) { avisarFalha(); return; }
-  if (r.estado) aplicarEstado(r.estado);
+  const agora = Date.now() + DRIFT, achar = () => S.cages.find(x => x.id === id) || SEM.find(x => x.id === id), c0 = achar();
+  const prever = () => {
+    const c = achar(); if (!c) return;
+    c.st = 'ok'; c.tc = agora;
+    for (const k of c.r) S.expLog.push({code: k, side: c.side, rua: c.rua, area: c.area, t: agora, vg: 0});
+    atualizarExpN();
+  };
+  const av = aviso(`${c0 ? lbl(c0) : code} chegou`);
+  const pend = gravar([['chegada', {raw: code, id}]], prever);
+  av.pend = pend;
   render(); syncSprites('anim'); if (!$('#exped').hidden) drawExped();
+  av.mostrar();
+  const r = await pend;
+  render(); syncSprites('anim'); if (!$('#exped').hidden) drawExped();
+  if (!r) { avisarFalha(); return; }
   if (r.status !== 'ok') { toast(r.msg, '', null, true); return; }
-  toast(`${r.msg} · ${r.detalhe}`, 'Desfazer', () => desfazerAoVivo(r.evento));
+  av.atualizar(`${r.msg} · ${r.detalhe}`, r.evento);
 }
 async function desfazerAoVivo(ev) {
-  const r = await api('desfazer', {evento: ev, comEstado: true});
-  if (!r) { avisarFalha(); return; }
-  if (r.estado) aplicarEstado(r.estado);
+  toast('Desfazendo…');
+  const r = await gravar([['desfazer', {evento: ev}]]);
   render(); syncSprites('anim'); if (!$('#exped').hidden) drawExped();
+  if (!r) { avisarFalha(); return; }
   toast(r.status === 'ok' ? 'Desfeito' : r.msg, '', null, r.status !== 'ok');
 }
 

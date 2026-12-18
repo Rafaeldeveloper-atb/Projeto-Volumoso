@@ -46,7 +46,8 @@ function iniciarAoVivo(est) {
   if (!ok) toast(est && est.msg ? est.msg : semRede() ? 'Sem conexão com a planilha. Tentando de novo…' : motivoFalha(), '', null, true);
 }
 async function consultar() {
-  if (pollOcupado) return; pollOcupado = true;
+  if (pollOcupado || gravando) return;                  // o painel está gravando: a resposta da gravação já traz o dia
+  pollOcupado = true;
   try {
     const d = await api('estado', {desde: S ? S.seq : null});
     if (!d || d.status === 'erro') {                    // sem rede: só o selo muda; chave ou erro do script: avisa uma vez

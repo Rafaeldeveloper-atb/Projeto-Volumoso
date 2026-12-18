@@ -246,7 +246,7 @@ async function medir(co, pn, noPainel, acao) {
     chk('busca VS2', await esperar(pn, () => { const c = document.querySelector('.panel .rc'); return c && c.textContent === 'VS2'; }), await txt(pn, '.panel'));
     chk('botão "saiu para a vaga"', (await txt(pn, '[data-act=baixa]')).toLowerCase().includes('saiu para a vaga'), await txt(pn, '[data-act=baixa]'));
     await pn.click('[data-act=baixa]');
-    chk('saída pelo painel', await esperarToast(pn, 'VS2 a caminho da vaga') && await txt(pn, '#tact') === 'Desfazer', await txt(pn, '#tmsg'));
+    chk('saída pelo painel: some na hora', await esperarToast(pn, 'VS2 a caminho da vaga', 400) && await txt(pn, '#tact') === 'Desfazer', await txt(pn, '#tmsg'));
     chk('painel: VS2 sai do mapa', await esperarMapa(pn, 2), await noMapa(pn));
     await pn.click('#tact');
     chk('desfazer pelo painel', await esperarToast(pn, 'Desfeito') && await esperarMapa(pn, 3), [await txt(pn, '#tmsg'), await noMapa(pn)]);
@@ -265,7 +265,8 @@ async function medir(co, pn, noPainel, acao) {
     await pn.waitForSelector('#stg:not([hidden]) #s2q');
     chk('sem rotas inventadas no painel', await pn.locator('#stgB [data-chip]').count() === 0);
     await pn.fill('#s2q', 'VU2'); await pn.keyboard.press('Enter');
-    chk('stage pelo painel', await esperarToast(pn, 'VU2 → Rua 4') && await esperarMapa(pn, 3), await txt(pn, '#tmsg'));
+    chk('stage pelo painel: a gaiola cai na hora', await esperarToast(pn, 'VU2 → Rua 4', 1500) && await esperarMapa(pn, 3), await txt(pn, '#tmsg'));
+    chk('e o script confirma o lugar', await esperarToast(pn, 'VU2 → Rua 4 · Lado B · fileira de cima, posição 2 a partir da esteira'), await txt(pn, '#tmsg'));
 
     // ===================== 7. conectar coletor (logo depois do stage pelo painel, como na foto aprovada) =====================
     await pn.click('#bLive');
@@ -331,6 +332,25 @@ async function medir(co, pn, noPainel, acao) {
     chk('painel: diagnóstico da rua', t.includes('5 rotas repetidas') && t.includes('Sombra com 5: o desenho tem 4 vagas'), t);
     chk('o aviso some sozinho', await esperar(pn, () => !document.querySelector('#toast').classList.contains('on'), null, 10000));
     await print(pn, 'g11_rua3');
+    // muitas gaiolas a caminho: a Expedição junta pela letra da rota e filtra
+    for (const i of [0, 1, 2]) bipeDireto('saida', {gaiola: QRG(300 + i), expedicao: EXPED, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `exp-${i}`});
+    for (const [i, x] of [['VJ1', 330], ['VJ6', 331]]) {
+      bipeDireto('stage', {raw: i, gaiola: QRG(x), zona: RUA6B, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `vj-${x}`});
+      bipeDireto('saida', {gaiola: QRG(x), expedicao: EXPED, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `vjs-${x}`});
+    }
+    chk('cinco gaiolas a caminho no selo da Expedição', await esperar(pn, () => document.querySelector('#expN').textContent === '5'), await txt(pn, '#expN'));
+    await pn.click('#bExp');
+    await pn.waitForSelector('#expB [data-fam]');
+    t = (await pn.$$eval('#expB [data-fam]', es => es.map(e => e.textContent))).join(' | ');
+    chk('Expedição: um filtro por letra da rota', t === 'Todas · 5 | VJ · 2 | VS · 3', t);
+    t = (await pn.$$eval('#expB .fh', es => es.map(e => e.textContent))).join(' ');
+    chk('Expedição: a caminho junto por letra', t === 'VJ VS', t);
+    await pn.click('#expB [data-fam="VJ"]');
+    t = (await pn.$$eval('#expB .xa .rr', es => es.map(e => e.textContent))).join(' ');
+    chk('Expedição: filtrar VJ mostra só VJ', t === 'VJ1 VJ6' && (await pn.$$eval('#expB .xr', es => es.map(e => e.dataset.code))).every(c => c.startsWith('VJ')), t);
+    await pn.waitForTimeout(500);
+    await print(pn, 'x5_expedicao_filtro');
+    await pn.keyboard.press('Escape');
     await pn.click('#bLive');
     await pn.waitForSelector('#con:not([hidden]) [data-dia=pedir]');
     await pn.click('#con [data-dia=pedir]');

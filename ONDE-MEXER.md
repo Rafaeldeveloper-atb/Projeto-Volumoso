@@ -81,6 +81,8 @@ As abas Gaiolas e Eventos ganham as colunas **QR da gaiola** e **Vaga** no fim. 
 | Corredores das vagas e total de vagas | `CORREDORES` em `js/dados.js` e `VAGAS` em `servidor/Codigo.gs`. O teste `gaiolas.test.js` confere que batem. |
 | Textos da tela vermelha, da rota digitada e da tela verde | `qrErrado()` e o resto de `js/coletor/gaiola.js`. Os textos que vêm do script (gaiola em uso, gaiola sem rota) ficam em `gaiolaOcupada()` e `gaiolaFora()`, em `servidor/Codigo.gs`. |
 | Layout do PDF de impressão (tamanho do QR, letra, 2 por folha) | `etiqueta()` e `pdf()` em `qr/gerar.js`. Depois rode `node qr/gerar.js`. |
+| Painel sem espera: stage, saída e chegada aparecem na hora | `gravar()` em `js/painel/acoes.js` mostra na hora e o script confirma por trás. O lugar do stage é previsto por `preverStage()`, que repete a regra de `motorStage` (`servidor/Codigo.gs`). Se mudar a regra do motor, mude a previsão também; o script sempre corrige o lugar. |
+| Filtro por letra na Expedição (VC, VJ…) | `familia()` e `drawExped()` em `js/painel/expedicao.js` |
 
 ## Próximas fases (ainda não feitas)
 

@@ -19,19 +19,19 @@ async function fetchAll(urls, onp) {
       return URL.createObjectURL(new Blob(parts, {type: 'image/webp'})); } catch (e) { return u; }
   }));
 }
+// Abre o mapa assim que a planta (a base) chega. As figuras das gaiolas e a planilha chegam por trás, ao mesmo tempo,
+// e as gaiolas caem no mapa quando as duas estiverem prontas: ninguém fica olhando a tela de carregamento.
 async function boot() {
-  let lido = false;
   const pedido = api('estado', {});                     // a planilha responde enquanto a planta carrega
-  pedido.then(() => { lido = true; });
+  aplicarEstado({cages: [], seq: -1, dia: ''});           // o mapa abre vazio até a planilha responder
   buildSprites(); drawLines(); layout();
   const P = $('#bootp'), T = $('#boott');
-  const [b, a] = await fetchAll(['planta/base.webp', 'planta/gaiolas.webp'], (g2, t) => { const k = Math.min(.99, t ? g2 / t : g2 / 2.75e6); P.style.width = (3 + k * 97).toFixed(1) + '%'; T.textContent = `Carregando a planta… ${Math.round(k * 100)}%`; });
-  cg.style.setProperty('--atlas', `url("${a}")`);
+  const [b] = await fetchAll(['planta/base.webp'], (g2, t) => { const k = Math.min(.99, t ? g2 / t : g2 / 6e5); P.style.width = (3 + k * 97).toFixed(1) + '%'; T.textContent = `Carregando a planta… ${Math.round(k * 100)}%`; });
+  const figuras = fetchAll(['planta/gaiolas.webp'], () => {}).then(async ([a]) => {        // depois da base: o mapa abre antes
+    cg.style.setProperty('--atlas', `url("${a}")`);
+    const pre = new Image(); pre.src = a; try { await pre.decode(); } catch (_) {}
+  });
   const img = $('#base'); img.src = b; try { await img.decode(); } catch (_) {}
-  const pre = new Image(); pre.src = a; try { await pre.decode(); } catch (_) {}
-  if (!lido) T.textContent = 'Lendo a planilha…';
-  const est = await pedido;
-  aplicarEstado(est && Array.isArray(est.cages) ? est : {cages: [], seq: -1, dia: ''});
   P.style.width = '100%'; T.textContent = 'Pronto';
   const h = location.hash.slice(1);
   st = fromHash(h) || {v: 'home'}; if (st.v === 'xpt') st.intro = true;
@@ -39,7 +39,9 @@ async function boot() {
   $('#boot').classList.add('off'); document.body.classList.add('ready'); booted = true;
   if (!RM) { stage.classList.add('intro'); stage.addEventListener('animationend', function f(e) { if (e.target === stage) { stage.classList.remove('intro'); stage.removeEventListener('animationend', f); } }); }
   render(); requestAnimationFrame(() => requestAnimationFrame(camera));
-  syncSprites(RM ? '' : 'intro');
+  const [est] = await Promise.all([pedido, figuras]);
+  if (est && Array.isArray(est.cages)) aplicarEstado(est);
+  render(); syncSprites(RM ? '' : 'intro');
   if (h === 'ver-tudo') openTudo();
   iniciarAoVivo(est);
 }
