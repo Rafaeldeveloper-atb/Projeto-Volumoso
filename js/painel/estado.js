@@ -1,7 +1,7 @@
 // Painel · estado do dia (vem da planilha: ver aovivo.js) e as contas em cima dele: rotas, ruas, XPT e diagnóstico.
 'use strict';
 // gaiola: {id, r:[rotas], side, rua, area: 'r' fileira | 'i' ilhota | 's' sombra, pos, st: 'arm' no stage | 'cam' a caminho da vaga | 'ok' chegou,
-//          t, ts (saída), tc (chegada), seq, conf, ns, nsa, nc (quem bipou)}
+//          t, ts (saída), tc (chegada), seq, conf, ns, nsa, nc (quem bipou), g (QR da gaiola), vg (vaga da chegada)}
 let S = null;
 function lbl(c) {
   if (c.r.length < 2) return c.r[0];
@@ -11,10 +11,10 @@ function lbl(c) {
 const AORD = {r: 0, x: 0, i: 1, s: 2};
 const ordCage = (a, b) => AORD[a.area] - AORD[b.area] || a.seq - b.seq;
 function routes() {
-  const m = new Map(), get = code => { let R = m.get(code); if (!R) m.set(code, R = {code, arm: [], cam: [], exp: 0, last: 0, ls: null}); return R; };
+  const m = new Map(), get = code => { let R = m.get(code); if (!R) m.set(code, R = {code, arm: [], cam: [], exp: 0, last: 0, ls: null, vagas: []}); return R; };
   for (const c of S.cages) if (c.st === 'arm') for (const code of c.r) get(code).arm.push(c);
   for (const c of S.cages) if (c.st === 'cam') for (const code of c.r) get(code).cam.push(c);
-  for (const e of S.expLog) { const R = get(e.code); R.exp++; if (e.t >= R.last) { R.last = e.t; R.ls = e; } }
+  for (const e of S.expLog) { const R = get(e.code); R.exp++; if (e.vg && R.vagas.indexOf(e.vg) < 0) R.vagas.push(e.vg); if (e.t >= R.last) { R.last = e.t; R.ls = e; } }
   for (const R of m.values()) {
     R.arm.sort(ordCage); R.N = R.arm.length;
     const ref = R.arm[0] || R.cam[0] || R.ls; R.side = ref.side; R.rua = ref.rua;
@@ -23,6 +23,8 @@ function routes() {
   return m;
 }
 const nOf = (R, c) => R.arm.indexOf(c) + 1;
+/** "na vaga", "na vaga 58" ou "nas vagas 58, 60": a vaga só aparece quando a chegada foi pelo QR da gaiola. */
+const naVaga = R => { const v = R.vagas.slice().sort((a, b) => a - b); return v.length > 1 ? `nas vagas ${v.join(', ')}` : v.length ? `na vaga ${v[0]}` : 'na vaga'; };
 const whereOf = c => c.rua === 0 ? `XPT · ${SIDE[c.side]}` : `${{r: 'Rua', i: 'Ilhota da rua', s: 'Sombra da rua'}[c.area]} ${c.rua} · ${SIDE[c.side]}`;
 function ruaInfo(side, r) {
   const g = G[side][r - 1], cells = Array.from({length: 18}, () => []), ilh = Array.from({length: 5}, () => []), som = [];

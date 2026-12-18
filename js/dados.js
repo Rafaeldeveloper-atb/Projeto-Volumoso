@@ -74,7 +74,12 @@
     return null;
   }
 
+  // As vagas da expedição (1 a 64) em quatro corredores: a chegada pelo QR pede o corredor e depois a vaga.
+  // O script só confere que a vaga vai de 1 a VAGAS (servidor/Codigo.gs); o teste gaiolas.test.js confere que batem.
+  var CORREDORES = [{de: 1, ate: 15}, {de: 16, ate: 44}, {de: 45, ate: 54}, {de: 55, ate: 64}];
+
   window.ZONAS = ZONAS;
   window.zonaDe = zonaDe;
   window.qrDaRua = qrDaRua;
+  window.CORREDORES = CORREDORES;
 })();

@@ -25,7 +25,7 @@ function drawLista() {
     const cam = cs.filter(c => c.st === 'cam').sort((a, b) => b.ts - a.ts);
     const prog = code => { const all = cs.filter(c => c.r.includes(code)); return {t: all.length, k: all.filter(c => c.st === 'ok').length}; };
     h += `<div class="lh"><h3>A caminho da vaga<small>${cam.length}</small></h3></div>`;
-    h += cam.length ? cam.map(c => { const p = prog(c.r[0]), rot = rotulo(c.r); return `<div class="cam"><span class="rr${rot.length > 5 ? ' lg' : ''}">${esc(rot)}</span><div class="meio"><span>de ${esc(onde(c))}</span><span>${esc(c.nsa || '')}</span></div><div class="fim"><time>${ha(c.ts)}</time><em>${p.k} de ${p.t} chegaram</em></div></div>`; }).join('')
+    h += cam.length ? cam.map(c => { const p = prog(c.r[0]), rot = rotulo(c.r); return `<div class="cam"><span class="rr${rot.length > 5 ? ' lg' : ''}">${esc(rot)}</span><div class="meio"><span>de ${esc(onde(c))}</span><span>${esc([c.g, c.nsa].filter(Boolean).join(' · '))}</span></div><div class="fim"><time>${ha(c.ts)}</time><em>${p.k} de ${p.t} chegaram</em></div></div>`; }).join('')
       : `<p class="vazio">Nenhuma gaiola a caminho agora.</p>`;
     // rotas que já começaram a chegar e ainda têm gaiola no stage: o que falta buscar
     const codes = Array.from(new Set(cs.filter(c => c.st === 'ok').reduce((todas, c) => todas.concat(c.r), [])));

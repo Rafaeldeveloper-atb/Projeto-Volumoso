@@ -90,6 +90,15 @@ function criarGoogle(opcoes = {}) {
         if (celulas() + n * a.colunas > MAX_CELULAS) throw new Error('A planilha passou do limite de 10 milhões de células');
         a.linhas += n; return true;
       },
+      inserirColunas: (nome, depois, n) => {
+        const a = aba(nome);
+        if (depois < 1 || depois > a.colunas || n < 1) throw new Error('Colunas fora da aba');
+        if (celulas() + n * a.linhas > MAX_CELULAS) throw new Error('A planilha passou do limite de 10 milhões de células');
+        const mover = [...a.v].filter(([k]) => +k.split(':')[1] > depois);       // as colunas depois do ponto andam n para a direita
+        for (const [k] of mover) a.v.delete(k);
+        for (const [k, v] of mover) { const [l, c] = k.split(':'); a.v.set(l + ':' + (+c + n), v); }
+        a.colunas += n; return true;
+      },
       apagarColunas: (nome, ini, n) => {
         const a = aba(nome);
         if (ini < 1 || ini + n - 1 > a.colunas || n >= a.colunas) throw new Error('Colunas fora da aba');
@@ -186,6 +195,7 @@ function servicos(chamar) {
     getMaxColumns() { return chamar(['aba', 'colunas', this.nome]); }
     insertRowsAfter(depois, n) { chamar(['aba', 'inserirLinhas', this.nome, depois, n]); return this; }
     deleteColumns(ini, n) { chamar(['aba', 'apagarColunas', this.nome, ini, n]); return this; }
+    insertColumnsAfter(depois, n) { chamar(['aba', 'inserirColunas', this.nome, depois, n]); return this; }
     appendRow(v) { chamar(['aba', 'acrescentar', this.nome, v]); return this; }
     setFrozenRows(n) { chamar(['aba', 'congelar', this.nome, n]); return this; }
     setColumnWidth(col, px) { chamar(['aba', 'largura', this.nome, col, px]); return this; }

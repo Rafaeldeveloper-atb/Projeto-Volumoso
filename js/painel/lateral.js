@@ -89,7 +89,7 @@ function renderPanel() {
     return;
   }
   const R = RMp.get(st.code), list = R.N ? viewList(R) : [];
-  if (!R.N) { setPanel(`<div class="stg"><div class="rc">${esc(R.code)}</div><div class="where"><span>${R.rua ? 'Rua ' + R.rua : 'XPT'}</span><span>${SIDE[R.side]}</span></div><p class="ok1">${CHECK}${R.cam.length ? `${R.cam.length} a caminho da vaga · ${R.exp} ${R.exp === 1 ? 'chegou' : 'chegaram'}` : 'Todas as gaiolas desta rota chegaram na vaga.'}</p></div>`); return; }
+  if (!R.N) { setPanel(`<div class="stg"><div class="rc">${esc(R.code)}</div><div class="where"><span>${R.rua ? 'Rua ' + R.rua : 'XPT'}</span><span>${SIDE[R.side]}</span></div><p class="ok1">${CHECK}${R.cam.length ? `${R.cam.length} a caminho da vaga · ${R.exp} ${R.exp === 1 ? 'chegou' : 'chegaram'}` : `Todas as gaiolas desta rota chegaram ${naVaga(R)}.`}</p></div>`); return; }
   if (!R.arm.some(c => c.id === selId)) selId = list[0].id;
   const sel = R.arm.find(c => c.id === selId);
   const tag = c => c.rua === 0 ? 'XPT' : c.area === 's' ? 'sombra' : c.area === 'i' ? 'ilhota' : 'fileira';

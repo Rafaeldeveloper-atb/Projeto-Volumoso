@@ -8,19 +8,20 @@
  *
  *   GET  ?a=estado&k=CHAVE&desde=SEQ     estado do dia (resposta mínima se nada mudou)
  *   GET  ?a=rota&k=CHAVE&raw=ETIQUETA    onde a rota está agora
+ *   GET  ?a=gaiola&k=CHAVE&raw=QR         o que o QR de uma gaiola diz agora (rota, onde, situação)
  *   GET  ?a=ping[&k=CHAVE]               teste de vida; diz se a chave vale
  *   POST {a, k, uid, dados}               corpo em texto (Content-Type: text/plain)
- *        a = stage | saida | chegada | desfazer | novoDia | trocarChave
+ *        a = stage | saida | chegada | desfazer | novoDia | trocarChave | config
  *
  * Abas que o sistema cria nesta planilha:
  *   Painel           o link do painel, já com a chave (não compartilhe)
- *   Gaiolas          uma linha por gaiola do dia (onde está, saída, chegada)
+ *   Gaiolas          uma linha por gaiola do dia (onde está, saída, chegada, QR da gaiola e vaga)
  *   Eventos          uma linha por bip: quem, quando, onde
  *   Arquivo gaiolas  os dias anteriores, guardados pelo "Começar novo dia"
  *   Arquivo eventos  idem, para os bips
  *   Sistema          uso interno (fica oculta); não edite
  */
-var VERSAO = '3.0';
+var VERSAO = '3.1';
 
 // Endereço do site no GitHub Pages. Serve só para escrever o link do painel na aba "Painel".
 var SITE = 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/';
@@ -113,6 +114,48 @@ function rotulo(rs) {
 }
 
 // ============================================================================================================
+// QR das gaiolas e QR da expedição: são nossos e nunca se confundem com a placa da rota do cliente nem com stage zone.
+// QR de gaiola: {"id":1031908,"name":"G-2Z76X"}. O código é "G-" e mais 5 símbolos, sem 0, 1, I e O.
+//   - O primeiro símbolo é um algarismo, então o código nunca parece rota.
+//   - O último confere os outros e pega erro de digitação.
+//   - Os códigos saem de um embaralhamento fixo dos números 1 a GAIOLAS, então dá para conferir sem lista.
+//   - O id é o mesmo embaralhamento em número. Se o id vier junto, tem de bater com o código.
+// O site tem um espelho em js/etiqueta.js e qr/gerar.js usa estas funções para gerar os QR. Mudou aqui, mude lá.
+// ============================================================================================================
+var GAIOLAS = 600;                       // quantos QR de gaiola existem (para ter mais: aumente aqui e lá, e gere de novo)
+var VAGAS = 64;                          // vagas da expedição (os corredores ficam em js/dados.js)
+var G_ALF = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', G_MOD = 262144, G_K = 120243, G_KINV = 57723, G_C = 173809, G_ID = 1000000;
+var EXPEDICAO = {id: 3000000, name: 'G-EXPEDICAO'};   // o QR da expedição: um conteúdo só, quantas cópias quiser
+
+function gConfere(v) { return (v[0] + 3 * v[1] + 5 * v[2] + 7 * v[3] + 11) % 32; }
+
+/** O QR da gaiola número n (1 a GAIOLAS): {id, name}. */
+function gaiolaDoNumero(n) {
+  var b = (n * G_K + G_C) % G_MOD, v = [b >> 15, (b >> 10) & 31, (b >> 5) & 31, b & 31];
+  return {id: G_ID + b, name: 'G-' + v.map(function (x) { return G_ALF.charAt(x); }).join('') + G_ALF.charAt(gConfere(v))};
+}
+
+/** O QR (ou o código digitado à mão) é de uma das nossas gaiolas? Devolve {codigo, id} ou null. */
+function gaiolaDe(raw) {
+  var s = String(raw == null ? '' : raw).toUpperCase().replace(/\s+/g, '');
+  var m = /(?:^|[^A-Z0-9])G-?([2-9][2-9A-HJ-NP-Z]{4})(?![A-Z0-9])/.exec(s);
+  if (!m) return null;
+  var v = m[1].split('').map(function (ch) { return G_ALF.indexOf(ch); });
+  if (gConfere(v) !== v[4]) return null;
+  var b = v[0] * 32768 + v[1] * 1024 + v[2] * 32 + v[3], n = (b - G_C + G_MOD) % G_MOD * G_KINV % G_MOD;
+  if (n < 1 || n > GAIOLAS) return null;
+  var id = /"?ID"?:"?(\d+)/.exec(s);
+  if (id && Number(id[1]) !== G_ID + b) return null;
+  return {codigo: 'G-' + m[1], id: G_ID + b};
+}
+
+/** O QR da expedição (bipado na saída, depois do QR da gaiola). Digitado à mão também vale: "EXPEDICAO". */
+function expedicaoDe(raw) {
+  var s = String(raw == null ? '' : raw).toUpperCase().replace(/\s+/g, '').replace(/Ç/g, 'C').replace(/[ÃÂÁ]/g, 'A');
+  return s === 'EXPEDICAO' || /(?:^|[^A-Z0-9])G-?EXPEDICAO(?![A-Z0-9])/.test(s);
+}
+
+// ============================================================================================================
 // Onde fica cada gaiola
 // ============================================================================================================
 var FILL_R = [8, 7, 6, 5, 4, 3, 2, 1, 0, 17, 16, 15, 14, 13, 12, 11, 10, 9];   // a partir da esteira: fileira de cima, depois a de baixo
@@ -162,7 +205,7 @@ function novaGaiola(S, rotas, raw, side, rua, area, pos, st, d) {
   S.id += 1;
   var t = agora();
   return {id: S.id, r: rotas, raw: String(raw == null ? '' : raw).slice(0, 400), side: side, rua: rua, area: area, pos: pos,
-          st: st, t: t, ts: 0, tc: 0, seq: S.seq + 1, conf: 'prov', ns: nomeDe(d), nsa: '', nc: '', regra: ''};
+          st: st, t: t, ts: 0, tc: 0, seq: S.seq + 1, conf: 'prov', ns: nomeDe(d), nsa: '', nc: '', regra: '', g: '', vg: 0};
 }
 
 function nomeDe(d) { return String((d && d.nome) || '').slice(0, 40); }
@@ -181,11 +224,52 @@ function sombraLivre(fam) {
   return p;
 }
 
-/** Bip da gaiola + bip do QR da rua (ou da sombra). */
+function hora(t) { return Utilities.formatDate(new Date(t), planilha().getSpreadsheetTimeZone(), 'HH:mm'); }
+
+/** A gaiola com esse QR que está em uso agora (no stage ou a caminho da vaga). */
+function gaiolaAtiva(S, codigo) {
+  for (var i = S.cages.length - 1; i >= 0; i--) { var c = S.cages[i]; if (c.g === codigo && (c.st === 'arm' || c.st === 'cam')) return c; }
+  return null;
+}
+
+/** Por que uma gaiola em uso não pode ser stageada (ou sair) de novo. */
+function gaiolaOcupada(c) {
+  return c.st === 'arm' ? 'A gaiola ' + c.g + ' já está no stage com ' + rotulo(c.r) + ' (' + onde(c) + '). Para corrigir, use Desfazer.'
+                        : 'A gaiola ' + c.g + ' (' + rotulo(c.r) + ') já saiu para a vaga às ' + hora(c.ts) + '.';
+}
+
+/** Por que uma gaiola sem uso agora não pode sair nem chegar. */
+function gaiolaFora(S, codigo) {
+  var ult = null;
+  S.cages.forEach(function (c) { if (c.g === codigo && c.st === 'ok') ult = c; });
+  if (ult) return 'A gaiola ' + codigo + ' (' + rotulo(ult.r) + ') já chegou' + (ult.vg ? ' na vaga ' + ult.vg : ' na vaga') + ' às ' + hora(ult.tc) + '.';
+  return 'A gaiola ' + codigo + ' não está com nenhuma rota hoje. Faça o stage dela primeiro.';
+}
+
+/** Sem o QR da gaiola: a etiqueta só vale enquanto o QR não é obrigatório, e nunca um QR nosso no lugar errado. */
+function semQR(S, d, raw) {
+  if (gaiolaDe(raw)) return bloq('Esse é o QR da gaiola: recarregue a página do coletor.', {motivo: 'coletor-antigo'});
+  if (expedicaoDe(raw)) return bloq('Esse é o QR da expedição. Bipe primeiro a gaiola.', {motivo: 'expedicao'});
+  if (S.qr && (d.origem || 'coletor') !== 'painel') return bloq('Bipe o QR colado na gaiola. A placa da rota não vale aqui.', {motivo: 'exige-qr'});
+  return null;
+}
+
+/** Bip da gaiola + bip do QR da rua (ou da sombra). Com o QR da gaiola, a rota vem digitada em raw. */
 function motorStage(S, d) {
-  var raw = d.raw, rotas = lerEtiqueta(raw);
-  if (!rotas.length) return bloq('Etiqueta vazia. Bipe o QR da gaiola.');
+  var raw = d.raw, gq = null;
+  if (d.gaiola != null && d.gaiola !== '') {
+    gq = gaiolaDe(d.gaiola);
+    if (!gq) return bloq('Esse QR não é de gaiola. Bipe o QR colado na gaiola.', {motivo: 'nao-gaiola'});
+    var ativa = gaiolaAtiva(S, gq.codigo);
+    if (ativa) return bloq(gaiolaOcupada(ativa), {motivo: 'gaiola-ocupada'});
+  }
+  var rotas = lerEtiqueta(raw);
+  if (!rotas.length) return bloq(gq ? 'Digite a rota da gaiola.' : 'Etiqueta vazia. Bipe o QR da gaiola.');
   if (zonaDe(raw)) return bloq('Isso é um QR de stage zone. Primeiro bipe a gaiola.');
+  if (gq && !rotas.every(function (x) { return ROTA_RE.test(x); })) return bloq('Rota inválida. Digite como está na placa (ex.: VC1).', {motivo: 'rota'});
+  var aviso = gq ? null : semQR(S, d, raw);
+  if (aviso) return aviso;
+  d.gq = gq ? gq.codigo : '';
   var zona = d.zona == null ? null : zonaDe(d.zona);
   if (!zona) return bloq('Esse QR não é um stage zone. Bipe o QR da rua.');
   if (zona.tipo === 'tv') return bloq('Esse é um stage zone da ' + zona.label + '. Aqui é o volumoso: bipe o QR da rua.');
@@ -260,7 +344,7 @@ function motorStage(S, d) {
 
 function registrarStage(S, d, rotas, side, rua, area, pos, regra, prev) {
   var c = novaGaiola(S, rotas, d.raw, side, rua, area, pos, 'arm', d);
-  c.regra = regra;
+  c.regra = regra; c.g = d.gq || '';
   S.cages.push(c);
   var L = rotulo(rotas), msg = L + ' → ' + onde(c);
   var det = {R2: detalhe(c), R3: L + ' já tinha gaiola na rua: a nova é excedente', R4: 'rua cheia: foi para a ilhota',
@@ -268,14 +352,17 @@ function registrarStage(S, d, rotas, side, rua, area, pos, regra, prev) {
   var pv = prev ? {side: prev.side, rua: prev.rua, area: prev.area, pos: prev.pos} : null;
   return {status: 'ok', msg: msg, detalhe: det, regra: regra, cage: c,
           _mud: [c], _ev: evento('stage', d, {ids: [c.id], antes: [{id: c.id, st: null, depois: 'arm'}], regra: regra, msg: msg, detalhe: det,
-                                              cage: c, prev: pv, rotas: rotas, onde: onde(c)})};
+                                              cage: c, prev: pv, rotas: rotas, onde: onde(c), g: c.g})};
 }
 
 /** Saída para a vaga: o expedidor bipa a gaiola ao sair. Ela sai do stage e fica "a caminho". */
 function motorSaida(S, d) {
+  if (d.gaiola != null && d.gaiola !== '') return saidaPorGaiola(S, d);
   var rotas = lerEtiqueta(d.raw);
   if (!rotas.length) return bloq('Etiqueta vazia. Bipe a etiqueta da gaiola.');
   if (zonaDe(d.raw)) return bloq('Isso é um QR de stage zone. Bipe a etiqueta da gaiola.');
+  var aviso = semQR(S, d, d.raw);
+  if (aviso) return aviso;
   var rota = rotas[0], c = null;
   if (d.id) {
     c = porId(S, Number(d.id));
@@ -303,19 +390,37 @@ function motorSaida(S, d) {
       c = arm[0];
     }
   }
+  return marcarSaida(S, d, c, rota);
+}
+
+/** Saída pelo QR da gaiola: o QR diz qual gaiola é, e o QR da expedição confirma que ela saiu. */
+function saidaPorGaiola(S, d) {
+  var gq = gaiolaDe(d.gaiola);
+  if (!gq) return bloq('Esse QR não é de gaiola. Bipe o QR colado na gaiola.', {motivo: 'nao-gaiola'});
+  if (!expedicaoDe(d.expedicao)) return bloq('Agora bipe o QR da expedição.', {motivo: 'sem-expedicao'});
+  var c = gaiolaAtiva(S, gq.codigo);
+  if (!c) return bloq(gaiolaFora(S, gq.codigo), {motivo: 'gaiola-livre'});
+  if (c.st !== 'arm') return bloq(gaiolaOcupada(c), {motivo: 'ja-saiu'});
+  return marcarSaida(S, d, c, c.r[0]);
+}
+
+function marcarSaida(S, d, c, rota) {
   var antes = c.area === 'n' ? null : 'arm', de = onde(c);
   c.st = 'cam'; c.ts = agora(); c.nsa = nomeDe(d);
   var p = progresso(S, rota), L = rotulo(c.r);
   var msg = L + ' a caminho da vaga', det = c.area === 'n' ? 'não estava no stage' : 'saiu da ' + de;
   return {status: 'ok', msg: msg, detalhe: det, cage: c, rota: rota, resumo: p,
-          _mud: [c], _ev: evento('saida', d, {ids: [c.id], antes: [{id: c.id, st: antes, depois: 'cam'}], msg: msg, detalhe: det, rotas: c.r, onde: de})};
+          _mud: [c], _ev: evento('saida', d, {ids: [c.id], antes: [{id: c.id, st: antes, depois: 'cam'}], msg: msg, detalhe: det, rotas: c.r, onde: de, g: c.g})};
 }
 
 /** Chegada na vaga: o gestor da baixa bipa a gaiola; o sistema reconhece e dá baixa na rota. */
 function motorChegada(S, d) {
+  if (d.gaiola != null && d.gaiola !== '') return chegadaPorGaiola(S, d);
   var rotas = lerEtiqueta(d.raw);
   if (!rotas.length) return bloq('Etiqueta vazia. Bipe a etiqueta da gaiola.');
   if (zonaDe(d.raw)) return bloq('Isso é um QR de stage zone. Bipe a etiqueta da gaiola.');
+  var aviso = semQR(S, d, d.raw);
+  if (aviso) return aviso;
   var rota = rotas[0], semSaida = false, c = null;
   if (d.id) {                                     // o painel aponta a gaiola exata
     c = porId(S, Number(d.id));
@@ -334,16 +439,30 @@ function motorChegada(S, d) {
       S.cages.push(c);
     }
   }
+  return marcarChegada(S, d, c, rota, semSaida, 0);
+}
+
+/** Chegada pelo QR da gaiola: quem está na vaga bipa a gaiola e escolhe a vaga (1 a VAGAS). */
+function chegadaPorGaiola(S, d) {
+  var gq = gaiolaDe(d.gaiola), vaga = Number(d.vaga);
+  if (!gq) return bloq('Esse QR não é de gaiola. Bipe o QR colado na gaiola.', {motivo: 'nao-gaiola'});
+  if (!(vaga >= 1 && vaga <= VAGAS && Math.floor(vaga) === vaga)) return bloq('Escolha a vaga (1 a ' + VAGAS + ').', {motivo: 'sem-vaga'});
+  var c = gaiolaAtiva(S, gq.codigo);
+  if (!c) return bloq(gaiolaFora(S, gq.codigo), {motivo: 'gaiola-livre'});
+  return marcarChegada(S, d, c, c.r[0], c.st === 'arm', vaga);
+}
+
+function marcarChegada(S, d, c, rota, semSaida, vaga) {
   var antes = c.area === 'n' && c.st === 'arm' ? null : c.st, de = onde(c);
-  c.st = 'ok'; c.tc = agora(); c.nc = nomeDe(d);
+  c.st = 'ok'; c.tc = agora(); c.nc = nomeDe(d); c.vg = vaga || 0;
   if (semSaida) c.ts = c.tc;
   var p = progresso(S, rota), L = rotulo(c.r);
-  var msg = L + ' chegou · ' + p.chegou + ' de ' + p.total;
+  var msg = L + ' chegou' + (vaga ? ' na vaga ' + vaga : '') + ' · ' + p.chegou + ' de ' + p.total;
   var det = c.area === 'n' ? 'não estava no sistema' : semSaida ? 'sem bip de saída' : p.faltam.length || p.caminho
     ? 'falta ' + (p.stage + p.caminho) + ': ' + p.faltam.map(function (f) { return f.onde + (f.n > 1 ? ' (' + f.n + ')' : ''); }).concat(p.caminho ? [p.caminho + ' a caminho'] : []).join(' · ')
     : 'rota completa no sistema';
   return {status: 'ok', msg: msg, detalhe: det, cage: c, rota: rota, resumo: p, semSaida: semSaida,
-          _mud: [c], _ev: evento('chegada', d, {ids: [c.id], antes: [{id: c.id, st: antes, depois: 'ok'}], msg: msg, detalhe: det, rotas: c.r, onde: de})};
+          _mud: [c], _ev: evento('chegada', d, {ids: [c.id], antes: [{id: c.id, st: antes, depois: 'ok'}], msg: msg, detalhe: det, rotas: c.r, onde: de, g: c.g})};
 }
 
 function motorDesfazer(S, d) {
@@ -360,12 +479,30 @@ function motorDesfazer(S, d) {
     var c = porId(S, a.id);
     c.st = a.st === null ? 'del' : a.st;
     if (ref.tipo === 'saida') { c.ts = 0; c.nsa = ''; }
-    if (ref.tipo === 'chegada') { c.tc = 0; c.nc = ''; if (a.st === 'arm') c.ts = 0; }
+    if (ref.tipo === 'chegada') { c.tc = 0; c.nc = ''; c.vg = 0; if (a.st === 'arm') c.ts = 0; }
     mud.push(c);
   });
   ref.desfeito = true;
   var msg = 'Desfeito: ' + (ref.msg || '');
-  return {status: 'ok', msg: msg, _mud: mud, _ev: evento('desfazer', d, {ref: seq, ids: ref.ids, msg: msg, rotas: ref.rotas || [], onde: ref.onde || ''})};
+  return {status: 'ok', msg: msg, _mud: mud, _ev: evento('desfazer', d, {ref: seq, ids: ref.ids, msg: msg, rotas: ref.rotas || [], onde: ref.onde || '', g: ref.g || ''})};
+}
+
+/** O que o QR de uma gaiola diz agora: para o coletor mostrar a rota e avisar antes do segundo bip. */
+function motorGaiola(S, raw) {
+  var gq = gaiolaDe(raw);
+  if (!gq) return {gaiola: null};
+  var c = gaiolaAtiva(S, gq.codigo);
+  return {gaiola: gq.codigo, cage: c ? gaiolaPublica(c) : null, onde: c ? onde(c) : '', rotulo: c ? rotulo(c.r) : '',
+          resumo: c ? progresso(S, c.r[0]) : null, ocupada: c ? gaiolaOcupada(c) : '', fora: c ? '' : gaiolaFora(S, gq.codigo)};
+}
+
+/** Liga ou desliga o QR obrigatório da gaiola (o painel faz isso quando todas as gaiolas tiverem o QR colado). */
+function motorConfig(S, d) {
+  var qr = d.qr === true || d.qr === 'true';
+  var msg = qr ? 'QR da gaiola ligado: o coletor só aceita o QR colado na gaiola' : 'QR da gaiola desligado: o coletor aceita também a placa da rota';
+  if (!!S.qr === qr) return {status: 'ok', msg: msg};
+  S.qr = qr;
+  return {status: 'ok', msg: msg, _mud: [], _ev: evento('config', d, {ids: [], msg: msg, rotas: [], onde: ''})};
 }
 
 /** Onde está a rota agora (para o coletor mostrar depois do bip da gaiola). */
@@ -384,19 +521,29 @@ function motorRota(S, raw) {
 // ============================================================================================================
 // Dados: planilha (abas Gaiolas, Eventos e Sistema) + cache para o painel e os coletores consultarem rápido
 // ============================================================================================================
-var CAB_G = ['ID', 'Rotas', 'Etiqueta lida', 'Lado', 'Rua', 'Local', 'Detalhe', 'Situação', 'Stage', 'Quem stage', 'Saída', 'Quem saída', 'Chegada', 'Quem chegada', 'Regra'];
+var CAB_G = ['ID', 'Rotas', 'Etiqueta lida', 'Lado', 'Rua', 'Local', 'Detalhe', 'Situação', 'Stage', 'Quem stage', 'Saída', 'Quem saída', 'Chegada', 'Quem chegada', 'Regra',
+             'QR da gaiola', 'Vaga'];
 var FMT_G = [[2, '@'], [3, '@'], [9, 'dd/MM HH:mm:ss'], [11, 'dd/MM HH:mm:ss'], [13, 'dd/MM HH:mm:ss']];
 var FMT_E = [[2, 'dd/MM HH:mm:ss'], [4, '@']];
-var CAB_E = ['Seq', 'Hora', 'O que', 'Rotas', 'Onde', 'Mensagem', 'Quem', 'Aparelho', 'Origem'];
-var TIPO_TXT = {stage: 'Stage', saida: 'Saída para a vaga', chegada: 'Chegada na vaga', desfazer: 'Desfeito', 'novo-dia': 'Novo dia'};
+var CAB_E = ['Seq', 'Hora', 'O que', 'Rotas', 'Onde', 'Mensagem', 'Quem', 'Aparelho', 'Origem', 'QR da gaiola'];
+var TIPO_TXT = {stage: 'Stage', saida: 'Saída para a vaga', chegada: 'Chegada na vaga', desfazer: 'Desfeito', 'novo-dia': 'Novo dia', config: 'Ajuste'};
 var LOCAL_TXT = {r: 'Fileira', i: 'Ilhota', s: 'Sombra', n: 'Sem stage'};
 var PEDACO = 45000, PEDACO_CACHE = 30000;
 var UIDS = 1500;            // quantos bips recentes o sistema lembra para não gravar duas vezes o mesmo reenvio
 
 function planilha() { return SpreadsheetApp.getActiveSpreadsheet(); }
 
+/** Aba de um dia antigo, com menos colunas: ganha as colunas novas no fim (as outras não mudam de lugar). */
+function garantirColunas(sh, cab) {
+  var falta = cab.length - sh.getMaxColumns();
+  if (falta <= 0) return;
+  sh.insertColumnsAfter(sh.getMaxColumns(), falta);
+  sh.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold');
+}
+
 function aba(nome, cab, formatos) {
   var ss = planilha(), sh = ss.getSheetByName(nome);
+  if (sh && cab) garantirColunas(sh, cab);
   if (!sh) {
     sh = ss.insertSheet(nome);
     var nc = cab ? cab.length : 1;                  // só as colunas usadas: a planilha tem limite de células
@@ -478,12 +625,12 @@ function txt(v) { v = String(v == null ? '' : v); return /^[=+\-@']/.test(v) ? "
 function linhaGaiola(c) {
   var d = function (t) { return t ? new Date(t) : ''; };
   return [c.id, txt(c.r.join(' ')), txt(c.raw), c.side || '', c.rua || '', LOCAL_TXT[c.area] || '', c.area === 'n' ? '' : detalhe(c), SITUACAO[c.st] || c.st,
-          d(c.t), txt(c.ns), d(c.ts), txt(c.nsa), d(c.tc), txt(c.nc), c.regra || ''];
+          d(c.t), txt(c.ns), d(c.ts), txt(c.nsa), d(c.tc), txt(c.nc), c.regra || '', c.g || '', c.vg || ''];
 }
 
 function persistir(S, r) {
   var ev = r._ev, g = aba('Gaiolas', CAB_G, FMT_G), e = aba('Eventos', CAB_E, FMT_E);
-  e.appendRow([ev.seq, new Date(ev.t), TIPO_TXT[ev.tipo] || ev.tipo, txt((ev.rotas || []).join(' ')), ev.onde || '', txt(ev.msg), txt(ev.nome), txt(ev.dev), ev.origem || '']);
+  e.appendRow([ev.seq, new Date(ev.t), TIPO_TXT[ev.tipo] || ev.tipo, txt((ev.rotas || []).join(' ')), ev.onde || '', txt(ev.msg), txt(ev.nome), txt(ev.dev), ev.origem || '', ev.g || '']);
   (r._mud || []).forEach(function (c) {
     var row = c.id + 1;
     if (g.getMaxRows() < row) g.insertRowsAfter(g.getMaxRows(), row - g.getMaxRows() + 50);
@@ -524,7 +671,7 @@ function escrever(fn, d) {
       SpreadsheetApp.flush();                       // grava tudo antes de soltar a trava
       r.evento = S.seq;
     }
-    if (r) { delete r._ev; delete r._mud; if (r.cage) r.cage = gaiolaPublica(r.cage); }
+    if (r) { delete r._ev; delete r._mud; if (r.cage) r.cage = gaiolaPublica(r.cage); r.qr = !!S.qr; }
     if (d && d.comEstado) r.estado = publico(S);
     return r;
   } finally {
@@ -534,7 +681,7 @@ function escrever(fn, d) {
 
 function gaiolaPublica(c) {
   return {id: c.id, r: c.r, side: c.side, rua: c.rua, area: c.area, pos: c.pos, st: c.st, t: c.t, ts: c.ts || 0, tc: c.tc || 0,
-          seq: c.seq, conf: c.conf || 'prov', ns: c.ns || '', nsa: c.nsa || '', nc: c.nc || ''};
+          seq: c.seq, conf: c.conf || 'prov', ns: c.ns || '', nsa: c.nsa || '', nc: c.nc || '', g: c.g || '', vg: c.vg || 0};
 }
 
 function eventoPublico(e) {
@@ -545,7 +692,7 @@ function eventoPublico(e) {
 }
 
 function publico(S) {
-  return {seq: S.seq, dia: S.dia, versao: VERSAO, devs: aparelhos(), agora: agora(),
+  return {seq: S.seq, dia: S.dia, versao: VERSAO, devs: aparelhos(), agora: agora(), qr: !!S.qr,
           cages: S.cages.filter(function (c) { return c.st !== 'del'; }).map(gaiolaPublica),
           ev: S.ev.slice(-30).map(eventoPublico)};
 }
@@ -577,6 +724,7 @@ function aparelhos() {
 function arquivar(nome, nomeArq, cab) {
   var sh = planilha().getSheetByName(nome);
   if (!sh || sh.getLastRow() < 2) return;
+  garantirColunas(sh, cab);
   var vals = sh.getRange(2, 1, sh.getLastRow() - 1, cab.length).getValues().filter(function (l) { return l[0] !== ''; });
   if (vals.length) {
     var arq = aba(nomeArq, cab, nome === 'Gaiolas' ? FMT_G : FMT_E), ini = arq.getLastRow() + 1;
@@ -596,6 +744,7 @@ function novoDia(d) {
     var N = novoEstado();
     N.seq = S.seq + 1;
     N.u = S.u || [];                                // um reenvio de ontem que chegar agora continua sendo ignorado
+    N.qr = !!S.qr;                                  // QR da gaiola obrigatório é um ajuste: vale para os próximos dias
     N.ev = [{seq: N.seq, t: agora(), tipo: 'novo-dia', msg: 'Novo dia: mapa limpo', nome: nomeDe(d), dev: String((d && d.dev) || ''), origem: 'painel', ids: []}];
     var js = JSON.stringify(N);
     salvarSistema(N, js);
@@ -651,8 +800,8 @@ function criarChave(trocar) {
 // ============================================================================================================
 // Web: só JSON, nenhuma tela. GET para consultar; POST (text/plain, sem preflight) para gravar.
 // ============================================================================================================
-var LEITURAS = {estado: 1, rota: 1};
-var ESCRITAS = {stage: 1, saida: 1, chegada: 1, desfazer: 1, novoDia: 1, trocarChave: 1};
+var LEITURAS = {estado: 1, rota: 1, gaiola: 1};
+var ESCRITAS = {stage: 1, saida: 1, chegada: 1, desfazer: 1, novoDia: 1, trocarChave: 1, config: 1};
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -687,11 +836,13 @@ function atender(acao, k, d, metodo) {
         return publico(carregarLeitura());
       }
       case 'rota': return motorRota(carregarLeitura(), d.raw);
+      case 'gaiola': return motorGaiola(carregarLeitura(), d.raw);
       case 'stage': return escrever(function (S) { return motorStage(S, d); }, d);
       case 'saida': return escrever(function (S) { return motorSaida(S, d); }, d);
       case 'chegada': return escrever(function (S) { return motorChegada(S, d); }, d);
       case 'desfazer': return escrever(function (S) { return motorDesfazer(S, d); }, d);
       case 'novoDia': return novoDia(d);
+      case 'config': return escrever(function (S) { return motorConfig(S, d); }, d);
       default: {
         var nova = criarChave(true);
         return nova ? {status: 'ok', msg: 'Chave trocada', chave: nova} : {status: 'erro', msg: 'Sistema ocupado. Tente de novo.'};

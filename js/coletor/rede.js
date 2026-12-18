@@ -12,7 +12,7 @@ function mostrarAviso(e) {
   $('#aviso').hidden = !fixo;
   if (fixo) $('#avisoT').textContent = e.message;
 }
-const LEITURAS = {estado: 1, rota: 1};
+const LEITURAS = {estado: 1, rota: 1, gaiola: 1};
 async function api(acao, body, tries = 1) {
   const dados = Object.assign({dev: DEV, nome: NOME, origem: 'coletor'}, body || {}), uid = dados.uid;
   delete dados.uid;
@@ -51,7 +51,7 @@ async function atualizar(forcar) {
   if (pollBusy) return; pollBusy = true;
   try {
     const r = await api('estado', {desde: forcar || !EST ? null : EST.seq});
-    if (r && !r.igual && Array.isArray(r.cages)) { EST = r; drawLista(); }
+    if (r && !r.igual && Array.isArray(r.cages)) guardarEstado(r);
     else if (r && r.igual && EST) EST.devs = r.devs;
   } catch (_) {} finally { pollBusy = false; }
 }
@@ -61,4 +61,6 @@ function agendar() {
   const ms = M.mode === 'stage' ? 45000 : 3000;
   pollT = setTimeout(async () => { if (M.mode !== 'stage' || Date.now() - pingT > 40000) { pingT = Date.now(); await atualizar(); } agendar(); }, ms);
 }
-function aplicarEstado(e) { if (e && Array.isArray(e.cages)) { EST = e; drawLista(); } }
+function aplicarEstado(e) { if (e && Array.isArray(e.cages)) guardarEstado(e); }
+/** Estado novo. Se o QR obrigatório da gaiola mudou (o painel liga e desliga), a tela de bipar se redesenha. */
+function guardarEstado(e) { const antes = !!(EST && EST.qr); EST = e; drawLista(); if (!!e.qr !== antes && M.view === 'scan' && !M.busy) render(); }

@@ -1,6 +1,6 @@
-// Leitura da etiqueta da gaiola: espelho EXATO de lerEtiqueta() do script (servidor/Codigo.gs), que é quem decide.
-// Aqui serve só para o coletor mostrar a rota na hora do bip, antes da resposta da planilha.
-// Mudou lá, mude aqui: o teste testes/etiqueta.test.js compara os dois com dezenas de etiquetas.
+// Leitura da etiqueta e dos QR das gaiolas e da expedição: espelho EXATO de lerEtiqueta(), gaiolaDe() e expedicaoDe()
+// do script (servidor/Codigo.gs), que é quem decide. Aqui serve para o coletor reagir na hora do bip, antes da resposta
+// da planilha (e sem internet). Mudou lá, mude aqui: testes/etiqueta.test.js e testes/gaiolas.test.js comparam os dois.
 // Escrito para navegadores antigos (Chrome 55): sem módulos, sem sintaxe nova.
 (function () {
   'use strict';
@@ -42,7 +42,36 @@
     return rs.join('·');
   }
 
+  // ---------- QR das gaiolas e da expedição (veja a explicação no script) ----------
+  var GAIOLAS = 600;
+  var G_ALF = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', G_MOD = 262144, G_KINV = 57723, G_C = 173809, G_ID = 1000000;
+
+  function gConfere(v) { return (v[0] + 3 * v[1] + 5 * v[2] + 7 * v[3] + 11) % 32; }
+
+  /** O QR (ou o código digitado à mão) é de uma das nossas gaiolas? Devolve {codigo, id} ou null. */
+  function gaiolaDe(raw) {
+    var s = String(raw == null ? '' : raw).toUpperCase().replace(/\s+/g, '');
+    var m = /(?:^|[^A-Z0-9])G-?([2-9][2-9A-HJ-NP-Z]{4})(?![A-Z0-9])/.exec(s);
+    if (!m) return null;
+    var v = m[1].split('').map(function (ch) { return G_ALF.indexOf(ch); });
+    if (gConfere(v) !== v[4]) return null;
+    var b = v[0] * 32768 + v[1] * 1024 + v[2] * 32 + v[3], n = (b - G_C + G_MOD) % G_MOD * G_KINV % G_MOD;
+    if (n < 1 || n > GAIOLAS) return null;
+    var id = /"?ID"?:"?(\d+)/.exec(s);
+    if (id && Number(id[1]) !== G_ID + b) return null;
+    return {codigo: 'G-' + m[1], id: G_ID + b};
+  }
+
+  /** O QR da expedição (bipado na saída, depois do QR da gaiola). Digitado à mão também vale: "EXPEDICAO". */
+  function expedicaoDe(raw) {
+    var s = String(raw == null ? '' : raw).toUpperCase().replace(/\s+/g, '').replace(/Ç/g, 'C').replace(/[ÃÂÁ]/g, 'A');
+    return s === 'EXPEDICAO' || /(?:^|[^A-Z0-9])G-?EXPEDICAO(?![A-Z0-9])/.test(s);
+  }
+
+  window.ROTA_RE = ROTA_RE;
   window.lerEtiqueta = lerEtiqueta;
   window.letraDe = letraDe;
   window.rotulo = rotulo;
+  window.gaiolaDe = gaiolaDe;
+  window.expedicaoDe = expedicaoDe;
 })();

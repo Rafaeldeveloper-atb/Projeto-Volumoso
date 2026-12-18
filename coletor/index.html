@@ -47,6 +47,14 @@
   <button type="button" class="big y" id="digOk">Bipar</button>
   <small>Para etiqueta rasgada ou para testar sem QR.</small>
 </div></div>
+<div class="sheet" id="rota" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="rotaT">
+  <h2 id="rotaT">Rota da gaiola <button type="button" class="x" data-close aria-label="Fechar">×</button></h2>
+  <div class="gq" id="rotaG"></div>
+  <label>Rota escrita na placa<input type="text" id="rotaV" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex.: VC1"></label>
+  <p class="rerr" id="rotaE" role="alert" hidden></p>
+  <button type="button" class="big y" id="rotaOk">Confirmar rota</button>
+  <small>Gaiola mista: separe as rotas com espaço (ex.: VX6 VX7).</small>
+</div></div>
 <div id="toast" role="status"></div>
 
 <script src="../js/config.js"></script>
@@ -56,6 +64,7 @@
 <script src="../js/coletor/base.js"></script>
 <script src="../js/coletor/rede.js"></script>
 <script src="../js/coletor/fluxo.js"></script>
+<script src="../js/coletor/gaiola.js"></script>
 <script src="../js/coletor/lista.js"></script>
 <script src="../js/coletor/entradas.js"></script>
 <script src="../js/coletor/ajustes.js"></script>

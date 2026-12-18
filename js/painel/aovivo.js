@@ -5,7 +5,7 @@ const INTERVALO = 2000;                    // consulta a cada 2 s; com a aba do 
 const PANEL_ID = 'painel-' + Math.random().toString(36).slice(2, 8);
 const MSG_CHAVE_PAINEL = 'Chave inválida. Abra o painel pelo link da aba Painel da planilha.';
 const LEITURAS = ['estado', 'rota'];
-let DEVS = 0, SEM = [], DRIFT = 0, pollT = 0, pollOcupado = false, avisoPoll = '', falha = null;
+let DEVS = 0, QR_OBRIG = false, SEM = [], DRIFT = 0, pollT = 0, pollOcupado = false, avisoPoll = '', falha = null;
 const fmtDia = d => d ? String(d).split('-').reverse().join('/') : '—';
 const ha = t => { const m = Math.max(0, Math.round((Date.now() + DRIFT - t) / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`; };
 
@@ -30,8 +30,9 @@ function aplicarEstado(d) {
   const vis = d.cages.filter(c => c.area !== 'n');
   SEM = d.cages.filter(c => c.area === 'n');
   S = {cages: vis.map(c => Object.assign({}, c)), expLog: [], seq: d.seq, dia: d.dia};
-  for (const c of vis) if (c.st === 'ok') for (const code of c.r) S.expLog.push({code, side: c.side, rua: c.rua, area: c.area, t: c.tc});
+  for (const c of vis) if (c.st === 'ok') for (const code of c.r) S.expLog.push({code, side: c.side, rua: c.rua, area: c.area, t: c.tc, vg: c.vg || 0});
   if (typeof d.devs === 'number') DEVS = d.devs;
+  if (typeof d.qr === 'boolean') QR_OBRIG = d.qr;
   atualizarExpN();
 }
 function setLive(on) {
@@ -94,5 +95,5 @@ function aoMudar(d) {
 }
 function prgHTML(R) {
   if (!(R.cam.length || R.exp)) return '';
-  return `<p class="prg"><b>${R.exp}</b> ${R.exp === 1 ? 'chegou' : 'chegaram'} na vaga · <b>${R.cam.length}</b> a caminho · <b>${R.N}</b> no stage</p>`;
+  return `<p class="prg"><b>${R.exp}</b> ${R.exp === 1 ? 'chegou' : 'chegaram'} ${naVaga(R)} · <b>${R.cam.length}</b> a caminho · <b>${R.N}</b> no stage</p>`;
 }

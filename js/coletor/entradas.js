@@ -5,7 +5,7 @@
 // O leitor "digita" o QR e manda Enter (ou Tab). Sem Enter, uma pausa curta encerra a leitura.
 const wedge = $('#wedge');
 let wT = 0, keyTs = [];
-const algumaFolha = () => !$('#cfg').hidden || !$('#dig').hidden;
+const algumaFolha = () => !$('#cfg').hidden || !$('#dig').hidden || !$('#rota').hidden;
 function focusWedge() { if (MODO !== 'leitor' || algumaFolha()) return; if (document.activeElement !== wedge) try { wedge.focus({preventScroll: true}); } catch (_) {} }
 function flushWedge() { clearTimeout(wT); const v = wedge.value; wedge.value = ''; const fast = keyTs.length >= 4 && (keyTs[keyTs.length - 1] - keyTs[0]) / (keyTs.length - 1) < 40; keyTs = []; if (v.trim().length >= 2) aoBipar(v, fast ? 'leitor-rapido' : 'leitor'); }
 wedge.addEventListener('keydown', e => { keyTs.push(performance.now()); if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); flushWedge(); } });

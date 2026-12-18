@@ -4,7 +4,7 @@
 const {spawnSync} = require('child_process');
 const path = require('path');
 
-const TESTES = ['motor', 'chave', 'dados', 'concorrencia', 'etiqueta', 'compat', 'telas/telas'];
+const TESTES = ['motor', 'chave', 'dados', 'concorrencia', 'etiqueta', 'gaiolas', 'compat', 'telas/telas'];
 const falharam = [];
 for (const t of TESTES) {
   console.log(`\n===== ${t}.test.js =====`);

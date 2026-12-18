@@ -149,6 +149,40 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .ask .op button span{text-wrap:balance}
 .ask .op button small{flex:none;margin-left:10px;font:700 15px/1 Barlow,sans-serif;background:rgba(255,255,255,.16);border-radius:99px;padding:6px 10px}
 
+/* ---------- QR da gaiola: tela vermelha (QR errado), tela verde (expedida), rota digitada, corredor e vagas ---------- */
+.res.vermelha,.res.verde{color:#fff;padding-top:24px;padding-bottom:20px}
+.res.vermelha{background:linear-gradient(#E0353A,var(--err))}
+.res.verde{background:linear-gradient(#26B066,var(--ok))}
+.res.vermelha .ic,.res.verde .ic{width:84px;height:84px;background:#fff}
+.res.vermelha .ic{color:var(--err)}
+.res.verde .ic{color:var(--ok)}
+.res.vermelha .dest,.res.verde .dest{color:#fff}
+.res.vermelha .det,.res.verde .det{color:rgba(255,255,255,.92)}
+.res.vermelha>.big{margin-top:16px}
+.res.verde .big.n{background:rgba(255,255,255,.2);color:#fff}
+.res.verde .next{background:rgba(255,255,255,.3)}
+.res.verde .next i{background:#fff}
+.gq{display:flex;align-items:center;font-weight:600;color:var(--mute);line-height:1.3}
+.gq>*+*{margin-left:10px}
+.gq .tag{flex:none;height:34px;padding:0 10px;border-radius:8px;background:var(--navy);color:#fff;display:inline-flex;align-items:center;font:800 18px/1 var(--cond);letter-spacing:.03em;box-shadow:inset 0 -3px 0 var(--yel)}
+.rerr{margin:0;color:var(--err);font-weight:700}
+.ask .op button.ult{background:var(--yel);color:var(--blk);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.ask .op button.ult small{background:rgba(0,0,0,.1)}
+.vagas{padding:18px 16px 16px;display:flex;flex-direction:column;animation:tin .35s}
+.vagas>*+*{margin-top:12px}
+.vh{display:flex;align-items:center;flex-wrap:wrap;margin-right:-10px;margin-bottom:-6px}
+.vh>*{margin:0 10px 6px 0}
+.vh>span:last-child{font-weight:600;color:var(--mute)}
+.piso{background:#E4E7EF;border-radius:16px;padding:12px 12px 4px;box-shadow:inset 0 2px 0 rgba(0,0,0,.05)}
+.vg{display:flex;flex-wrap:wrap;margin-right:-8px}
+.vg button{position:relative;width:calc(20% - 8px);height:62px;margin:0 8px 8px 0;padding:0 2px 6px;border-radius:10px;background:#fff;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 3px 0 #C3C9D6}
+.vg button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:repeating-linear-gradient(135deg,var(--blk),var(--blk) 5px,var(--haz) 5px,var(--haz) 10px)}
+.vg b{font:800 25px/1 var(--cond)}
+.vg small{max-width:100%;margin-top:3px;font:700 12px/1 Barlow,sans-serif;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vg button.sua{background:var(--yel);box-shadow:0 3px 0 #C9A800,inset 0 0 0 2px var(--navy)}
+.vg button.sua small{color:var(--blk)}
+.vg button:active{transform:translateY(2px);box-shadow:0 1px 0 #C3C9D6}
+
 /* ---------- listas de saída e de chegada ---------- */
 .lista{display:flex;flex-direction:column;animation:tin .35s}
 .lista>*+*{margin-top:8px}

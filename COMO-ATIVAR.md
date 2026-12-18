@@ -20,14 +20,17 @@ Tudo grátis e sem instalar nada. O site fica no GitHub Pages, os dados ficam nu
 
 ## 2. Site no GitHub Pages
 
-7. Junte este trabalho ao ramo principal. No GitHub, abra **Pull requests → New pull request**, com base **main** e compare **claude/optimistic-gates-uvvy2a**. Depois clique em **Create pull request → Merge pull request**.
-8. Ainda no ramo **main**, abra `js/config.js` e toque no lápis. Cole o URL `/exec` entre as aspas de `URL_SCRIPT: ''` e clique em **Commit changes**.
-9. Em **Settings → Pages**, escolha:
+7. No GitHub, abra **Settings → Pages** do repositório e escolha:
    - Source: **Deploy from a branch**
-   - Branch: **main**
+   - Branch: **claude/optimistic-gates-uvvy2a**
    - Pasta: **/ (root)**
    
    Clique em **Save**. Em 1 ou 2 minutos o site fica em `https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/`.
+8. Nesse mesmo ramo, abra `js/config.js` e toque no lápis. Cole o URL `/exec` entre as aspas de `URL_SCRIPT: ''` e clique em **Commit changes**.
+9. Quando quiser deixar o site no ramo principal:
+   1. Abra **Pull requests → New pull request**, com base **main** e compare **claude/optimistic-gates-uvvy2a**.
+   2. Clique em **Create pull request → Merge pull request**.
+   3. Em **Settings → Pages**, troque o Branch para **main**.
 
 ## 3. Testar a rede e os aparelhos
 
@@ -53,6 +56,22 @@ Tudo grátis e sem instalar nada. O site fica no GitHub Pages, os dados ficam nu
     - **Honeywell:** abra Configurações → **Honeywell Settings → Scanning → Internal Scanner → Default profile → Data Processing Settings**. Em **Suffix**, digite `\n` (Enter). Deixe o Wedge ligado, no modo padrão.
     - Confira bipando no campo do leitor da página `teste/`. Deve aparecer "Enter chegou".
 
+## 5. QR das gaiolas (quando as etiquetas estiverem prontas)
+
+Cada gaiola ganha um QR só dela. Os 600 QR estão em `qr/gaiolas/`, com a lista em `qr/gaiolas.csv`. O QR da expedição está em `qr/expedicao.svg`; imprima quantas cópias precisar, para os pontos de saída. O layout de impressão (A4, A3 ou adesivo) é a próxima etapa.
+
+14. Cole um QR em cada gaiola.
+15. No painel, abra **Conectar coletor → QR da gaiola obrigatório → Ligar**. A partir daí, a placa da rota dá tela vermelha nos coletores.
+
+    Antes de ligar, os dois jeitos valem: o QR da gaiola e a placa da rota.
+
+Como fica o trabalho:
+
+- **Stage:** bipe o QR da gaiola, digite a rota (ex.: VC1) e bipe o QR da rua ou da sombra.
+- **Saída:** bipe o QR da gaiola e depois o QR da expedição. A gaiola aparece "a caminho" na Expedição, sem precisar avisar no rádio.
+- **Chegada:** quem está na vaga bipa o QR da gaiola. Depois toca **Sim, chegou**, escolhe o corredor (1–15, 16–44, 45–54 ou 55–64) e toca na vaga. A tela fica verde e a gaiola sai da planta e da Expedição, como expedida.
+- **QR errado:** se vier a placa da rota do cliente, um stage zone ou uma gaiola sem rota, a tela fica vermelha e nada é gravado.
+
 ## No dia a dia
 
 - **Começar novo dia:** no painel, abra **Conectar coletor → Começar novo dia**. O dia anterior vai para as abas **Arquivo gaiolas** e **Arquivo eventos** e o mapa fica limpo.
@@ -68,6 +87,8 @@ Tudo grátis e sem instalar nada. O site fica no GitHub Pages, os dados ficam nu
 1. No Apps Script, cole o arquivo novo e salve.
 2. Clique em **Implantar → Gerenciar implantações → lápis (editar)**. Em **Versão**, escolha **Nova versão** e clique em **Implantar**.
 3. O URL `/exec` continua o mesmo, então não precisa mexer em `js/config.js`.
+
+Se a planilha já estava em uso antes do QR das gaiolas, as abas **Gaiolas** e **Eventos** ganham sozinhas as colunas **QR da gaiola** e **Vaga**, no fim.
 
 Quando o site muda (arquivos do GitHub), os aparelhos pegam a versão nova em até 10 minutos. Para ser na hora, recarregue a página.
 

@@ -1,6 +1,6 @@
 // Coletor · base: utilidades, ícones, ilustrações, preferências do aparelho, som e aviso rápido.
 // Os arquivos do coletor são scripts comuns (sem módulos) e dividem os mesmos nomes, nesta ordem:
-// base → rede → fluxo → lista → entradas → ajustes. Feito para Chrome 55 (coletores Zebra e Honeywell antigos).
+// base → rede → fluxo → gaiola → lista → entradas → ajustes. Feito para Chrome 55 (coletores Zebra e Honeywell antigos).
 'use strict';
 const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -21,7 +21,7 @@ const ICON = {
   pic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 8"/></svg>'
 };
 
-// ---------- ilustrações: a etiqueta na gaiola e a placa real da rua ----------
+// ---------- ilustrações: a etiqueta na gaiola, a placa real da rua e a placa da expedição ----------
 function fakeQR(x, y, s, seed) {
   let h = '', r = seed;
   const n = 21, c = s / n;
@@ -32,6 +32,7 @@ function fakeQR(x, y, s, seed) {
 }
 const ART = {
   gaiola: () => `<svg viewBox="0 0 240 200" aria-hidden="true"><rect x="22" y="18" width="196" height="150" rx="8" fill="#DADFE8" stroke="#8C95A8" stroke-width="4"/>${[50, 78, 106, 134, 162, 190].map(x => `<path d="M${x} 20v146" stroke="#A5ADBE" stroke-width="3"/>`).join('')}<path d="M24 64h192M24 116h192" stroke="#A5ADBE" stroke-width="3"/><path d="M40 168h160l-6 10H46z" fill="#2B2F3A"/><circle cx="56" cy="186" r="9" fill="#17191E"/><circle cx="184" cy="186" r="9" fill="#17191E"/><g><rect x="64" y="56" width="112" height="88" rx="6" fill="#fff" stroke="#17191E" stroke-width="2"/>${fakeQR(74, 64, 58, 7)}<rect x="138" y="66" width="30" height="10" rx="2" fill="#17191E"/><rect x="138" y="82" width="22" height="6" rx="2" fill="#9AA0B4"/><rect x="138" y="94" width="26" height="6" rx="2" fill="#9AA0B4"/><rect x="74" y="128" width="92" height="8" rx="2" fill="#2D3277"/></g></svg>`,
+  expedicao: () => `<svg viewBox="0 0 240 230" aria-hidden="true"><rect x="40" y="6" width="160" height="214" rx="12" fill="#fff"/><rect x="40" y="6" width="160" height="48" rx="12" fill="#2D3277"/><rect x="40" y="40" width="160" height="14" fill="#2D3277"/><rect x="40" y="54" width="160" height="6" fill="#FFE600"/><text x="120" y="39" fill="#fff" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="21" letter-spacing="2" text-anchor="middle">EXPEDIÇÃO</text>${fakeQR(66, 76, 108, 41)}<text x="120" y="206" fill="#2D3277" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="15" text-anchor="middle">G-EXPEDICAO</text></svg>`,
   rua: () => `<svg viewBox="0 0 240 230" aria-hidden="true"><rect x="40" y="6" width="160" height="214" rx="12" fill="#fff"/><rect x="40" y="6" width="160" height="48" rx="12" fill="#2D3277"/><rect x="40" y="40" width="160" height="14" fill="#2D3277"/><rect x="40" y="54" width="160" height="6" fill="#FFE600"/><text x="62" y="40" fill="#fff" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="18" letter-spacing="2">RUA</text><text x="168" y="44" fill="#fff" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="34" text-anchor="middle">?</text>${fakeQR(66, 76, 108, 23)}<text x="120" y="206" fill="#2D3277" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="15" text-anchor="middle">SR1-3-1-…</text></svg>`
 };
 

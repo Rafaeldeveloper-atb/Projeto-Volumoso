@@ -10,6 +10,8 @@ Três telas, sem nada instalado, sem custo e sem login:
 
 As telas ficam no GitHub Pages. Os dados ficam numa planilha Google, e um script da planilha responde ao site (sem tela).
 
+Cada gaiola tem um QR só dela. Os 600 QR das gaiolas e o QR da expedição ficam na pasta `qr/`.
+
 - Site: `https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/`
 - Ativar e usar: [COMO-ATIVAR.md](COMO-ATIVAR.md)
 - Mudar alguma coisa: [ONDE-MEXER.md](ONDE-MEXER.md)

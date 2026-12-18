@@ -9,7 +9,7 @@ function abrirExped() { $('#exped').hidden = false; drawExped(); setTimeout(() =
 function drawExped() {
   const RMp = routes(), all = [...RMp.values()];
   const cam = S.cages.filter(c => c.st === 'cam').concat(SEM.filter(c => c.st === 'cam')).sort((a, b) => b.ts - a.ts);
-  const andam = all.filter(R => R.cam.length || R.exp);
+  const andam = all.filter(R => R.cam.length || (R.exp && R.N));          // a rota que chegou inteira já foi: fica só em "Todas as rotas"
   const fase = R => R.N && (R.cam.length || R.exp) ? 0 : R.cam.length ? 1 : R.N ? 3 : 2;
   const lista = (expTab === 'and' ? andam : all.filter(R => R.N || R.cam.length || R.exp))
     .sort((a, b) => fase(a) - fase(b) || (a.side < b.side ? 1 : a.side > b.side ? -1 : 0) || a.rua - b.rua || byCode(a.code, b.code));
@@ -17,7 +17,7 @@ function drawExped() {
   const lugares = R => [...new Set(R.arm.map(whereOf))].join(' · ');
   let h = `<div class="shd"><span class="plate">Expedição</span><span class="sum">${cam.length} a caminho · ${andam.length} ${andam.length === 1 ? 'rota' : 'rotas'} em andamento · dia ${fmtDia(S.dia)}</span><button type="button" class="xb" aria-label="Fechar">×</button></div>`;
   h += `<h3 class="grp">A caminho da vaga · ${cam.length}</h3>`;
-  h += cam.length ? cam.map((c, i) => `<div class="xa" style="--d:${i * 30}ms"><span class="rr">${esc(lbl(c))}</span><span class="d">${c.side ? 'de ' + esc(whereOf(c)) : 'sem stage'}</span><time>${ha(c.ts)}</time><span class="who">${esc(c.nsa || '')}</span><button type="button" data-chegou="${c.id}" data-code="${esc(c.r[0])}">Chegou</button></div>`).join('')
+  h += cam.length ? cam.map((c, i) => `<div class="xa" style="--d:${i * 30}ms"><span class="rr">${esc(lbl(c))}</span><span class="d">${c.side ? 'de ' + esc(whereOf(c)) : 'sem stage'}${c.g ? ' · ' + esc(c.g) : ''}</span><time>${ha(c.ts)}</time><span class="who">${esc(c.nsa || '')}</span><button type="button" data-chegou="${c.id}" data-code="${esc(c.r[0])}">Chegou</button></div>`).join('')
     : `<p class="empty">Nenhuma gaiola a caminho agora. Quando o expedidor bipar a saída, ela aparece aqui.</p>`;
   h += `<div class="tabs" role="group" aria-label="Rotas">${[['and', 'Em andamento'], ['todas', 'Todas as rotas']].map(([k, t]) => `<button type="button" data-xtab="${k}" aria-pressed="${expTab === k}">${t}</button>`).join('')}</div>`;
   h += `<div class="xleg"><span style="--c:var(--ok)">chegou na vaga</span><span style="--c:var(--haz)">a caminho</span><span style="--c:#9EA6BB">no stage</span></div><div style="height:10px"></div>`;

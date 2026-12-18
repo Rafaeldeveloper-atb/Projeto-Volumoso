@@ -65,8 +65,24 @@ chk('consertada a aba, tudo volta', api('estado').cages.length === 400, null);
 // ---------- planilha: só as colunas usadas (limite de 10 milhões de células) ----------
 api('novoDia', {origem: 'painel'});
 const cols = ['Gaiolas', 'Eventos', 'Sistema', 'Painel', 'Arquivo gaiolas', 'Arquivo eventos'].map(n => [n, google.abas.get(n) && google.abas.get(n).colunas]);
-chk('abas com as colunas certas', cols.map(c => c[1]).join() === '15,9,1,1,15,9', cols);
+chk('abas com as colunas certas', cols.map(c => c[1]).join() === '17,10,1,1,17,10', cols);
 chk('grava tudo antes de soltar a trava', google.cont.flush >= 400, google.cont.flush);
+
+// ---------- planilha de antes do QR da gaiola: ganha as colunas novas no fim, sem tirar nada do lugar ----------
+({google, ctx, api} = novo());
+api('stage', Object.assign({raw: 'VC5', zona: RUA3B, uid: 'v1'}, D));
+for (const [n, k] of [['Gaiolas', 2], ['Eventos', 1]]) {                 // como a planilha ficou na versão anterior
+  const x = google.abas.get(n);
+  for (const key of [...x.v.keys()]) if (+key.split(':')[1] > x.colunas - k) x.v.delete(key);
+  x.colunas -= k;
+}
+api('stage', Object.assign({raw: 'VC6', zona: RUA3B, uid: 'v2'}, D));
+const gv = abaDe(google, 'Gaiolas'), ev = abaDe(google, 'Eventos');
+chk('aba antiga ganha as colunas novas', gv.colunas === 17 && ev.colunas === 10 && gv.getRange(1, 16, 1, 2).getValues()[0].join() === 'QR da gaiola,Vaga'
+  && ev.getRange(1, 10).getValues()[0][0] === 'QR da gaiola', [gv.colunas, ev.colunas, gv.getRange(1, 1, 1, gv.colunas).getValues()[0]]);
+chk('as colunas antigas ficam no lugar', gv.getRange(2, 2).getValues()[0][0] === 'VC5' && gv.getRange(3, 2).getValues()[0][0] === 'VC6' && ev.getRange(3, 4).getValues()[0][0] === 'VC6', null);
+const arq = api('novoDia', {origem: 'painel'});
+chk('novo dia arquiva a aba antiga', arq.status === 'ok' && abaDe(google, 'Arquivo gaiolas').getLastRow() === 3 && abaDe(google, 'Arquivo gaiolas').colunas === 17, arq);
 
 // ---------- aparelhos conectados ----------
 ({google, ctx, api} = novo());

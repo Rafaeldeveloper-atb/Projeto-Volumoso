@@ -1,4 +1,5 @@
 // Coletor · fluxo: os três passos (stage na rua · saída para a vaga · chegada na vaga), as telas de resultado e o histórico.
+// O caminho pelo QR colado na gaiola (rota digitada, QR da expedição, vaga, tela vermelha) fica em gaiola.js.
 'use strict';
 
 // ---------- histórico (só deste aparelho) ----------
@@ -27,15 +28,19 @@ function setMode(m) {
   drawLista(); agendar();
 }
 document.querySelector('.modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b && b.dataset.mode !== M.mode) setMode(b.dataset.mode); });
-function reset() { clearTimeout(autoT); M.step = 1; M.g = null; M.z = null; M.view = 'scan'; M.res = null; M.busy = false; M.uid = null; render(); }
+function reset() { clearTimeout(autoT); $('#rota').hidden = true; M.step = 1; M.g = null; M.z = null; M.view = 'scan'; M.res = null; M.busy = false; M.uid = null; render(); }
 function drawSteps() {
-  if (M.mode !== 'stage') {
-    $('#steps').innerHTML = `<li class="one">${M.mode === 'saida' ? 'Expedidor: bipe a gaiola quando ela sair para a vaga. Ela sai da lista na hora.' : 'Na vaga: bipe a gaiola que chegou. O sistema dá a baixa e mostra o que falta da rota.'}</li>`;
+  const qr = qrObrigatorio() || !!(M.g && M.g.gaiola);
+  if (M.mode === 'chegada' || (M.mode === 'saida' && !(M.g && M.g.gaiola && M.step === 2))) {
+    $('#steps').innerHTML = `<li class="one">${M.mode === 'saida' ? (qr ? 'Expedidor: bipe o QR da gaiola e depois o QR da expedição. Ela sai da lista na hora.' : 'Expedidor: bipe a gaiola quando ela sair para a vaga. Ela sai da lista na hora.')
+      : qr ? 'Na vaga: bipe o QR da gaiola que chegou e toque na vaga. Ela sai do painel e da expedição.' : 'Na vaga: bipe a gaiola que chegou. O sistema dá a baixa e mostra o que falta da rota.'}</li>`;
     return;
   }
-  const L = ['Gaiola', 'Rua'], done = M.view === 'ok';
-  $('#steps').innerHTML = L.map((t, i) => { const k = i + 1, okk = done || M.step > k; return `${i ? `<b class="${okk || M.step >= k ? 'ok' : ''}"><u></u></b>` : ''}<li class="${okk ? 'ok' : M.step === k ? 'on' : ''}"><i>${okk ? '✓' : k}</i>${t}</li>`; }).join('');
+  const L = M.mode === 'saida' ? ['Gaiola', 'Expedição'] : qr ? ['Gaiola', 'Rota', 'Rua'] : ['Gaiola', 'Rua'], done = M.view === 'ok';
+  const cur = M.mode === 'saida' || !qr ? M.step : M.step === 2 ? 3 : M.g && M.g.gaiola ? 2 : 1;
+  $('#steps').innerHTML = L.map((t, i) => { const k = i + 1, okk = done || cur > k; return `${i ? `<b class="${okk || cur >= k ? 'ok' : ''}"><u></u></b>` : ''}<li class="${okk ? 'ok' : cur === k ? 'on' : ''}"><i>${okk ? '✓' : k}</i>${t}</li>`; }).join('');
 }
+const gchip = (rot, titulo, sub) => `<div class="gchip"><span class="tag${rot.length > 5 ? ' lg' : ''}">${esc(rot)}</span><div><b>${esc(titulo)}</b>${esc(sub)}</div><button type="button" data-act="trocar">Trocar</button></div>`;
 const scanning = () => M.view === 'scan' && !M.busy && (M.step === 1 || M.step === 2);
 function render() {
   drawSteps();
@@ -43,13 +48,18 @@ function render() {
   view.hidden = M.view !== 'scan';
   body.className = M.view === 'scan' ? 'body' : 'body flat';
   if (M.view === 'scan') {
-    const kind = M.step === 2 ? 'rua' : 'gaiola';
+    const exp = M.step === 2 && M.mode === 'saida', kind = M.step === 2 ? (exp ? 'expedicao' : 'rua') : 'gaiola';
     if (art.dataset.k !== kind) { art.dataset.k = kind; art.innerHTML = ART[kind](); art.classList.remove('swap'); void art.offsetWidth; art.classList.add('swap'); }
     view.classList.toggle('cam', MODO === 'camera' && !!stream);
     $('#trig').hidden = MODO !== 'leitor';
-    $('#vtag').innerHTML = `<span>${M.step === 2 ? 'QR da rua' : 'Etiqueta da gaiola'}</span>`;
+    $('#vtag').innerHTML = `<span>${exp ? 'QR da expedição' : M.step === 2 ? 'QR da rua' : qrObrigatorio() ? 'QR da gaiola' : 'Etiqueta da gaiola'}</span>`;
     let h = '';
     if (M.step === 1) h += `<h1 class="ttl">${M.mode === 'stage' ? 'Bipe o QR da <em>gaiola</em>' : M.mode === 'saida' ? 'Bipe a gaiola que vai para a <em>vaga</em>' : 'Bipe a gaiola que <em>chegou</em>'}</h1>`;
+    else if (exp) {
+      const G = M.g, gi = G.gaiola.info;
+      h += `<h1 class="ttl">Agora, bipe o QR da <em>expedição</em></h1>`;
+      h += gchip(G.rot, `Gaiola ${G.gaiola.codigo}`, gi && gi.cage ? `de ${gi.onde}` : online === false ? 'Sem conexão: a planilha confere depois' : 'Conferindo…');
+    }
     else {
       const info = M.g.info, G = M.g;
       h += `<h1 class="ttl">Agora, bipe o QR da <em>rua</em></h1>`;
@@ -57,7 +67,7 @@ function render() {
       if (info && info.gaiolas && info.gaiolas.length) sub = `Já tem gaiola na ${info.gaiolas[0].onde}`;
       else if (info && info.letra_em) sub = `${info.letra} está na ${info.letra_em.onde}`;
       else if (!info) sub = online === false ? 'Sem conexão: a planilha confere depois' : 'Conferindo…';
-      h += `<div class="gchip"><span class="tag${G.rot.length > 5 ? ' lg' : ''}">${esc(G.rot)}</span><div><b>Gaiola bipada</b>${esc(sub)}</div><button type="button" data-act="trocar">Trocar</button></div>`;
+      h += gchip(G.rot, G.gaiola ? `Gaiola ${G.gaiola.codigo}` : 'Gaiola bipada', sub);
     }
     const modos = [['leitor', 'Leitor', ICON.gun], ['camera', 'Câmera', ICON.cam], ['foto', 'Foto', ICON.pic]].filter(m => m[0] !== 'camera' || PODE_CAM);
     h += `<div class="tools">${modos.map(m => `<button type="button" data-modo="${m[0]}" aria-pressed="${MODO === m[0]}">${m[2]}${m[1]}</button>`).join('')}<button type="button" data-act="digitar">${ICON.kb}Digitar</button></div>`;
@@ -68,6 +78,10 @@ function render() {
   else if (M.view === 'ok') body.innerHTML = viewOk(M.res);
   else if (M.view === 'ask') body.innerHTML = viewAsk(M.res);
   else if (M.view === 'escolher') body.innerHTML = viewEscolher(M.res);
+  else if (M.view === 'bloq') body.innerHTML = viewBloq(M.res);
+  else if (M.view === 'chegou') body.innerHTML = viewChegou();
+  else if (M.view === 'corredor') body.innerHTML = viewCorredor();
+  else if (M.view === 'vaga') body.innerHTML = viewVaga();
   camSync();
   focusWedge();
 }
@@ -75,19 +89,22 @@ function erro(msg, troca) {
   beep('bad'); const v = $('#view'); v.classList.remove('bad'); void v.offsetWidth; v.classList.add('bad');
   const old = document.querySelector('.err'); if (old) old.remove();
   const e = document.createElement('div'); e.className = 'err'; e.setAttribute('role', 'alert');
-  e.innerHTML = `${ICON.x}<span>${esc(msg)}</span>${troca ? `<button type="button" data-troca="${esc(troca)}">Usar ${esc(rotulo(lerEtiqueta(troca)))}</button>` : ''}`;
+  const usar = troca && (gaiolaDe(troca) ? gaiolaDe(troca).codigo : rotulo(lerEtiqueta(troca)));
+  e.innerHTML = `${ICON.x}<span>${esc(msg)}</span>${troca ? `<button type="button" data-troca="${esc(troca)}">Usar ${esc(usar)}</button>` : ''}`;
   $('#card').append(e); clearTimeout(errT); errT = setTimeout(() => e.remove(), 4200);
 }
 function ok() { beep('ok'); const v = $('#view'); v.classList.remove('flash'); void v.offsetWidth; v.classList.add('flash'); const old = document.querySelector('.err'); if (old) old.remove(); }
 
 function aoBipar(raw, src) {
   raw = String(raw || '').replace(/[\r\n\t]+/g, '').trim(); if (!raw) return;
+  if (!$('#rota').hidden) return;                         // digitando a rota: o bip vai para o campo da rota
   if (emCool(src, raw)) return;
   if (conectarPeloQR(raw)) return;
   if (src === 'leitor-rapido' && MODO !== 'leitor') { MODO = 'leitor'; ls.set('vol-modo', MODO); toast('Leitor do coletor detectado'); }
-  if (M.view === 'ok') { clearTimeout(autoT); M.step = 1; M.g = null; M.view = 'scan'; }
+  if (M.view === 'ok' || M.view === 'bloq') { clearTimeout(autoT); M.step = 1; M.g = null; M.view = 'scan'; }
   if (!scanning()) return;
   if (M.step === 1) return aoGaiola(raw, src);
+  if (M.mode === 'saida') return aoExpedicao(raw, src);
   aoZona(raw, src);
 }
 /** O QR "Conectar coletor" do painel bipado aqui dentro: guarda a chave nova e manda o que estava na fila. */
@@ -99,6 +116,9 @@ function conectarPeloQR(raw) {
   return true;
 }
 async function aoGaiola(raw, src) {
+  const gq = gaiolaDe(raw);
+  if (gq) return aoQRGaiola(gq, raw);
+  if (expedicaoDe(raw) || qrObrigatorio()) { if (src === 'camera') suprimir(raw, 8000, 1); const [t, x] = qrErrado(raw, src); return telaVermelha(t, x); }
   const z = zonaDe(raw);
   if (z) return erro(z.tipo === 'tv' ? 'Esse QR é da área de TVs. Bipe a etiqueta da gaiola.' : `Isso é o QR da ${z.label}. Bipe a etiqueta da gaiola.`);
   const rs = lerEtiqueta(raw); if (!rs.length) return erro('Não li a etiqueta. Bipe de novo.');
@@ -118,7 +138,8 @@ async function aoGaiola(raw, src) {
   } catch (_) { if (M.view === 'scan') render(); }
 }
 function aoZona(raw, src) {
-  if (M.g && raw === M.g.raw) { if (src !== 'camera') erro('Essa gaiola já foi bipada. Agora bipe o QR da rua.'); return; }
+  if (M.g && (raw === M.g.raw || (M.g.gaiola && raw === M.g.gaiola.raw))) { if (src !== 'camera') erro('Essa gaiola já foi bipada. Agora bipe o QR da rua.'); return; }
+  if (expedicaoDe(raw)) return erro('Esse é o QR da expedição. No stage, bipe o QR da rua.');
   const z = zonaDe(raw);
   if (!z) { if (src === 'camera') suprimir(raw, 8000, 2); const rs = lerEtiqueta(raw); return erro('Isso não é QR de rua. Bipe o QR da rua.', rs.length ? raw : null); }
   if (z.tipo === 'tv') return erro('Esse QR é da área de TVs. Aqui é o volumoso: bipe o QR da rua.');
@@ -127,23 +148,28 @@ function aoZona(raw, src) {
 }
 // uma porta só para os três passos: stage, saida e chegada
 async function enviar(acao, extra) {
-  const body = Object.assign({raw: M.g.raw, uid: M.uid || (M.uid = API.novoUid()), comEstado: acao !== 'stage'}, acao === 'stage' ? {zona: M.z.raw} : {}, extra);
+  const body = Object.assign({raw: M.g.raw, uid: M.uid || (M.uid = API.novoUid()), comEstado: acao !== 'stage'}, acao === 'stage' ? {zona: M.z.raw} : {},
+    M.g.gaiola ? {gaiola: M.g.gaiola.raw} : {}, extra);
+  const qrBruto = M.g.gaiola ? M.g.gaiola.raw : M.g.raw;
   M.view = 'busy'; M.busy = true; render();
   let r;
   try { r = await api(acao, body, 2); }
   catch (e) {
     const dest = acao === 'stage' ? `→ ${M.z.z.label}` : acao === 'saida' ? 'saída · na fila' : 'chegada · na fila';
-    const hid = histAdd({kind: acao, st: 'fila', rot: M.g.rot, msg: dest + (acao === 'stage' ? ' · na fila' : ''), raw: M.g.raw, zona: M.z && M.z.raw});
+    const hid = histAdd({kind: acao, st: 'fila', rot: M.g.rot, msg: dest + (acao === 'stage' ? ' · na fila' : ''), raw: qrBruto, zona: M.z && M.z.raw});
     FILA.push({acao, body: Object.assign({dev: DEV, nome: NOME, origem: 'coletor'}, body), hid}); ls.set('vol-fila', FILA); setNet(false);
     const motivo = e && (e.tipo === 'chave' || e.tipo === 'config') ? e.message : 'Sem conexão: guardado no coletor, envia quando a rede voltar.';
     return mostrarOk({status: 'fila', acao, msg: acao === 'stage' ? `${M.g.rot} → ${M.z.z.label}` : M.g.rot, detalhe: motivo});
   }
   M.busy = false;
   if (r.estado) aplicarEstado(r.estado);
+  if (typeof r.qr === 'boolean' && EST) EST.qr = r.qr;
+  if (r.status === 'bloqueado' && MOTIVOS_QR.indexOf(r.motivo) >= 0) return telaVermelha(r.msg);
   if (r.status === 'ok') {
     if (acao === 'stage') lastOk = {raw: M.g.raw, t: Date.now()};
-    const curto = acao === 'stage' ? r.msg.replace(/^.*?→\s*/, '→ ') : acao === 'saida' ? 'a caminho · ' + (r.detalhe || '') : (r.msg.split('·')[1] || '').trim() + (r.detalhe ? ' · ' + r.detalhe : '');
-    histAdd({kind: acao, st: acao, rot: rotulo(r.cage ? r.cage.r : M.g.rs), msg: curto, evento: r.evento, raw: M.g.raw, zona: M.z && M.z.raw});
+    const curto = acao === 'stage' ? r.msg.replace(/^.*?→\s*/, '→ ') : acao === 'saida' ? 'a caminho · ' + (r.detalhe || '')
+      : (r.cage && r.cage.vg ? `vaga ${r.cage.vg} · ` : '') + (r.msg.split('·')[1] || '').trim() + (r.detalhe ? ' · ' + r.detalhe : '');
+    histAdd({kind: acao, st: acao, rot: rotulo(r.cage ? r.cage.r : M.g.rs || [M.g.rot]), msg: curto, evento: r.evento, raw: qrBruto, zona: M.z && M.z.raw});
     M.uid = null; return mostrarOk(Object.assign({acao}, r));
   }
   if (r.status === 'confirmar') { M.res = Object.assign({acao}, r); M.view = 'ask'; beep('tap'); return render(); }
@@ -183,6 +209,7 @@ function progBar(p) {
 }
 function viewOk(r) {
   const fila = r.status === 'fila', a = r.acao, c = r.cage;
+  if (a === 'chegada' && !fila && c && c.vg) return viewExpedida(r);
   const rot = c ? rotulo(c.r) : M.g ? M.g.rot : '';
   let ic = ICON.ok, cls = '', dest = '', extra = '';
   const det = r.detalhe || '';
@@ -213,7 +240,7 @@ $('#card').addEventListener('click', e => {
   const es = e.target.closest('[data-escolha]'); if (es) return enviar('saida', {id: +es.dataset.escolha});
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
-  if (act === 'trocar' && M.g) suprimir(M.g.raw, 5000, 1);
+  if (act === 'trocar' && M.g) suprimir(M.g.gaiola ? M.g.gaiola.raw : M.g.raw, 5000, 1);
   if (act === 'trocar' || act === 'cancelar' || act === 'prox') return reset();
   if (act === 'digitar') return abrirDig();
   if (act === 'foto') return $('#foto').click();
