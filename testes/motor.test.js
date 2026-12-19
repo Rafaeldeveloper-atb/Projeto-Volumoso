@@ -1,4 +1,4 @@
-// As 62 verificações do motor de regras, agora pela API JSON (GET para consultar, POST para gravar, com a chave).
+// As 64 verificações do motor de regras, agora pela API JSON (GET para consultar, POST para gravar, com a chave).
 'use strict';
 const {criarGoogle, scriptLocal, clienteDe, abaDe} = require('./gas/google');
 
@@ -105,6 +105,14 @@ chk('reconstrói da planilha', est2.seq === seq && est2.cages.length === est.cag
 for (let i = 1; i <= 120; i++) st('W' + i, Z(778762, 'SR1-3-1-13'), {origem: 'painel', confirmar: true, nome: 'Coletor com nome bem comprido ' + i});
 G.cache.clear();
 const est3 = api('estado', {}); chk('estado grande volta inteiro', est3.cages.length === est2.cages.length + 120, est3.cages.length);
+
+// ---------- desfazer nunca põe uma gaiola em cima de outra; gaiola mista diz a rota que já está lá ----------
+const RUA5A = Z(778772, 'SR1-3-1-23');                       // rua vazia: a VW1 cai no lugar que a VY1 deixou
+const k1 = st('VY1', RUA5A), sk = sai('VY1', {id: k1.cage.id}), k2 = st('VW1', RUA5A);
+r = api('desfazer', Object.assign({evento: sk.evento}, D));
+chk('desfazer a saída com o lugar ocupado bloqueia', k2.cage.pos === k1.cage.pos && r.status === 'bloqueado' && r.msg.includes('ocupou esse lugar'), [k1.cage.pos, k2.cage.pos, r]);
+st('VX7', RUA3B); r = st('VX6 VX7', RUA4B);
+chk('mista: a mensagem diz a rota que já está na outra rua', r.status === 'bloqueado' && r.msg.startsWith('VX7 já está na Rua 3'), r);
 
 // ---------- novo dia ----------
 r = api('novoDia', {dev: 'P1', origem: 'painel'});

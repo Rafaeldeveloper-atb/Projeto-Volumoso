@@ -72,6 +72,17 @@ const esperarMapa = (pn, n) => esperar(pn, k => document.querySelectorAll('#cg i
 const esperarToast = (pg, t, ms) => esperar(pg, x => document.querySelector('#tmsg').textContent.includes(x), t, ms);
 const esperarAvisoColetor = (pg, t, ms) => esperar(pg, x => document.querySelector('#toast').textContent === x, t, ms);
 const conectado = (pg, ms) => esperar(pg, () => document.querySelector('#netT').textContent === 'conectado' && document.querySelector('#aviso').hidden, null, ms);
+// A gaiola desenhada muda os pixels da tela: compara o retângulo dela com e sem a camada das gaiolas (não basta estar na página).
+async function gaiolaNaTela(pn, rota, area) {
+  const b = await pn.evaluate(([r, a]) => { const c = S.cages.find(x => x.st === 'arm' && x.r[0] === r && (!a || x.area === a)), e = c && SPR.get(keyOf(c));
+    if (!e || e.hidden) return null; const q = e.getBoundingClientRect(); return {x: q.x, y: q.y, width: Math.max(1, q.width), height: Math.max(1, q.height)}; }, [rota, area]);
+  if (!b) return false;
+  const com = await pn.screenshot({clip: b, animations: 'disabled'});
+  await pn.evaluate(() => { document.querySelector('#cg').style.visibility = 'hidden'; });
+  const sem = await pn.screenshot({clip: b, animations: 'disabled'});
+  await pn.evaluate(() => { document.querySelector('#cg').style.visibility = ''; });
+  return !com.equals(sem);
+}
 async function irPara(pn, hash) { await pn.evaluate(h => { location.hash = h; }, hash); await pn.waitForTimeout(800); }
 
 function lerColetor(co) {
@@ -177,6 +188,7 @@ async function medir(co, pn, noPainel, acao) {
     chk(`painel mostra o stage em até ${LIMITE_PAINEL / 1000} s`, m.ms !== null && m.ms <= LIMITE_PAINEL, m.ms);
     chk('painel: a gaiola cai no mapa', await esperarMapa(pn, 1), await noMapa(pn));
     await pn.waitForTimeout(700);
+    chk('painel: a gaiola aparece de verdade na tela (pixels)', await gaiolaNaTela(pn, 'VS1'), null);
     await print(pn, 'g2_painel_bipe');
     chk('planilha: a gaiola guarda o QR', estadoPlanilha().cages.some(c => c.g === nomeG(gaiolas.VS1[0]) && c.r[0] === 'VS1'), null);
     r = await stage(co, 'VS1', RUA3B);
@@ -348,16 +360,16 @@ async function medir(co, pn, noPainel, acao) {
     chk('Expedição: filtro por letra, sem número que pareça rota', t === 'Todas | VJ | VS', t);
     t = (await pn.$$eval('#expB .fh', es => es.map(e => e.textContent))).join(' ');
     chk('Expedição: em "Todas", um título por letra nas duas listas', t === 'VJ VS VJ VS', t);
-    t = await pn.$$eval('#expB .xa .rr', es => es.map(e => e.textContent));
+    t = await pn.$$eval('#expB .xa .xrr', es => es.map(e => e.textContent));
     chk('Expedição: a caminho em ordem de rota', t.length === 5 && t.join() === t.slice().sort((a, b) => a.localeCompare(b, 'pt', {numeric: true})).join() && t.slice(0, 2).join() === 'VJ1,VJ6', t);
     await pn.click('#expB [data-fam="VJ"]');
     t = await botoesExp('#expB [data-rota]');
     chk('filtrar VJ: aparecem as rotas VJ, em ordem', t === 'Todas VJ | VJ1 | VJ6', t);
-    t = (await pn.$$eval('#expB .xa .rr', es => es.map(e => e.textContent))).join(' ');
+    t = (await pn.$$eval('#expB .xa .xrr', es => es.map(e => e.textContent))).join(' ');
     chk('filtrar VJ mostra só VJ', t === 'VJ1 VJ6' && (await pn.$$eval('#expB .xr', es => es.map(e => e.dataset.code))).join() === 'VJ1,VJ6', t);
     await pn.click('#expB [data-rota="VJ6"]');
     t = await txt(pn, '#expB');
-    chk('filtrar VJ6: a gaiola a caminho e a que ainda está no stage', (await pn.$$eval('#expB .xa .rr', es => es.map(e => e.textContent))).join() === 'VJ6'
+    chk('filtrar VJ6: a gaiola a caminho e a que ainda está no stage', (await pn.$$eval('#expB .xa .xrr', es => es.map(e => e.textContent))).join() === 'VJ6'
       && (await pn.$$eval('#expB .xr', es => es.map(e => e.dataset.code))).join() === 'VJ6' && t.includes('1 a caminho · 1 no stage: Rua 6 · Lado B'), t);
     await pn.waitForTimeout(500);
     await print(pn, 'x5_expedicao_filtro');
@@ -369,7 +381,8 @@ async function medir(co, pn, noPainel, acao) {
     }
     const pecas = ['A-1-s-0', 'A-1-s-1', 'A-2-s-0'];
     chk('sombra do Lado A, ruas 1 e 2: as gaiolas aparecem na planta', await esperar(pn, ks => ks.every(k => { const e = document.querySelector(`#cg i[data-k="${k}"]`); return e && !e.hidden; }), pecas), pecas);
-    await irPara(pn, '#lado-a');
+    await irPara(pn, '#lado-a'); await pn.waitForTimeout(900);
+    chk('sombra do Lado A: a gaiola aparece de verdade na tela (pixels)', await gaiolaNaTela(pn, 'VK1', 's'), null);
     chk('sem bolinha de "sombra acima do desenho" no Lado A', !(await pn.$('.ovf')), await txt(pn, '#ov'));
     await pn.click('.rr[data-r="1"]');
     chk('rua 1 do Lado A: foco na rua e na sombra', await esperar(pn, () => document.querySelectorAll('#holes rect').length === 2), await pn.$$eval('#holes rect', es => es.length));
@@ -382,6 +395,20 @@ async function medir(co, pn, noPainel, acao) {
     chk('o foco abre na sombra, ao lado da rua 1', furo.some(([x, y]) => x > .95 && y > .18 && y < .24), furo);
     await pn.waitForTimeout(1200);
     await print(pn, 'g12_sombra_lado_a');
+    // a sombra esvazia com o painel olhando para ela (saída por outro aparelho): volta para a rota e segue ao vivo
+    for (const x of [341, 342]) bipeDireto('saida', {gaiola: QRG(x), expedicao: EXPED, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `vks-${x}`});
+    chk('a sombra esvaziou: o painel volta para a rota, sem erro', await esperar(pn, () => { const c = document.querySelector('.panel .rc');
+      return c && c.textContent === 'VK1' && !document.querySelector('#crumbs').textContent.includes('Sombra'); }), await txt(pn, '#crumbs'));
+    bipeDireto('stage', {raw: 'VK5', gaiola: QRG(345), zona: RUA1A, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vk-345'});
+    chk('e continua recebendo os bips', await esperarToast(pn, 'VK5 →'), await txt(pn, '#tmsg'));
+    // duplo clique em "Chegou" dá a chegada de uma gaiola só
+    let camAntes = +(await txt(pn, '#expN'));
+    await pn.click('#bExp');
+    await pn.waitForSelector('#expB [data-chegou]');
+    await pn.dblclick('#expB [data-chegou]');
+    chk('duplo clique em Chegou: só uma gaiola chega', await esperar(pn, n => +document.querySelector('#expN').textContent === n - 1, camAntes)
+      && (await pn.waitForTimeout(2500), +(await txt(pn, '#expN')) === camAntes - 1), [camAntes, await txt(pn, '#expN')]);
+    await pn.keyboard.press('Escape');
     await pn.click('#bLive');
     await pn.waitForSelector('#con:not([hidden]) [data-dia=pedir]');
     await pn.click('#con [data-dia=pedir]');
@@ -427,6 +454,11 @@ async function medir(co, pn, noPainel, acao) {
     chk('rota digitada errada avisa', await txt(co, '#rotaE') === 'Digite a rota (ex.: VC4).', await txt(co, '#rotaE'));
     await co.fill('#rotaV', 'SR1-3-1-26'); await co.press('#rotaV', 'Enter');
     chk('stage zone digitado no lugar da rota avisa', await txt(co, '#rotaE') === 'Isso é um Stage Zone. Digite a rota (ex.: VC4).', await txt(co, '#rotaE'));
+    await co.fill('#rotaV', RUA4B); await co.press('#rotaV', 'Enter');              // o leitor bipou a rua com a folha da rota aberta
+    chk('QR da rua dentro do campo da rota: avisa e limpa o campo', await txt(co, '#rotaE') === 'Isso é um Stage Zone. Primeiro digite a rota (ex.: VC4).'
+      && await co.inputValue('#rotaV') === '', [await txt(co, '#rotaE'), await co.inputValue('#rotaV')]);
+    await co.fill('#rotaV', QRG(501)); await co.press('#rotaV', 'Enter');          // bip duplo da mesma gaiola: ignora, sem sujar o campo
+    chk('bip duplo da gaiola na folha da rota: campo limpo', !(await co.$eval('#rota', e => e.hidden)) && await co.inputValue('#rotaV') === '', await co.inputValue('#rotaV'));
     await digitarRota(co, 'VT1');
     await co.click('[data-modo=leitor]');
     r = await bipar(co, RUA4B);

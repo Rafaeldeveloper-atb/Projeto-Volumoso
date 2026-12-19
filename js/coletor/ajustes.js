@@ -34,7 +34,7 @@ $('#net').onclick = () => {
   else if (!$('#aviso').hidden) toast($('#avisoT').textContent);
   else toast(online ? 'Conectado à planilha do volumoso' : 'Sem conexão. Confira a internet do aparelho.');
 };
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#cfg').hidden) fecharCfg(); else if (!$('#dig').hidden) fecharDig(); else if (!$('#rota').hidden) fecharRota(); else if (M.view !== 'scan' || M.step > 1) reset(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#cfg').hidden) fecharCfg(); else if (!$('#dig').hidden) fecharDig(); else if (!$('#rota').hidden) fecharRota(); else if (!M.busy && (M.view !== 'scan' || M.step > 1)) reset(); } });
 
 // ---------- partida ----------
 $('#foot').textContent = NOME;

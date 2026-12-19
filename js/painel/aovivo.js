@@ -38,6 +38,7 @@ function setLive(on) {
   $('#bLive').classList.toggle('off', !on);
   $('#liveT').textContent = !on ? (falha && falha.tipo === 'chave' ? 'Chave inválida' : falha && falha.tipo === 'config' ? 'Falta configurar' : 'Reconectando…')
     : DEVS ? `Ao vivo · ${DEVS} ${DEVS === 1 ? 'aparelho' : 'aparelhos'}` : 'Ao vivo';
+  $('#bLive').title = $('#liveT').textContent;              // na tela estreita só a bolinha aparece
 }
 // Fim da abertura: liga a consulta e, se a primeira leitura falhou, avisa o motivo.
 function iniciarAoVivo(est) {
@@ -50,6 +51,8 @@ async function consultar() {
   pollOcupado = true;
   try {
     const d = await api('estado', {desde: S ? S.seq : null});
+    // o painel gravou enquanto a consulta ia e voltava: essa resposta é de antes e apagaria o que ele acabou de mostrar
+    if (gravando || (S && d && Array.isArray(d.cages) && d.seq < S.seq)) return;
     if (!d || d.status === 'erro') {                    // sem rede: só o selo muda; chave ou erro do script: avisa uma vez
       setLive(false);
       const aviso = d ? d.msg : semRede() ? '' : motivoFalha();
@@ -65,7 +68,7 @@ async function consultar() {
 function agendar(espera = INTERVALO) {
   clearTimeout(pollT);
   if (document.hidden) return;
-  pollT = setTimeout(async () => { const t0 = Date.now(); await consultar(); agendar(Math.max(0, INTERVALO - (Date.now() - t0))); }, espera);
+  pollT = setTimeout(async () => { const t0 = Date.now(); try { await consultar(); } finally { agendar(Math.max(0, INTERVALO - (Date.now() - t0))); } }, espera);
 }
 document.addEventListener('visibilitychange', () => { if (booted && !document.hidden) agendar(0); });
 const quem = e => e.nome || (e.origem === 'painel' ? 'painel' : 'coletor');
@@ -85,7 +88,7 @@ function aoMudar(d) {
       if (e.tipo === 'saida') { const c = S.cages.find(x => x.id === e.ids[0]); if (c && c.side) ring(slotOf(c)); }
     }
   }, voos.length ? 650 : 0);
-  if (!$('#exped').hidden) drawExped();
+  redesenharFolhas();
   const u = outros[outros.length - 1];
   if (u) {
     const mais = outros.length > 1 ? ` (+${outros.length - 1})` : '', c = u.tipo === 'stage' && u.cage && u.cage.side ? u.cage : null;

@@ -36,6 +36,8 @@ async function filaEnviar() {
     let r = await api(item.acao, item.body);
     // bip guardado antes do QR da gaiola (saída pela placa, rota em dois lugares): sai a primeira gaiola da fila da rota
     if (r && r.status === 'escolher' && r.opcoes && r.opcoes.length) r = await api(item.acao, Object.assign({}, item.body, {id: r.opcoes[0].id}));
+    // stage guardado que a planilha quer confirmar (letra em outra rua, sombra com vaga): a gaiola já está lá, fica registrada
+    if (r && r.status === 'confirmar' && item.acao === 'stage' && !item.body.confirmar) r = await api(item.acao, Object.assign({}, item.body, {confirmar: true}));
     FILA = FILA.filter(x => x !== item); ls.set('vol-fila', FILA);
     histMark(item.hid, r); if (r.status !== 'ok') toast(`Da fila: ${r.msg}`); setNet(true);
     enviandoFila = false; filaEnviar();

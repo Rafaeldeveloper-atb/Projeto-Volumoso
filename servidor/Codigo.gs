@@ -21,7 +21,7 @@
  *   Arquivo eventos  idem, para os bips
  *   Sistema          uso interno (fica oculta); não edite
  */
-var VERSAO = '3.2';
+var VERSAO = '3.3';
 
 // Endereço do site no GitHub Pages. Serve só para escrever o link do painel na aba "Painel".
 var SITE = 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/';
@@ -278,6 +278,7 @@ function motorStage(S, d) {
   var arm = S.cages.filter(function (c) { return c.st === 'arm'; });
   var porSeq = arm.slice().sort(function (a, b) { return a.seq - b.seq; });
   var tem = function (c) { return rotas.some(function (x) { return c.r.indexOf(x) >= 0; }); };
+  var qual = function (c) { return rotas.filter(function (x) { return c.r.indexOf(x) >= 0; })[0] || rota; };   // gaiola mista: a rota que já está lá
   var famDe = function (r) { return arm.filter(function (c) { return c.side === side && c.rua === r; }); };
   var temLetra = function (c) { return c.r.some(function (x) { return letraDe(x) === letra; }); };
   var area, pos, regra, prev, alvo;
@@ -288,9 +289,9 @@ function motorStage(S, d) {
     var outra = porSeq.filter(function (c) { return tem(c) && !aqui(c); })[0];
     if (outra && !confirmar) {
       if (origem !== 'painel') {
-        return bloq(rota + ' já está na Rua ' + outra.rua + ' · Lado ' + outra.side + '. Leve para lá e bipe o QR dessa rua.', {motivo: 'outra-rua'});
+        return bloq(qual(outra) + ' já está na Rua ' + outra.rua + ' · Lado ' + outra.side + '. Leve para lá e bipe o QR dessa rua.', {motivo: 'outra-rua'});
       }
-      return {status: 'confirmar', motivo: 'outra-rua', msg: rota + ' já está na ' + onde(outra) + '. Guardar na ' + zona.label + ' mesmo assim?',
+      return {status: 'confirmar', motivo: 'outra-rua', msg: qual(outra) + ' já está na ' + onde(outra) + '. Guardar na ' + zona.label + ' mesmo assim?',
               sim: 'Sim, ' + zona.label.split(' · ')[0], nao: 'Cancelar'};
     }
     if (letra && !confirmar && !arm.some(tem) && !arm.some(function (c) { return aqui(c) && temLetra(c); })) {
@@ -323,7 +324,7 @@ function motorStage(S, d) {
   regra = 'S1';
   if (alvo === undefined) {
     var outra2 = arm.filter(tem)[0];
-    if (outra2) return bloq(rota + ' está na Rua ' + outra2.rua + ' · Lado ' + outra2.side + '. Bipe o QR de lá.');
+    if (outra2) return bloq(qual(outra2) + ' está na Rua ' + outra2.rua + ' · Lado ' + outra2.side + '. Bipe o QR de lá.');
     if (letra) alvo = ruas.filter(function (r) { return famDe(r).some(temLetra); })[0];
     if (alvo === undefined) {
       var quem = zona.tipo === 'sombra' ? 'A rua ' + zona.rua + ' não tem nenhuma ' + (letra || 'gaiola dessa rota')
@@ -474,6 +475,13 @@ function motorDesfazer(S, d) {
   for (var j = 0; j < ref.antes.length; j++) {
     var c0 = porId(S, ref.antes[j].id);
     if (!c0 || c0.st !== ref.antes[j].depois) return bloq('Essa gaiola já mudou de situação; não dá para desfazer.');
+    var volta = ref.antes[j].st;                                     // para onde a gaiola volta
+    var emUso = (volta === 'arm' || volta === 'cam') && c0.g ? gaiolaAtiva(S, c0.g) : null;
+    if (emUso && emUso !== c0) return bloq('Essa gaiola já está em uso de novo (' + rotulo(emUso.r) + '). Não dá para desfazer.');
+    if (volta === 'arm' && c0.side && c0.area !== 's' && S.cages.some(function (o) {
+      return o !== c0 && o.st === 'arm' && o.side === c0.side && o.rua === c0.rua && o.area === c0.area && o.pos === c0.pos; })) {
+      return bloq('Outra gaiola já ocupou esse lugar. Não dá para desfazer.');   // voltaria uma em cima da outra
+    }
   }
   var mud = [];
   ref.antes.forEach(function (a) {
@@ -481,6 +489,10 @@ function motorDesfazer(S, d) {
     c.st = a.st === null ? 'del' : a.st;
     if (ref.tipo === 'saida') { c.ts = 0; c.nsa = ''; }
     if (ref.tipo === 'chegada') { c.tc = 0; c.nc = ''; c.vg = 0; if (a.st === 'arm') c.ts = 0; }
+    if (c.st === 'arm' && c.area === 's' && c.side) {                // a vaga da sombra pode ter sido reaproveitada
+      var fam = S.cages.filter(function (o) { return o !== c && o.st === 'arm' && o.side === c.side && o.rua === c.rua; });
+      if (fam.some(function (o) { return o.area === 's' && o.pos === c.pos; })) c.pos = sombraLivre(fam);
+    }
     mud.push(c);
   });
   ref.desfeito = true;
@@ -630,7 +642,7 @@ function persistir(S, r) {
   });
   var js = JSON.stringify(S);
   salvarSistema(S, js);
-  cacheSalvar(S, js);
+  try { cacheSalvar(S, js); } catch (e) { CacheService.getScriptCache().remove('v'); }   // cache velho nunca fica valendo: o próximo lê a planilha
 }
 
 /** Mesmo bip chegando de novo (fila do coletor, rede que caiu no meio): devolve o que já foi feito, sem gravar outra vez. */
@@ -717,7 +729,8 @@ function arquivar(nome, nomeArq, cab) {
   var sh = planilha().getSheetByName(nome);
   if (!sh || sh.getLastRow() < 2) return;
   garantirColunas(sh, cab);
-  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, cab.length).getValues().filter(function (l) { return l[0] !== ''; });
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, cab.length).getValues().filter(function (l) { return l[0] !== ''; })
+    .map(function (l) { return l.map(function (v) { return typeof v === 'string' ? txt(v) : v; }); });   // texto como "=..." não vira fórmula no arquivo
   if (vals.length) {
     var arq = aba(nomeArq, cab, nome === 'Gaiolas' ? FMT_G : FMT_E), ini = arq.getLastRow() + 1;
     if (arq.getMaxRows() < ini + vals.length - 1) arq.insertRowsAfter(arq.getMaxRows(), ini + vals.length - 1 - arq.getMaxRows());

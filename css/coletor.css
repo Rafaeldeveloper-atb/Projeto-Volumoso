@@ -145,8 +145,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .ask .big{min-height:58px;font-size:21px}
 .ask .op>*+*{margin-top:8px}
 .ask .op button{width:100%;display:flex;align-items:center;justify-content:space-between;min-height:60px;padding:8px 16px;border-radius:14px;background:var(--navy);color:#fff;font:800 20px/1.1 var(--cond);text-align:left;box-shadow:inset 0 -4px 0 var(--yel)}
-.ask .op button span{text-wrap:balance}
-.ask .op button small{flex:none;margin-left:10px;font:700 15px/1 Barlow,sans-serif;background:rgba(255,255,255,.16);border-radius:99px;padding:6px 10px}
+.ask .op button span{flex:none;text-wrap:balance}
+.ask .op button small{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:10px;font:700 15px/1 Barlow,sans-serif;background:rgba(255,255,255,.16);border-radius:99px;padding:6px 10px}
 
 /* ---------- QR da gaiola: tela vermelha (QR errado), tela verde (expedida), rota digitada, corredor e vagas ---------- */
 .res.vermelha,.res.verde{color:#fff;padding-top:24px;padding-bottom:20px}
@@ -205,17 +205,18 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 @keyframes sai{to{transform:translateX(40px) scale(.8);opacity:0}}
 .vazio{margin:0;padding:14px;border-radius:14px;background:rgba(255,255,255,.06);opacity:.75;text-align:center;font-weight:600}
 .lista>*+.vazio{margin-top:8px}
-.cam{display:flex;align-items:center;background:rgba(255,255,255,.08);border-radius:14px;padding:10px 12px;animation:tin .35s}
-.cam>*+*{margin-left:12px}
-.cam .rr{flex:none;min-width:62px;height:52px;padding:0 8px;border-radius:9px;background:var(--haz);color:var(--blk);display:flex;align-items:center;justify-content:center;font:800 22px/1 var(--cond)}
-.cam .rr.lg{font-size:17px}
-.cam .meio{flex:1 1 0px}
-.cam .meio>*,.cam .fim>*{display:block;height:24px;line-height:24px}
-.cam .meio>*+*,.cam .fim>*+*{margin-top:4px}
-.cam .fim{flex:none;text-align:right}
-.cam span{font-weight:600;font-size:15px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cam time{font:700 15px/24px var(--cond);opacity:.75}
-.cam em{font-style:normal;font:700 14px/24px Barlow,sans-serif;opacity:.7}
+.lista .cam{display:flex;align-items:center;background:rgba(255,255,255,.08);border-radius:14px;padding:10px 12px;animation:tin .35s}
+.lista .cam>*+*{margin-left:12px}
+.lista .cam .rr{flex:none;min-width:62px;height:52px;padding:0 8px;border-radius:9px;background:var(--haz);color:var(--blk);display:flex;align-items:center;justify-content:center;font:800 22px/1 var(--cond)}
+.lista .cam .rr.lg{font-size:17px}
+.lista .cam .meio{flex:1 1 0px}
+.lista .cam .meio>*,.lista .cam .fim>*{display:block;height:24px;line-height:24px}
+.lista .cam .meio>*+*,.lista .cam .fim>*+*{margin-top:4px}
+.lista .cam .meio>:first-child{white-space:normal;height:auto;line-height:1.2}
+.lista .cam .fim{flex:none;text-align:right}
+.lista .cam span{font-weight:600;font-size:15px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lista .cam time{font:700 15px/24px var(--cond);opacity:.75}
+.lista .cam em{font-style:normal;font:700 14px/24px Barlow,sans-serif;opacity:.7}
 .falta{display:flex;align-items:center;background:rgba(255,255,255,.06);border-radius:12px;padding:9px 12px}
 .falta>*+*{margin-left:10px}
 .falta b{font:800 19px/1 var(--cond);min-width:52px}

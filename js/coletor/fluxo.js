@@ -27,7 +27,7 @@ function setMode(m) {
   if (m !== 'stage') atualizar(true);
   drawLista(); agendar();
 }
-document.querySelector('.modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b && b.dataset.mode !== M.mode) setMode(b.dataset.mode); });
+document.querySelector('.modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b && b.dataset.mode !== M.mode) { if (M.busy) return toast('Espere a planilha responder.'); setMode(b.dataset.mode); } });
 function reset() { clearTimeout(autoT); $('#rota').hidden = true; M.step = 1; M.g = null; M.z = null; M.view = 'scan'; M.res = null; M.busy = false; M.uid = null; render(); }
 function drawSteps() {
   if (M.mode === 'chegada' || (M.mode === 'saida' && M.step !== 2)) {
@@ -38,7 +38,8 @@ function drawSteps() {
   const cur = M.mode === 'saida' ? M.step : M.step === 2 ? 3 : M.g ? 2 : 1;
   $('#steps').innerHTML = L.map((t, i) => { const k = i + 1, okk = done || cur > k; return `${i ? `<b class="${okk || cur >= k ? 'ok' : ''}"><u></u></b>` : ''}<li class="${okk ? 'ok' : cur === k ? 'on' : ''}"><i>${okk ? '✓' : k}</i>${t}</li>`; }).join('');
 }
-const gchip = (rot, titulo, sub) => `<div class="gchip"><span class="tag${rot.length > 5 ? ' lg' : ''}">${esc(rot)}</span><div><b>${esc(titulo)}</b>${esc(sub)}</div><button type="button" data-act="trocar">Trocar</button></div>`;
+const quebra = t => esc(t).replace(/·/g, '·<wbr>');          // gaiola mista (VC1·VJ2·VS3): quebra a linha entre as rotas
+const gchip = (rot, titulo, sub) => `<div class="gchip"><span class="tag${rot.length > 5 ? ' lg' : ''}">${quebra(rot)}</span><div><b>${esc(titulo)}</b>${esc(sub)}</div><button type="button" data-act="trocar">Trocar</button></div>`;
 const scanning = () => M.view === 'scan' && !M.busy && (M.step === 1 || M.step === 2);
 function render() {
   drawSteps();
@@ -97,7 +98,7 @@ function aoBipar(raw, src) {
   if (emCool(src, raw)) return;
   if (conectarPeloQR(raw)) return;
   if (src === 'leitor-rapido' && MODO !== 'leitor') { MODO = 'leitor'; ls.set('vol-modo', MODO); toast('Leitor do coletor detectado'); }
-  if (M.view === 'ok' || M.view === 'bloq') { clearTimeout(autoT); M.step = 1; M.g = null; M.view = 'scan'; }
+  if (M.view === 'ok' || M.view === 'bloq') { clearTimeout(autoT); M.step = 1; M.g = null; M.z = null; M.uid = null; M.busy = false; M.view = 'scan'; }
   if (!scanning()) return;
   if (M.step === 1) return aoGaiola(raw, src);
   if (M.mode === 'saida') return aoExpedicao(raw, src);
@@ -112,15 +113,18 @@ function conectarPeloQR(raw) {
   return true;
 }
 /** Primeiro bip: só o QR colado na gaiola vale. Qualquer outro dá a tela vermelha. */
+let ultimo2 = '';                                   // o QR da rua/expedição do último bip: a câmera continua vendo a placa
 function aoGaiola(raw, src) {
   const gq = gaiolaDe(raw);
-  if (gq) return aoQRGaiola(gq, raw);
+  if (gq) { ultimo2 = ''; return aoQRGaiola(gq, raw); }
+  if (src === 'camera' && raw === ultimo2) return;
   if (src === 'camera') suprimir(raw, 8000, 1);
   const [t, x] = qrErrado(raw);
   telaVermelha(t, x);
 }
 function aoZona(raw, src) {
-  if (raw === M.g.gaiola.raw) { if (src !== 'camera') erro('Essa gaiola já foi bipada. Agora bipe o QR da rua.'); return; }
+  const gq2 = gaiolaDe(raw);
+  if (raw === M.g.gaiola.raw || (gq2 && gq2.codigo === M.g.gaiola.codigo)) { if (src !== 'camera') erro('Essa gaiola já foi bipada. Agora bipe o QR da rua.'); return; }
   const z = zonaDe(raw);
   if (!z) {
     if (src === 'camera') suprimir(raw, 8000, 2);
@@ -133,23 +137,27 @@ function aoZona(raw, src) {
 }
 // uma porta só para os três passos: stage, saida e chegada
 async function enviar(acao, extra) {
-  const qrBruto = M.g.gaiola.raw;
+  const G = M.g, Z = M.z, qrBruto = G.gaiola.raw;
   const body = Object.assign({raw: M.g.raw, gaiola: qrBruto, uid: M.uid || (M.uid = API.novoUid()), comEstado: acao !== 'stage'}, acao === 'stage' ? {zona: M.z.raw} : {}, extra);
   M.view = 'busy'; M.busy = true; render();
   let r;
   try { r = await api(acao, body, 2); }
   catch (e) {
-    const dest = acao === 'stage' ? `→ ${M.z.z.label}` : acao === 'saida' ? 'saída · na fila' : 'chegada · na fila';
-    const hid = histAdd({kind: acao, st: 'fila', rot: M.g.rot, msg: dest + (acao === 'stage' ? ' · na fila' : ''), raw: qrBruto, zona: M.z && M.z.raw});
+    const dest = acao === 'stage' ? `→ ${Z.z.label}` : acao === 'saida' ? 'saída · na fila' : 'chegada · na fila';
+    const hid = histAdd({kind: acao, st: 'fila', rot: G.rot, msg: dest + (acao === 'stage' ? ' · na fila' : ''), raw: qrBruto, zona: Z && Z.raw});
     FILA.push({acao, body: Object.assign({dev: DEV, nome: NOME, origem: 'coletor'}, body), hid}); ls.set('vol-fila', FILA); setNet(false);
+    if (M.g !== G) return;
+    M.busy = false; M.uid = null;                   // o próximo bip é outra gaiola: aceita na hora e com outro uid
     const motivo = e && (e.tipo === 'chave' || e.tipo === 'config') ? e.message : 'Sem conexão: guardado no coletor, envia quando a rede voltar.';
-    return mostrarOk({status: 'fila', acao, msg: acao === 'stage' ? `${M.g.rot} → ${M.z.z.label}` : M.g.rot, detalhe: motivo});
+    return mostrarOk({status: 'fila', acao, msg: acao === 'stage' ? `${G.rot} → ${Z.z.label}` : G.rot, detalhe: motivo});
   }
   M.busy = false;
   if (r.estado) aplicarEstado(r.estado);
   if (r.status === 'bloqueado' && MOTIVOS_QR.indexOf(r.motivo) >= 0) return telaVermelha(r.msg);
   if (r.status === 'ok') {
     suprimir(qrBruto, 8000, 1);                     // a câmera ainda vê a mesma gaiola: não começa outra volta com ela
+    const qr2 = acao === 'stage' ? body.zona : body.expedicao;
+    if (qr2) { ultimo2 = qr2; cool.set(coolKey('leitor', qr2, 1), Date.now() + 4000); }
     const curto = acao === 'stage' ? r.msg.replace(/^.*?→\s*/, '→ ') : acao === 'saida' ? 'a caminho · ' + (r.detalhe || '')
       : (r.cage && r.cage.vg ? `vaga ${r.cage.vg} · ` : '') + (r.msg.split('·')[1] || '').trim() + (r.detalhe ? ' · ' + r.detalhe : '');
     histAdd({kind: acao, st: acao, rot: rotulo(r.cage ? r.cage.r : M.g.rs || [M.g.rot]), msg: curto, evento: r.evento, raw: qrBruto, zona: M.z && M.z.raw});
@@ -201,7 +209,7 @@ function viewOk(r) {
   if (fila) { ic = ICON.wait; cls = ' q'; }
   const ttl = fila ? TTL_FILA : a === 'stage' ? TTL_OK : TTL_RAPIDO;
   return `<div class="res"><div class="ic${cls}">${ic}</div>
-    <div class="rt">${esc(rot)}</div><div class="dest">${esc(dest)}</div>
+    <div class="rt">${quebra(rot)}</div><div class="dest">${esc(dest)}</div>
     ${det ? `<div class="det">${esc(det)}</div>` : ''}${extra}
     <div class="row">${r.evento ? `<button type="button" class="big n" data-act="desfazer">Desfazer</button>` : ''}<button type="button" class="big y" data-act="prox">Próxima gaiola</button></div>
     <div class="next"><i style="--ttl:${ttl}ms"></i></div></div>`;

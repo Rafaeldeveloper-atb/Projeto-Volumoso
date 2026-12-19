@@ -16,21 +16,25 @@ async function fetchAll(urls, onp) {
   return Promise.all(urls.map(async (u, i) => {
     try { const res = await fetch(u); if (!res.ok || !res.body) throw 0; tot[i] = +res.headers.get('content-length') || 0; const rd = res.body.getReader(), parts = [];
       for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got[i] += value.length; onp(got.reduce((a, b) => a + b, 0), tot.every(Boolean) ? tot.reduce((a, b) => a + b, 0) : 0); }
-      return URL.createObjectURL(new Blob(parts, {type: 'image/webp'})); } catch (e) { return u; }
+      return URL.createObjectURL(new Blob(parts, {type: 'image/webp'})); } catch (e) { return new URL(u, location.href).href; }   // o navegador busca sozinho
   }));
 }
-// Abre o mapa assim que a planta (a base) chega. As figuras das gaiolas e a planilha chegam por trás, ao mesmo tempo,
-// e as gaiolas caem no mapa quando as duas estiverem prontas: ninguém fica olhando a tela de carregamento.
+// Abre o mapa assim que a planta (a base) chega. A planilha e as figuras das gaiolas chegam por trás: a consulta ao vivo
+// começa assim que a planilha responde (um bip feito enquanto as figuras carregam já entra no mapa) e as gaiolas caem
+// no mapa quando as figuras chegarem. Ninguém fica olhando a tela de carregamento.
 async function boot() {
   const pedido = api('estado', {});                     // a planilha responde enquanto a planta carrega
   aplicarEstado({cages: [], seq: -1, dia: ''});           // o mapa abre vazio até a planilha responder
   buildSprites(); drawLines(); layout();
   const P = $('#bootp'), T = $('#boott');
-  const [b] = await fetchAll(['planta/base.webp'], (g2, t) => { const k = Math.min(.99, t ? g2 / t : g2 / 6e5); P.style.width = (3 + k * 97).toFixed(1) + '%'; T.textContent = `Carregando a planta… ${Math.round(k * 100)}%`; });
-  const figuras = fetchAll(['planta/gaiolas.webp'], () => {}).then(async ([a]) => {        // depois da base: o mapa abre antes
-    cg.style.setProperty('--atlas', `url("${a}")`);
-    const pre = new Image(); pre.src = a; try { await pre.decode(); } catch (_) {}
-  });
+  const [b] = await fetchAll(['planta/base.webp?v=213a8528'], (g2, t) => { const k = Math.min(.99, t ? g2 / t : g2 / 6e5); P.style.width = (3 + k * 97).toFixed(1) + '%'; T.textContent = `Carregando a planta… ${Math.round(k * 100)}%`; });
+  const atlas = 'planta/gaiolas.webp?v=74240a74';
+  const figuras = Promise.race([fetchAll([atlas], () => {}),           // depois da base: o mapa abre antes
+    new Promise(ok => setTimeout(() => ok([new URL(atlas, location.href).href]), 20000))])   // rede travada: o navegador busca sozinho
+    .then(async ([a]) => {
+      cg.style.setProperty('--atlas', `url("${a}")`);
+      const pre = new Image(); pre.src = a; try { await pre.decode(); } catch (_) {}
+    });
   const img = $('#base'); img.src = b; try { await img.decode(); } catch (_) {}
   P.style.width = '100%'; T.textContent = 'Pronto';
   const h = location.hash.slice(1);
@@ -39,10 +43,11 @@ async function boot() {
   $('#boot').classList.add('off'); document.body.classList.add('ready'); booted = true;
   if (!RM) { stage.classList.add('intro'); stage.addEventListener('animationend', function f(e) { if (e.target === stage) { stage.classList.remove('intro'); stage.removeEventListener('animationend', f); } }); }
   render(); requestAnimationFrame(() => requestAnimationFrame(camera));
-  const [est] = await Promise.all([pedido, figuras]);
-  if (est && Array.isArray(est.cages)) aplicarEstado(est);
-  render(); syncSprites(RM ? '' : 'intro');
+  const est = await pedido;
+  if (est && Array.isArray(est.cages) && est.seq >= S.seq) { aplicarEstado(est); render(); }   // o painel não gravou nada mais novo nesse meio tempo
   if (h === 'ver-tudo') openTudo();
   iniciarAoVivo(est);
+  await figuras;
+  figurasProntas = true; syncSprites(RM ? '' : 'intro');
 }
 boot();

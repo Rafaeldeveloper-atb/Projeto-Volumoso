@@ -29,6 +29,7 @@ No endereço principal do site, celular e coletor vão direto para o coletor, le
 | `lib/` | `jsQR.js` lê QR pela câmera e pela foto. `qrcode.js` desenha o QR do "Conectar coletor". As licenças estão junto. |
 | `fontes/` | Barlow e Barlow Condensed, servidas pelo próprio site (licença OFL). |
 | `testes/` | Os testes (veja no fim). |
+| `testes/versao.js` | Põe a versão do conteúdo no endereço de cada arquivo das páginas (`painel.css?v=…`). Assim, logo depois de publicar, o navegador nunca mistura arquivo novo com velho. **Depois de mudar qualquer arquivo do site, rode `node testes/versao.js`** (o teste `versao.test.js` avisa se esqueceu). |
 
 ## QR das gaiolas
 
@@ -119,11 +120,12 @@ Para rodar um teste só, use `node motor.test.js`, `node telas/telas.test.js` e 
 
 | Teste | O que confere |
 |---|---|
-| `motor.test.js` | As 62 situações do motor: stage, sombra, ilhota, saída, chegada e desfazer. |
+| `motor.test.js` | As 64 situações do motor: stage, sombra, ilhota, saída, chegada e desfazer (que nunca põe uma gaiola em cima de outra). |
 | `chave.test.js` | Sem a chave, nada entra. "Trocar chave" desconecta os aparelhos antigos. A chave nunca aparece numa resposta. Só se grava por POST. |
 | `dados.test.js` | Reenviar o mesmo bip (mesmo uid) não duplica. Também confere o estado ilegível, as colunas da planilha e a contagem de aparelhos conectados. |
 | `concorrencia.test.js` | Vários coletores bipando ao mesmo tempo, em execuções separadas. Roda também sem a trava, para provar que o teste pega a perda de bips. |
 | `etiqueta.test.js` | O site lê etiquetas e QR exatamente como o script. |
 | `gaiolas.test.js` | Os 600 QR de gaiola: únicos e lidos igual no site e no script. Nenhum erro de um símbolo vira outra gaiola. Os SVG e as 600 etiquetas do PDF são desenhados em pixels e lidos de volta. Também o fluxo pelo QR no motor: rota digitada, regra da sombra, stage zone que não vira rota, QR da expedição, vaga e Desfazer. |
+| `versao.test.js` | Toda página pede cada arquivo com a versão do conteúdo dele: nenhuma citação ficou para trás. |
 | `compat.test.js` | O coletor e a página de teste rodam no Chrome 55 (es-check, acorn e stylelint). As páginas não puxam nada de fora. O código não tem console.log, debugger, TODO nem "a implementar". |
-| `telas/telas.test.js` | Um dia inteiro no navegador, com o Google simulado.<br>**Cobre:** o stage pelo QR da gaiola com a rota digitada, a saída pelo QR da expedição, a chegada com corredor, vaga e tela verde, a tela vermelha, as quatro entradas do bip (leitor, câmera, foto e digitar), os bloqueios, Desfazer, Novo dia, CSV, sem internet, script fora do ar, chave inválida, troca de chave, dois coletores, o endereço principal abrindo o coletor no aparelho e a página de teste.<br>**Prints:** tira 24 em 3 tamanhos (ficam em `testes/telas/prints`, que não vão para o GitHub).<br>**Falha** com qualquer erro no console. |
+| `telas/telas.test.js` | Um dia inteiro no navegador, com o Google simulado.<br>**Cobre:** o stage pelo QR da gaiola com a rota digitada, a saída pelo QR da expedição, a chegada com corredor, vaga e tela verde, a tela vermelha, as quatro entradas do bip (leitor, câmera, foto e digitar), os bloqueios, Desfazer, Novo dia, CSV, sem internet, script fora do ar, chave inválida, troca de chave, dois coletores, o endereço principal abrindo o coletor no aparelho e a página de teste.<br>**Prints:** tira 24 em 3 tamanhos (ficam em `testes/telas/prints`, que não vão para o GitHub).<br>**Confere pelos pixels** que a gaiola aparece de verdade no mapa (não basta estar na página).<br>**Falha** com qualquer erro no console. |

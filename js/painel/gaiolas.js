@@ -12,7 +12,9 @@ const keyOf = c => `${c.side}-${c.rua}-${c.area}-${c.pos}`;
 const slotOf = c => { if (c.rua === 0) return G.xpt[c.side].slots[c.pos]; const g = G[c.side][c.rua - 1];
   return c.area === 'r' ? g.slots[c.pos] : c.area === 'i' ? g.islots[c.pos] : (g.sslots[c.pos] || g.sarea); };
 function hideNow(e) { e.hidden = true; e.classList.remove('lift', 'drop', 'hot', 'lit', 'peek', 'wave'); }
+let figurasProntas = false;          // até a imagem das gaiolas chegar, nada aparece: quando chegar, todas caem juntas
 function syncSprites(mode) {
+  if (!figurasProntas) return;
   const want = new Set(S.cages.filter(c => c.st === 'arm').map(keyOf));
   for (const [k, e] of SPR) {
     const on = want.has(k), shown = !e.hidden && !e.classList.contains('lift');

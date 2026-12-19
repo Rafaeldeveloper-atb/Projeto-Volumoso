@@ -34,6 +34,7 @@ for (const sd of ['B', 'A']) {
     G.spr = G.spr.filter(p => !(p[0] === sd && p[1] === i + 1 && p[2] === 's')).concat(pecas.map(p => [sd, i + 1, 's', p[3], p[4], p[5] + dy].concat(p.slice(6))));
   });
 }
+G.spr.sort((a, b) => (a[5] + a[7]) - (b[5] + b[7]));                // as peças copiadas entram na ordem do desenho (de cima para baixo)
 
 // vagas do XPT na ordem de preenchimento (a partir da esteira): servem para contar as vagas livres
 const XPOS = {};

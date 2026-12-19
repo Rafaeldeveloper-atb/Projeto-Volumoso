@@ -39,10 +39,15 @@ function imagemDe(f) {
   if (window.createImageBitmap) return createImageBitmap(f).then(b => ({src: b, w: b.width, h: b.height}));
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res({src: i, w: i.naturalWidth, h: i.naturalHeight}); i.onerror = rej; i.src = URL.createObjectURL(f); });
 }
+let abrindo = false;
 async function camStart() {
-  if (stream || camFail) return;
-  try { stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}, audio: false}); }
-  catch (e) { camFail = true; stream = null; toast(e && e.name === 'NotAllowedError' ? 'A câmera ao vivo não foi liberada aqui. Use Foto: abre a câmera e lê o QR.' : 'Câmera ao vivo indisponível. Use Foto.'); MODO = 'foto'; ls.set('vol-modo', MODO); return render(); }
+  if (stream || camFail || abrindo) return;
+  abrindo = true; let st;
+  try { st = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}, audio: false}); }
+  catch (e) { abrindo = false; camFail = true; stream = null; toast(e && e.name === 'NotAllowedError' ? 'A câmera ao vivo não foi liberada aqui. Use Foto: abre a câmera e lê o QR.' : 'Câmera ao vivo indisponível. Use Foto.'); MODO = 'foto'; ls.set('vol-modo', MODO); return render(); }
+  abrindo = false;
+  if (MODO !== 'camera' || document.hidden) { st.getTracks().forEach(t => t.stop()); return; }
+  stream = st;
   video.srcObject = stream; try { await video.play(); } catch (_) {}
   try { await detectorPronto(); } catch (_) {}
   const tr = stream.getVideoTracks()[0], caps = tr && tr.getCapabilities ? tr.getCapabilities() : {};

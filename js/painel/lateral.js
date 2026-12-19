@@ -1,10 +1,17 @@
 // Painel · painel lateral: lado, rua, XPT e rota, com os botões de saída para a vaga e de stagear.
 'use strict';
 // ================= painel =================
-let selId = 0;
+let selId = 0, painelDe = '';
+// Redesenhar o mesmo lugar (um bip de outro aparelho, outra gaiola escolhida) não volta ao topo nem repete as animações.
 function setPanel(html) {
   const on = !!html; document.body.classList.toggle('pon', on);
-  if (on) { panel.innerHTML = `<div class="pc">${html}</div>`; panel.scrollTop = 0; countUp(panel); }
+  if (on) {
+    const k = JSON.stringify([st.v, st.side, st.r, st.code]), mesmo = k === painelDe && panel.classList.contains('on'), y = panel.scrollTop;
+    panel.innerHTML = `<div class="pc${mesmo ? ' quieto' : ''}">${html}</div>`;
+    if (mesmo) { panel.scrollTop = y; for (const b of panel.querySelectorAll('[data-n]')) b.textContent = b.dataset.n; }
+    else { panel.scrollTop = 0; countUp(panel); }
+    painelDe = k;
+  } else painelDe = '';
   panel.classList.toggle('on', on);
 }
 function miniHTML(I, side, hi) {
@@ -31,7 +38,7 @@ function tileHTML(cs, i, kind, I, RMp, extra = '') {
   if (!cs.length) return `<button type="button" class="tl e" data-add="1" style="--d:${180 + i * 18}ms" aria-label="Vaga livre: stagear aqui"></button>`;
   const c = cs[0], R = RMp.get(c.r[0]), mx = c.r.length > 1;
   const sub = cs.length > 1 ? `<small>×${cs.length}</small>` : !mx && R.N > 1 ? `<small>${nOf(R, c)}/${R.N}</small>` : mx ? '<small>mista</small>' : '';
-  const L = lbl(c), sz = L.length > 6 ? ' xl' : L.length > 4 ? ' lg' : '';
+  const L = lbl(c), sz = L.length > 8 ? ' xxl' : L.length > 6 ? ' xl' : L.length > 4 ? ' lg' : '';
   return `<button type="button" class="tl${kind === 's' ? ' sm' : ''}${c.conf === 'prov' ? ' pv' : ''}${sz}${extra}" data-code="${esc(c.r[0])}" data-k="${keyOf(c)}" style="--c:${I.color[c.r[0]]};--d:${180 + i * 18}ms" aria-label="${esc(lbl(c))}"><b>${esc(lbl(c))}</b>${sub}</button>`;
 }
 function renderPanel() {
@@ -90,7 +97,7 @@ function renderPanel() {
   }
   const R = RMp.get(st.code), list = R.N ? viewList(R) : [];
   if (!R.N) { setPanel(`<div class="stg"><div class="rc">${esc(R.code)}</div><div class="where"><span>${R.rua ? 'Rua ' + R.rua : 'XPT'}</span><span>${SIDE[R.side]}</span></div><p class="ok1">${CHECK}${R.cam.length ? `${R.cam.length} a caminho da vaga · ${R.exp} ${R.exp === 1 ? 'chegou' : 'chegaram'}` : `Todas as gaiolas desta rota chegaram ${naVaga(R)}.`}</p></div>`); return; }
-  if (!R.arm.some(c => c.id === selId)) selId = list[0].id;
+  if (!list.some(c => c.id === selId)) selId = list[0].id;               // a gaiola escolhida é sempre uma da tela (rua ou sombra)
   const sel = R.arm.find(c => c.id === selId);
   const tag = c => c.rua === 0 ? 'XPT' : c.area === 's' ? 'sombra' : c.area === 'i' ? 'ilhota' : 'fileira';
   const chain = R.arm.map((c, i) => `${i ? '<i class="lk"></i>' : ''}<button type="button" class="ck${c.area === 's' ? ' s' : c.area === 'i' ? ' i' : ''}${c.id === selId ? ' on' : ''}" data-id="${c.id}" style="--d:${260 + i * 100}ms" aria-label="Gaiola ${i + 1}, ${tag(c)}"><span class="cg">${CAGE}${R.N > 1 ? `<b>${i + 1}</b>` : ''}</span><span>${tag(c)}</span></button>`).join('');
@@ -117,7 +124,7 @@ panel.addEventListener('click', e => {
   const tl = e.target.closest('.tl[data-code]'); if (tl) { const c = cageByKey(tl.dataset.k, tl.dataset.code); selId = c ? c.id : 0; go({v: 'route', code: tl.dataset.code}); return; }
   const ck = e.target.closest('.ck'); if (ck) { selId = +ck.dataset.id; const c = S.cages.find(x => x.id === selId), R = routes().get(st.code);
     if (c.area === 's' && st.v === 'route' && R.inRua.length) go({v: 'som', code: st.code}); else if (c.area !== 's' && st.v === 'som') go({v: 'route', code: st.code}); else { renderPanel(); peekCage(c); } return; }
-  const a = e.target.closest('[data-act]'); if (!a) return;
+  const a = e.target.closest('[data-act]'); if (!a || e.detail > 1) return;      // duplo clique: o segundo cairia na próxima gaiola
   if (a.dataset.act === 'som') go({v: 'som', code: st.code});
   if (a.dataset.act === 'rota') go({v: 'route', code: st.code});
   if (a.dataset.act === 'baixa') { const c = S.cages.find(x => x.id === selId); if (c) saidaAoVivo([c], st.code); }

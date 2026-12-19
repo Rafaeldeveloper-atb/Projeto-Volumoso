@@ -44,7 +44,12 @@ function back() {
   else if (st.v === 'route') { const R = routes().get(st.code); go(!R ? {v: 'home'} : R.rua === 0 ? {v: 'xpt', side: R.side} : {v: 'rua', side: R.side, r: R.rua}); }
   else if (st.v === 'rua') go({v: 'side', side: st.side}); else go({v: 'home'});
 }
-function render() { if ((st.v === 'route' || st.v === 'som') && !routes().has(st.code)) st = {v: 'home'}; renderCrumbs(); renderPanel(); renderMap(); }
+function render() {
+  const R = (st.v === 'route' || st.v === 'som') && routes().get(st.code);
+  if ((st.v === 'route' || st.v === 'som') && !R) st = {v: 'home'};
+  else if (st.v === 'som' && !R.som.length) st = {v: 'route', code: st.code};     // a última gaiola da sombra saiu: volta para a rota
+  renderCrumbs(); renderPanel(); renderMap();
+}
 function renderCrumbs() {
   const c = [], side = curSide(), R = st.code && routes().get(st.code), isX = st.v === 'xpt' || (R && R.rua === 0);
   if (isX) c.push([`XPT · ${SIDE[side]}`, {v: 'xpt', side}]);

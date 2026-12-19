@@ -13,7 +13,7 @@ q.addEventListener('input', () => { sIdx = 0; drawSug(); });
 q.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sIdx = Math.max(0, Math.min(sList.length - 1, sIdx + (e.key === 'ArrowDown' ? 1 : -1))); drawSug(); }
   if (e.key === 'Enter') { e.preventDefault(); const x = sList[Math.max(0, sIdx)]; if (x) pick(x.code); }
-  if (e.key === 'Escape') { sug.hidden = true; q.blur(); }
+  if (e.key === 'Escape') { e.stopPropagation(); sug.hidden = true; q.blur(); }      // só fecha a busca: não volta uma tela
 });
 sug.addEventListener('pointerdown', e => e.preventDefault());
 sug.addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) pick(b.dataset.code); });

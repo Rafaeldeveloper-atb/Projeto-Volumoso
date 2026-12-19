@@ -12,7 +12,7 @@ function openStage(z, warn = '', val = '') {
     ${warn ? `<p class="warn">${warn}</p>` : ''}
     <div class="row2"><button type="button" class="cta y" data-go>${warn ? 'Stagear aqui mesmo assim' : 'Stagear'}</button></div>
     <p class="note">O sistema decide fileira, ilhota ou sombra. Rota que já está na rua vira excedente na sombra.</p>`;
-  $('#stg').hidden = false; setTimeout(() => { const i = $('#s2q'); if (i && !warn) i.focus(); }, 60);
+  $('#stg').hidden = false; setTimeout(() => { const f = warn ? $('#stgB [data-go]') : $('#s2q'); if (f) f.focus(); }, 60);   // com o aviso, Enter confirma
 }
 function closeStage() { $('#stg').hidden = true; stz = null; }
 function parseCodes(v) { return [...new Set(v.toUpperCase().split(/[\s,;·]+/).filter(Boolean))]; }
@@ -21,9 +21,13 @@ $('#stg').addEventListener('click', e => {
   if (e.target.closest('[data-go]')) doStageUI(!!$('#stgB .warn'));
 });
 $('#stg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 's2q') { e.preventDefault(); doStageUI(!!$('#stgB .warn')); } });
+$('#stg').addEventListener('input', e => {             // mudou a rota depois do aviso: o aviso era da outra, o script confere de novo
+  const w = e.target.id === 's2q' && $('#stgB .warn'); if (!w) return;
+  w.remove(); $('#stgB [data-go]').textContent = 'Stagear';
+});
 function doStageUI(confirmed) {
   const codes = parseCodes($('#s2q').value), z = stz;
-  if (!codes.length || codes.length > 4 || codes.some(c => !/^[A-Z]{1,4}\d{1,3}$/.test(c))) { toast('Use de 1 a 4 rotas, ex.: VS14 ou VX6 VX7', '', null, true); return; }
+  if (!codes.length || codes.length > 4 || codes.some(c => !/^[A-Z]{1,4}\d{1,4}$/.test(c))) { toast('Use de 1 a 4 rotas, ex.: VS14 ou VX6 VX7', '', null, true); return; }
   stageAoVivo(codes, z, confirmed);
 }
 // ---------- gravar sem esperar: o painel mostra na hora e o script confirma por trás ----------
@@ -86,12 +90,16 @@ async function stageAoVivo(codes, z, confirmar) {
     temp = {id: -Date.now(), r: codes, side: z.side, rua: z.rua, area: p.area, pos: p.pos, st: 'arm', t: Date.now() + DRIFT, ts: 0, tc: 0,
             seq: S.seq + 1, conf: 'prov', ns: 'Painel', nsa: '', nc: '', g: '', vg: 0};
     closeStage(); av = aviso(`${lbl(temp)} → ${whereOf(temp)}`);
-  } else stageEnviando = true;                                   // o script vai perguntar: espera com a janela aberta
+  } else {                                                       // o script vai perguntar: espera com a janela aberta
+    stageEnviando = true; const b = $('#stgB [data-go]'); if (b) { b.disabled = true; b.textContent = 'Conferindo…'; }
+  }
   const pend = gravar([['stage', {raw, zona, confirmar: !!confirmar}]], temp && (() => S.cages.push(temp)));
   if (av) { av.pend = pend; mostrarStage(temp, p.prev, av); }
   const r = await pend;
   stageEnviando = false;
-  if (!r) { if (temp) { S.cages = S.cages.filter(c => c !== temp); render(); syncSprites('anim'); } avisarFalha(); return; }
+  const bt = $('#stgB [data-go]'); if (bt && bt.disabled) { bt.disabled = false; bt.textContent = $('#stgB .warn') ? 'Stagear aqui mesmo assim' : 'Stagear'; }
+  if (temp && (!r || r.status !== 'ok')) S.cages = S.cages.filter(c => c !== temp);   // não gravou: a gaiola mostrada antes sai do mapa
+  if (!r) { if (temp) { render(); syncSprites('anim'); } avisarFalha(); return; }
   if (r.status === 'confirmar') { render(); syncSprites('anim'); openStage(z, esc(r.msg), raw); return; }
   if (r.status !== 'ok') { render(); syncSprites('anim'); toast(r.msg, '', null, true); return; }
   const texto = r.detalhe ? `${r.msg} · ${r.detalhe}` : r.msg;
@@ -123,10 +131,10 @@ async function saidaAoVivo(cs, code) {
   if (!R || !R.N) st = {v: 'rua', side: c0.side, r: c0.rua};
   render(); syncHash(); requestAnimationFrame(() => requestAnimationFrame(camera));
   syncSprites('anim'); for (const c of cs) ring(slotOf(c));
-  if (!$('#exped').hidden) drawExped();
+  redesenharFolhas();
   if (cs.length > 1) toast(av.msg, 'Expedição', () => abrirExped()); else av.mostrar();
   const r = await pend;
-  render(); syncSprites('anim'); if (!$('#exped').hidden) drawExped();
+  render(); syncSprites('anim'); redesenharFolhas();
   if (!r) { avisarFalha(); return; }
   if (r.status !== 'ok') { toast(r.msg, '', null, true); return; }
   if (cs.length === 1) av.atualizar(`${r.msg} · ${r.detalhe}`, r.evento);
@@ -142,10 +150,10 @@ async function chegadaAoVivo(id, code) {
   const av = aviso(`${c0 ? lbl(c0) : code} chegou`);
   const pend = gravar([['chegada', {raw: code, id}]], prever);
   av.pend = pend;
-  render(); syncSprites('anim'); if (!$('#exped').hidden) drawExped();
+  render(); syncSprites('anim'); redesenharFolhas();
   av.mostrar();
   const r = await pend;
-  render(); syncSprites('anim'); if (!$('#exped').hidden) drawExped();
+  render(); syncSprites('anim'); redesenharFolhas();
   if (!r) { avisarFalha(); return; }
   if (r.status !== 'ok') { toast(r.msg, '', null, true); return; }
   av.atualizar(`${r.msg} · ${r.detalhe}`, r.evento);
@@ -153,7 +161,7 @@ async function chegadaAoVivo(id, code) {
 async function desfazerAoVivo(ev) {
   toast('Desfazendo…');
   const r = await gravar([['desfazer', {evento: ev}]]);
-  render(); syncSprites('anim'); if (!$('#exped').hidden) drawExped();
+  render(); syncSprites('anim'); redesenharFolhas();
   if (!r) { avisarFalha(); return; }
   toast(r.status === 'ok' ? 'Desfeito' : r.msg, '', null, r.status !== 'ok');
 }

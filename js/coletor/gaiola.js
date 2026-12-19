@@ -53,7 +53,14 @@ function abrirRota() {
 }
 function fecharRota() { $('#rota').hidden = true; reset(); }
 function confirmarRota() {
-  const v = $('#rotaV').value.trim(), rs = lerEtiqueta(v);
+  const i = $('#rotaV'), v = i.value.trim(), gq = gaiolaDe(v);
+  if (gq || /[{}"]/.test(v) || zonaDe(v) || expedicaoDe(v)) {            // o leitor bipou um QR dentro do campo da rota
+    i.value = '';
+    if (gq && gq.codigo === M.g.gaiola.codigo) return;                     // a mesma gaiola de novo (bip duplo): ignora
+    $('#rotaE').textContent = gq ? 'Esse é o QR de outra gaiola. Digite a rota (ex.: VC4).' : pareceZona(v) ? 'Isso é um Stage Zone. Primeiro digite a rota (ex.: VC4).' : 'Digite a rota (ex.: VC4).';
+    $('#rotaE').hidden = false; beep('bad'); return;
+  }
+  const rs = lerEtiqueta(v);
   if (pareceZona(v) || !rs.length || !rs.every(x => ROTA_RE.test(x))) { $('#rotaE').textContent = pareceZona(v) ? 'Isso é um Stage Zone. Digite a rota (ex.: VC4).' : 'Digite a rota (ex.: VC4).'; $('#rotaE').hidden = false; beep('bad'); return; }
   const G = M.g; G.raw = v; G.rs = rs; G.rot = rotulo(rs);
   $('#rota').hidden = true; M.step = 2; render();
