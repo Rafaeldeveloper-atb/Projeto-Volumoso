@@ -29,7 +29,7 @@ function qrErrado(raw) {
 // ---------- o QR da gaiola foi bipado ----------
 async function aoQRGaiola(gq, raw) {
   const G = {gaiola: {codigo: gq.codigo, raw, info: null}, raw: '', rs: null, rot: gq.codigo, info: null};
-  M.g = G; ok();
+  M.g = G; M.sugVista = 0; ok();
   if (M.mode === 'stage') abrirRota();
   else if (M.mode === 'saida') { M.step = 2; render(); }
   else { M.view = 'chegou'; beep('tap'); render(); }
@@ -92,6 +92,7 @@ const daRota = c => !!(M.g && M.g.rs && c.r.some(x => M.g.rs.indexOf(x) >= 0));
 function viewChegou() {
   const G = M.g, gi = G.gaiola.info, de = gi && gi.cage ? `de ${gi.onde}` : online === false ? 'Sem conexão: a planilha confere depois' : 'Conferindo…';
   const sug = G.rs ? vagaSugerida((EST && EST.cages) || [], G.rs) : 0;        // a rota já chegou numa vaga hoje: um toque
+  if (sug !== M.sugVista) { M.sugVista = sug; M.sugT = Date.now(); }           // o botão acabou de mudar: o toque logo em seguida não conta
   return `<div class="ask"><div class="ic">${ICON.out}</div><p>${esc(G.rs ? G.rot : 'A gaiola')} chegou na vaga?</p>
     <div class="gq"><span class="tag">${esc(G.gaiola.codigo)}</span><span>${esc(de)}</span></div>
     ${sug ? `<button type="button" class="big y" data-vaga="${sug}">Sim, na vaga ${sug}</button><button type="button" class="big n" data-act="chegou">Sim, em outra vaga</button>`
@@ -103,9 +104,11 @@ function viewVagaConf() {
     <button type="button" class="big y" data-vaga="${M.vagaPend}">Sim, vaga ${M.vagaPend}</button><button type="button" class="big n" data-act="corredores">Outra vaga</button></div>`;
 }
 function escolherVaga(v) {
+  if (M.view === 'vagaconf' && Date.now() - M.confT < 600) return;              // 2º toque de um toque duplo: o aviso tem de ser visto
+  if (M.view === 'chegou' && Date.now() - (M.sugT || 0) < 500) return;
   const av = M.g.rs && M.view !== 'vagaconf' ? avisoVaga((EST && EST.cages) || [], M.g.rs, v) : '';
   M.corredor = corredorDa(v);
-  if (av) { M.vagaPend = v; M.vagaAviso = av; M.view = 'vagaconf'; beep('bad'); return render(); }
+  if (av) { M.vagaPend = v; M.vagaAviso = av; M.view = 'vagaconf'; M.confT = Date.now(); beep('bad'); return render(); }
   ls.set('vol-corredor', M.corredor);
   return enviar('chegada', {vaga: v});
 }

@@ -19,7 +19,7 @@ function rotasPorVaga() {
 function abrirChegada(c, vaga = 0) {
   const sug = vaga || vagaSugerida(todasGaiolas(), c.r), ult = lerLocal('vol-corredor-painel', -1);
   CH = {id: c.id, r: c.r.slice(), corredor: sug ? corredorDa(sug) : ult >= 0 && ult < CORREDORES.length ? ult : -1, vaga: sug, sugerida: !vaga && !!sug};
-  $('#cheg').hidden = false; chDesde = Date.now(); drawChegada();
+  $('#cheg').hidden = false; chDesde = Date.now(); $('#chegB').classList.remove('quieto'); drawChegada();
   setTimeout(() => focarCh(CH && CH.vaga ? '[data-confirmar]' : CH && CH.corredor >= 0 ? '[data-vaga]' : '[data-corredor]'), 60);
 }
 function fecharChegada() { $('#cheg').hidden = true; CH = null; }
@@ -29,7 +29,7 @@ function drawChegada() {
   const minha = v => [...(pv.get(v) || [])].some(r => CH.r.includes(r));
   const corr = CORREDORES.map((k, i) => {
     const aqui = [...pv.keys()].filter(v => v >= k.de && v <= k.ate && minha(v)).sort((a, b) => a - b);
-    return `<button type="button" data-corredor="${i}" aria-pressed="${CH.corredor === i}"${aqui.length ? ' class="sua"' : ''}><b>${k.de} a ${k.ate}</b><small>${aqui.length ? esc(`${CH.r[0]} na ${aqui.join(', ')}`) : `${k.ate - k.de + 1} vagas`}</small></button>`;
+    return `<button type="button" data-corredor="${i}" aria-pressed="${CH.corredor === i}"${aqui.length ? ' class="sua"' : ''}><b>${k.de} a ${k.ate}</b><small>${aqui.length ? esc(`${CH.r.filter(r => aqui.some(v => pv.get(v).has(r))).join('·')} na ${aqui.join(', ')}`) : `${k.ate - k.de + 1} vagas`}</small></button>`;
   }).join('');
   let quadros = '';
   if (CH.corredor >= 0) {
@@ -44,7 +44,7 @@ function drawChegada() {
   $('#chegB').innerHTML = `<div class="hd"><span class="plate">Chegou</span><span><b>${esc(rot)}</b>${c && c.g ? ` · ${esc(c.g)}` : ''}</span><button type="button" class="xb" data-close aria-label="Fechar">×</button></div>
     <p class="pq">${c && c.side ? `<small>Saiu da ${esc(whereOf(c))} · ${ha(c.ts)}</small>` : ''}Em qual vaga?</p>
     <div class="corr" role="group" aria-label="Corredor">${corr}</div>${quadros}
-    ${CH.sugerida ? `<p class="dica">${CHECK}A ${esc(CH.r[0])} já chegou na vaga ${CH.vaga} hoje: é só confirmar.</p>` : ''}
+    ${CH.sugerida ? `<p class="dica">${CHECK}A ${esc(CH.r.filter(r => (pv.get(CH.vaga) || new Set()).has(r)).join(' · ') || CH.r[0])} já chegou na vaga ${CH.vaga} hoje: é só confirmar.</p>` : ''}
     ${aviso ? `<p class="warn">${esc(aviso)}</p>` : ''}
     <button type="button" class="cta ${CH.vaga ? 'ok' : 'n'}" data-confirmar${CH.vaga ? '' : ' disabled'}>${CH.vaga ? `${aviso ? 'Confirmar mesmo assim' : 'Confirmar'} · vaga ${CH.vaga}` : 'Escolha o corredor e a vaga'}</button>`;
 }
@@ -53,7 +53,7 @@ function redesenharChegada() {
   if (!camPorId(CH.id)) { fecharChegada(); toast('Essa gaiola já foi dada como chegada em outro aparelho.'); return; }
   const f = document.activeElement, sel = f && f.closest && f.closest('#chegB')
     ? ['data-vaga', 'data-corredor', 'data-confirmar', 'data-close'].filter(a => f.hasAttribute(a)).map(a => f.getAttribute(a) ? `[${a}="${f.getAttribute(a)}"]` : `[${a}]`)[0] : '';
-  drawChegada(); if (sel) focarCh(sel);
+  $('#chegB').classList.add('quieto'); drawChegada(); if (sel) focarCh(sel);
 }
 function escolherVaga(v) { CH.vaga = v; CH.corredor = corredorDa(v); CH.sugerida = false; drawChegada(); focarCh('[data-confirmar]'); }
 function confirmarChegada() {
@@ -65,6 +65,7 @@ function confirmarChegada() {
   chegadaAoVivo(c, vaga);
 }
 $('#cheg').addEventListener('click', e => {
+  if (e.detail > 1) return;                                      // o 2º clique de um duplo clique (no Chegou ou no Confirmar) não age
   if (e.target === $('#cheg')) { if (Date.now() - chDesde > 400) fecharChegada(); return; }   // o 2º clique de um duplo clique não fecha a janela que acabou de abrir
   if (e.target.closest('[data-close]')) { fecharChegada(); return; }
   const k = e.target.closest('[data-corredor]');
@@ -72,8 +73,8 @@ $('#cheg').addEventListener('click', e => {
   const v = e.target.closest('[data-vaga]'); if (v) { escolherVaga(+v.dataset.vaga); return; }
   if (e.target.closest('[data-confirmar]')) confirmarChegada();
 });
-$('#cheg').addEventListener('keydown', e => {            // no computador, dá para digitar o número da vaga (ex.: 3 e 4 → vaga 34)
-  if (!/^\d$/.test(e.key) || !CH) return;
+document.addEventListener('keydown', e => {            // no computador, dá para digitar o número da vaga (ex.: 3 e 4 → vaga 34)
+  if (!/^\d$/.test(e.key) || !CH || $('#cheg').hidden) return;
   e.preventDefault(); clearTimeout(chBufT);
   chBuf = (chBuf + e.key).slice(-2); chBufT = setTimeout(() => { chBuf = ''; }, 1200);
   const v = +chBuf; if (v >= 1 && v <= 64) escolherVaga(v); else if (+e.key >= 1) escolherVaga(+e.key);
@@ -109,6 +110,7 @@ function drawVagas() {
   $('#vagB').innerHTML = h;
 }
 $('#vagas').addEventListener('click', e => {
+  if (e.detail > 1) return;
   if (e.target === $('#vagas') || e.target.closest('.xb')) { $('#vagas').hidden = true; return; }
   if (e.target.closest('[data-planilha]')) { baixarPlanilha(); return; }
   const t = e.target.closest('[data-corr]'); if (t) { vagCorr = +t.dataset.corr; drawVagas(); const b = $(`#vagB [data-corr="${vagCorr}"]`); if (b) b.focus(); return; }

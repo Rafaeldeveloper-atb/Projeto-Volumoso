@@ -65,5 +65,10 @@ function agendar() {
   pollT = setTimeout(async () => { if (M.mode !== 'stage' || Date.now() - pingT > 40000) { pingT = Date.now(); await atualizar(); } agendar(); }, ms);
 }
 function aplicarEstado(e) { if (e && Array.isArray(e.cages)) novoEstado(e); }
-// Telas da chegada abertas: a vaga sugerida e as rotas de cada vaga acompanham o que os outros aparelhos fazem.
-function novoEstado(e) { EST = e; drawLista(); if (M.view === 'chegou' || M.view === 'corredor' || M.view === 'vaga') render(); }
+// Corredor e vagas abertos: as rotas de cada vaga acompanham os outros aparelhos, redesenhando só o que mudou.
+// A tela do "chegou?" não muda com a consulta: um botão trocando debaixo do dedo gravaria sem querer.
+function novoEstado(e) {
+  EST = e; drawLista();
+  const v = M.view === 'corredor' ? viewCorredor : M.view === 'vaga' ? viewVaga : null;
+  if (v) { const h = v(); if (h !== M.telaChegada) $('#body').innerHTML = M.telaChegada = h; }
+}

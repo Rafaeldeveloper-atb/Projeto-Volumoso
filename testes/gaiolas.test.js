@@ -185,6 +185,8 @@ r = che(0, 0);
 chk('chegada sem vaga bloqueia', r.status === 'bloqueado' && r.motivo === 'sem-vaga' && r.msg === 'Escolha a vaga (1 a 64).', r);
 r = che(0, 65);
 chk('vaga fora de 1 a 64 bloqueia', r.status === 'bloqueado' && r.motivo === 'sem-vaga', r);
+r = che(0, 58, {id: 999999});                                   // o painel aponta a gaiola exata: outra gaiola com o mesmo QR não serve
+chk('chegada pelo QR com o id de outra gaiola bloqueia', r.status === 'bloqueado' && r.msg === 'Essa gaiola já chegou.', r);
 r = che(0, 58);
 chk('chegada pelo QR com a vaga', r.status === 'ok' && r.cage.st === 'ok' && r.cage.vg === 58 && r.msg === 'VC1 chegou na vaga 58 · 1 de 7' && r.detalhe.startsWith('falta 6: '), r);
 const evChegada = r.evento;

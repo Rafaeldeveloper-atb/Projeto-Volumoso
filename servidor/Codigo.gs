@@ -451,6 +451,7 @@ function chegadaPorGaiola(S, d) {
   if (!gq) return bloq('Bipe o QR da gaiola.', {motivo: 'nao-gaiola'});
   if (!(vaga >= 1 && vaga <= VAGAS && Math.floor(vaga) === vaga)) return bloq('Escolha a vaga (1 a ' + VAGAS + ').', {motivo: 'sem-vaga'});
   var c = gaiolaAtiva(S, gq.codigo);
+  if (d.id && (!c || c.id !== Number(d.id))) return bloq('Essa gaiola já chegou.');
   if (!c) return bloq(gaiolaFora(S, gq.codigo), {motivo: 'gaiola-livre'});
   return marcarChegada(S, d, c, c.r[0], c.st === 'arm', vaga);
 }

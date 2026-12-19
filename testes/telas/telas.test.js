@@ -449,11 +449,19 @@ async function medir(co, pn, noPainel, acao) {
     const xl2 = lerXlsx(fs.readFileSync(await planilha2.path()));
     chk('planilha das Vagas: vaga 50 com a VJ6 e 2 gaiolas, vaga 3 com 1 a caminho', xl2.cel('Vagas', 'C51') === 'VJ6' && xl2.cel('Vagas', 'D51') === 2 && xl2.cel('Vagas', 'F4') === 1,
       [xl2.cel('Vagas', 'C51'), xl2.cel('Vagas', 'D51'), xl2.cel('Vagas', 'F4')]);
+    const camVagas = await txt(pn, '#expN');
+    await pn.dblclick('#vagB [data-chegou]');
+    chk('duplo clique no Chegou das Vagas: abre com a vaga 3 marcada e não grava sozinho', await esperar(pn, () => !document.querySelector('#cheg').hidden)
+      && await texto(pn, '#chegB [data-confirmar]') === 'Confirmar · vaga 3' && (await pn.waitForTimeout(1500), await txt(pn, '#expN')) === camVagas,
+      [await texto(pn, '#chegB [data-confirmar]'), camVagas, await txt(pn, '#expN')]);
+    await pn.keyboard.press('Escape');
+    chk('Esc fecha só a janela de cima (o Chegou); as Vagas continuam', await pn.evaluate(() => document.querySelector('#cheg').hidden && !document.querySelector('#vagas').hidden), null);
     await pn.keyboard.press('Escape');
     // coletor: a VS1 já tem vaga hoje, então o "chegou?" já oferece a vaga 3
     await co.click('[data-mode=chegada]');
     await bipar(co, QRG(320), '#body .ask');
     chk('coletor: rota que já chegou oferece a vaga direto', await esperar(co, () => !!document.querySelector('#body [data-vaga="3"]')), await txt(co, '#body'));
+    await co.waitForTimeout(600);                                       // o toque logo que o botão aparece não conta
     await co.click('#body [data-vaga="3"]');
     chk('coletor: um toque e a tela verde', await esperar(co, () => { const e = document.querySelector('#body .res.verde .dest'); return !!e && e.textContent === 'Na vaga 3 · expedida'; }), await txt(co, '#body'));
     await co.click('[data-mode=stage]');

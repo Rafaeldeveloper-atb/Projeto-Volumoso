@@ -109,7 +109,7 @@ function retrato() {
     cab(['Rotas', 'Quantidade']),
     [forte('Rotas do dia'), grande(rotas.length)],
     [forte('Completas (todas as gaiolas chegaram)'), grande(completas)],
-    [forte('Em andamento'), grande(rotas.length - completas)],
+    [forte('Em andamento'), grande(rotas.filter(R => R.cam.length || (R.exp && R.N)).length)],
     [forte('Ruas com gaiola · Lado B'), grande(ruas('B'))],
     [forte('Ruas com gaiola · Lado A'), grande(ruas('A'))],
     [],
@@ -134,7 +134,7 @@ function retrato() {
   const rotasL = [cab(['Rota', 'Lado', 'Local', 'No stage', 'Na sombra', 'A caminho', 'Chegaram', 'Total', 'Vaga', 'Situação'])]
     .concat(rotas.map(R => {
       const sit = R.N ? (R.cam.length || R.exp ? ['Saindo', ESTILO.caminho] : ['No stage', ESTILO.stage]) : R.cam.length ? ['A caminho', ESTILO.caminho] : ['Completa', ESTILO.vaga];
-      return [forte(R.code), SIDE[R.side] || '', R.rua ? `Rua ${R.rua}` : 'XPT', R.N, R.som.length, R.cam.length, R.exp, R.N + R.cam.length + R.exp, R.vagas.slice().sort((a, b) => a - b).join(', '), {v: sit[0], s: sit[1]}];
+      return [forte(R.code), SIDE[R.side] || '', R.rua ? `Rua ${R.rua}` : 'XPT', R.N, R.som.length, R.cam.length, R.exp, R.N + R.cam.length + R.exp, R.vagas.length === 1 ? {v: R.vagas[0], s: ESTILO.num} : R.vagas.slice().sort((a, b) => a - b).join(', '), {v: sit[0], s: sit[1]}];
     }));
 
   const vagasL = [cab(['Vaga', 'Corredor', 'Rotas', 'Gaiolas', 'Última chegada', 'Ainda a caminho'])];

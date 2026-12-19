@@ -17,6 +17,13 @@ function clamp() { const cw = map.clientWidth, ch = map.clientHeight, w = fitW *
 function apply(fly, kind = 'fly') { stage.classList.remove('fly', 'glide'); if (fly && !RM) stage.classList.add(kind); stage.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; stage.style.setProperty('--inv', (1 / s).toFixed(5)); }
 function insets() { const wide = innerWidth >= 900, on = panel.classList.contains('on');
   return {t: 84, r: wide && on ? 432 : 20, b: !wide && on ? panel.offsetHeight + 12 : 94, l: wide ? 76 : 16}; }
+/** Roda f quando a câmera termina de chegar (fim da transição do .stage); se ela não se mexer, depois de ms. */
+function aposCamera(f, ms) {
+  let feito = false;
+  const fim = () => { if (feito) return; feito = true; stage.removeEventListener('transitionend', ao); f(); };
+  const ao = e => { if (e.target === stage && e.propertyName === 'transform') fim(); };
+  stage.addEventListener('transitionend', ao); setTimeout(fim, ms);
+}
 function enquadrar(rc, cap = 4, pf = .06, kind = 'fly') {
   const I = insets(), cw = map.clientWidth, ch = map.clientHeight, aw = Math.max(80, cw - I.l - I.r), ah = Math.max(80, ch - I.t - I.b);
   const x0 = rc[0] * fitW, y0 = rc[1] * fitH, w = (rc[2] - rc[0]) * fitW, h = (rc[3] - rc[1]) * fitH;

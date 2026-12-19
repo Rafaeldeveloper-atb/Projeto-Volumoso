@@ -113,11 +113,12 @@ async function stageAoVivo(codes, z, confirmar) {
 function mostrarStage(c, prev, av) {
   const same = st.v === 'rua' && st.side === c.side && st.r === c.rua;
   if (!same) go({v: 'rua', side: c.side, r: c.rua}); else render();
-  setTimeout(() => {
+  const cair = () => {
     if (prev) flyArc(slotOf(prev), slotOf(c));
     setTimeout(() => { syncSprites('anim'); ring(slotOf(c)); setTimeout(() => peekCage(c), 600); }, prev ? 650 : 0);
     av.mostrar();
-  }, same ? 80 : (RM ? 0 : 560));                                // cai quando a câmera chega (.stage.fly: 0,65 s)
+  };
+  if (same || RM) setTimeout(cair, same ? 80 : 0); else aposCamera(cair, 900);   // cai quando a câmera termina de chegar
 }
 
 // ---------- saída para a vaga, chegada e desfazer: um toque no painel, e o mapa muda na hora ----------
@@ -150,7 +151,7 @@ async function chegadaAoVivo(c0, vaga) {
     atualizarExpN();
   };
   const av = aviso(`${lbl(c0)} chegou na vaga ${vaga}`);
-  const pend = gravar([['chegada', c0.g ? {gaiola: c0.g, vaga} : {raw: c0.r[0], id, vaga}]], prever);
+  const pend = gravar([['chegada', c0.g ? {gaiola: c0.g, id, vaga} : {raw: c0.r[0], id, vaga}]], prever);
   av.pend = pend;
   render(); syncSprites('anim'); redesenharFolhas();
   av.mostrar();

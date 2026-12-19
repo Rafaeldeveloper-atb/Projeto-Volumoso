@@ -78,8 +78,8 @@ function render() {
   else if (M.view === 'ask') body.innerHTML = viewAsk(M.res);
   else if (M.view === 'bloq') body.innerHTML = viewBloq(M.res);
   else if (M.view === 'chegou') body.innerHTML = viewChegou();
-  else if (M.view === 'corredor') body.innerHTML = viewCorredor();
-  else if (M.view === 'vaga') body.innerHTML = viewVaga();
+  else if (M.view === 'corredor') body.innerHTML = M.telaChegada = viewCorredor();
+  else if (M.view === 'vaga') body.innerHTML = M.telaChegada = viewVaga();
   else if (M.view === 'vagaconf') body.innerHTML = viewVagaConf();
   camSync();
   focusWedge();

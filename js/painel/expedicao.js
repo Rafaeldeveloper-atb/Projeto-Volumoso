@@ -15,7 +15,7 @@ function abrirExped() { $('#exped').hidden = false; menuOrd = false; $('#expB').
 /** [primeiro, depois]: com uma letra escolhida, as dela vêm primeiro; o resto segue na mesma ordem. */
 function ordenar(lista, codigo, hora, L) {
   const cmp = expOrd === 'recente' ? (a, b) => hora(b) - hora(a) || porRota(codigo(a), codigo(b))
-    : expOrd === 'antiga' ? (a, b) => hora(a) - hora(b) || porRota(codigo(a), codigo(b))
+    : expOrd === 'antiga' ? (a, b) => (hora(a) || Infinity) - (hora(b) || Infinity) || porRota(codigo(a), codigo(b))
     : (a, b) => porRota(codigo(a), codigo(b)) || hora(a) - hora(b);
   if (!L) return [lista.slice().sort(cmp), []];
   const dela = x => familia(codigo(x)) === L;
@@ -25,13 +25,15 @@ function drawExped() {
   const all = [...routes().values()];
   const todasCam = S.cages.filter(c => c.st === 'cam').concat(SEM.filter(c => c.st === 'cam'));
   const fams = [...new Set(todasCam.flatMap(c => c.r.map(familia)))].sort(byCode);
+  if (!todasCam.length) menuOrd = false;
   if (expOrd.startsWith('L:') && !fams.includes(expOrd.slice(2))) expOrd = 'rota';         // a letra escolhida já chegou toda
   const L = expOrd.startsWith('L:') ? expOrd.slice(2) : '';
   const codigo = c => (L && c.r.find(x => familia(x) === L)) || c.r[0];                  // gaiola mista: a rota da letra escolhida
   const [camA, camB] = ordenar(todasCam, codigo, c => c.ts || 0, L);
   const andam = all.filter(R => R.cam.length || (R.exp && R.N));                         // a rota que chegou inteira já foi: fica só em "Todas as rotas"
   const rotas = expTab === 'and' ? andam : all.filter(R => R.N || R.cam.length || R.exp);
-  const [rA, rB] = ordenar(rotas, R => R.code, R => Math.max(R.last || 0, ...R.cam.map(c => c.ts || 0)), L);
+  const saiu = R => Math.max(0, ...todasGaiolas().filter(c => c.ts && c.r.includes(R.code)).map(c => c.ts));
+  const [rA, rB] = ordenar(rotas, R => R.code, saiu, L);
   const porLetra = expOrd === 'rota' && !L && fams.length > 1;                            // em ordem de rota, um título por letra
   const titulo = (code, ant) => porLetra && (!ant || familia(ant) !== familia(code)) ? `<h4 class="fh">${esc(familia(code))}</h4>` : '';
   const qtd = f => todasCam.filter(c => c.r.some(x => familia(x) === f)).length;
@@ -60,6 +62,7 @@ function drawExped() {
 }
 const focar = (raiz, sel) => { const b = $(`${raiz} ${sel}`); if (b) b.focus(); };   // o botão tocado continua com o foco depois de redesenhar
 $('#exped').addEventListener('click', e => {
+  if (e.detail > 1) return;
   if (e.target === $('#exped') || e.target.closest('.xb')) { $('#exped').hidden = true; return; }
   if (e.target.closest('[data-menu]')) { menuOrd = !menuOrd; drawExped(); focar('#expB', menuOrd ? '[data-ord][aria-checked="true"]' : '[data-menu]'); return; }
   const o = e.target.closest('[data-ord]'); if (o) { expOrd = o.dataset.ord; menuOrd = false; drawExped(); focar('#expB', '[data-menu]'); return; }
@@ -75,9 +78,12 @@ $('#exped').addEventListener('keydown', e => { if (e.key === 'Escape' && menuOrd
 $('#bExp').onclick = abrirExped;
 // Expedição, Vagas, Ver tudo e a escolha da vaga, quando abertos, acompanham os bips e as ações sem repetir as animações de entrada.
 function redesenharFolhas() {
+  const f = document.activeElement, raiz = f && f.closest && f.closest('#expB, #vagB'), k = raiz && ['data-ord', 'data-menu', 'data-xtab', 'data-chegou', 'data-code', 'data-corr', 'data-vagas', 'data-planilha'].find(a => f.hasAttribute(a));
+  const sel = k && `#${raiz.id} [${k}${f.getAttribute(k) ? `="${f.getAttribute(k)}"` : ''}]`;
   if (!$('#exped').hidden) { $('#expB').classList.add('quieto'); drawExped(); }
   if (!$('#vagas').hidden) { $('#vagB').classList.add('quieto'); drawVagas(); }
   if (!$('#tudo').hidden) { $('#tudoB').classList.add('quieto'); drawTudo(); }
   if (!$('#cheg').hidden) redesenharChegada();
+  else if (sel) { const b = $(sel); if (b) b.focus(); }
 }
 setInterval(redesenharFolhas, 30000);        // "há N min" anda sozinho
