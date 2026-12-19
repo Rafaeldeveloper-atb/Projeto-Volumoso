@@ -22,7 +22,7 @@ No endereço principal do site, celular e coletor vão direto para o coletor, le
 | Pasta ou arquivo | O que é |
 |---|---|
 | `servidor/Codigo.gs` | O script da planilha (sem tela). Tem a chave, as regras do stage, da saída e da chegada, a gravação com trava e as abas. É ele que decide. |
-| `js/dados.js` | Os 41 stage zones (QR das placas), cópia exata da lista do script, e os corredores das vagas da expedição. |
+| `js/dados.js` | Os 41 stage zones (QR das placas), cópia exata da lista do script, e os corredores das vagas da expedição. Também a vaga sugerida para a rota e o aviso de vaga que parece engano (`vagaSugerida`, `avisoVaga`), usados igual pelo painel e pelo coletor. |
 | `js/etiqueta.js` | A leitura da etiqueta e dos QR da gaiola e da expedição. É cópia exata de `lerEtiqueta()`, `gaiolaDe()` e `expedicaoDe()` do script. |
 | `qr/` | Os QR para imprimir e a lista. Quem gera é `qr/gerar.js`, a partir do próprio script: não edite à mão. Tem `gaiolas.pdf` (2 QR por folha A4, 300 folhas, para cortar no meio), `expedicao.pdf` (o QR da expedição), `gaiolas.csv` (a lista, para o Excel) e um SVG por QR (para outro layout, como adesivo). |
 | `planta/` | A planta 3D em qualidade cheia (`base.webp`, `gaiolas.webp`) e a geometria (`geo.js`). Foi gerada da planta aprovada: não edite à mão. |
@@ -83,7 +83,10 @@ As abas Gaiolas e Eventos ganham as colunas **QR da gaiola** e **Vaga** no fim. 
 | Textos da tela vermelha, da rota digitada e da tela verde | `qrErrado()` e o resto de `js/coletor/gaiola.js`. Os textos que vêm do script (gaiola em uso, gaiola sem rota) ficam em `gaiolaOcupada()` e `gaiolaFora()`, em `servidor/Codigo.gs`. |
 | Layout do PDF de impressão (tamanho do QR, letra, 2 por folha) | `etiqueta()` e `pdf()` em `qr/gerar.js`. Depois rode `node qr/gerar.js`. |
 | Painel sem espera: stage, saída e chegada aparecem na hora | `gravar()` em `js/painel/acoes.js` mostra na hora e o script confirma por trás. O lugar do stage é previsto por `preverStage()`, que repete a regra de `motorStage` (`servidor/Codigo.gs`). Se mudar a regra do motor, mude a previsão também; o script sempre corrige o lugar. |
-| Filtro da Expedição: primeiro a letra (VC, VJ…), depois a rota (VC6), tudo em ordem | `familia()`, `botoes()` e `drawExped()` em `js/painel/expedicao.js` |
+| "Ordenar por" da Expedição: rota (A → Z), saída mais recente ou mais antiga, ou uma letra primeiro | `ORDENS`, `ordenar()` e `drawExped()` em `js/painel/expedicao.js` |
+| Chegou pelo painel: corredor, quadradinhos das vagas e Confirmar | `abrirChegada()`, `drawChegada()` e `confirmarChegada()` em `js/painel/vagas.js`; a gravação é `chegadaAoVivo()` em `js/painel/acoes.js` |
+| Vagas ao vivo (as 64 vagas por corredor) | `drawVagas()` em `js/painel/vagas.js` |
+| Planilha do Excel (Resumo, Gaiolas, Rotas e Vagas) | `retrato()` em `js/painel/planilha.js` (o que vai em cada aba); `livro()` monta o arquivo |
 | Vagas de sombra que faltam na planta (Lado A, ruas 1 e 2, onde encosta a parede da doca) | começo de `js/painel/base.js`: completa com a coluna de uma rua cheia do mesmo lado |
 
 ## Próximas fases (ainda não feitas)
@@ -105,7 +108,7 @@ Ainda não está decidida.
 
 - **Vagas da expedição:** vão de 1 a 64, em quatro corredores: 1 a 15, 16 a 44, 45 a 54 e 55 a 64. O gestor que está na vaga da rota informa ao sistema que a gaiola chegou, para ninguém ter de procurar a gaiola fisicamente.
 - **Docas:** são chamadas da doca 2 até a doca 5. Em cada chamada, é informado se a rota é do lado esquerdo ou do lado direito da doca.
-- **Hoje:** a chegada pelo QR da gaiola já guarda a vaga (corredor e depois a vaga). A doca e o lado ainda não são registrados.
+- **Hoje:** a chegada guarda a vaga, pelo coletor (QR da gaiola) e pelo painel (Chegou na Expedição ou nas Vagas). A doca e o lado ainda não são registrados.
 - **Para guardar a doca no futuro:** é preciso decidir como ela é informada. A mudança entraria em `marcarChegada` (`servidor/Codigo.gs`) e na chegada de `js/coletor/gaiola.js`.
 
 ## Testes
@@ -120,7 +123,7 @@ Para rodar um teste só, use `node motor.test.js`, `node telas/telas.test.js` e 
 
 | Teste | O que confere |
 |---|---|
-| `motor.test.js` | As 64 situações do motor: stage, sombra, ilhota, saída, chegada e desfazer (que nunca põe uma gaiola em cima de outra). |
+| `motor.test.js` | As 67 situações do motor: stage, sombra, ilhota, saída, chegada com a vaga e desfazer (que nunca põe uma gaiola em cima de outra). |
 | `chave.test.js` | Sem a chave, nada entra. "Trocar chave" desconecta os aparelhos antigos. A chave nunca aparece numa resposta. Só se grava por POST. |
 | `dados.test.js` | Reenviar o mesmo bip (mesmo uid) não duplica. Também confere o estado ilegível, as colunas da planilha e a contagem de aparelhos conectados. |
 | `concorrencia.test.js` | Vários coletores bipando ao mesmo tempo, em execuções separadas. Roda também sem a trava, para provar que o teste pega a perda de bips. |
@@ -128,4 +131,4 @@ Para rodar um teste só, use `node motor.test.js`, `node telas/telas.test.js` e 
 | `gaiolas.test.js` | Os 600 QR de gaiola: únicos e lidos igual no site e no script. Nenhum erro de um símbolo vira outra gaiola. Os SVG e as 600 etiquetas do PDF são desenhados em pixels e lidos de volta. Também o fluxo pelo QR no motor: rota digitada, regra da sombra, stage zone que não vira rota, QR da expedição, vaga e Desfazer. |
 | `versao.test.js` | Toda página pede cada arquivo com a versão do conteúdo dele: nenhuma citação ficou para trás. |
 | `compat.test.js` | O coletor e a página de teste rodam no Chrome 55 (es-check, acorn e stylelint). As páginas não puxam nada de fora. O código não tem console.log, debugger, TODO nem "a implementar". |
-| `telas/telas.test.js` | Um dia inteiro no navegador, com o Google simulado.<br>**Cobre:** o stage pelo QR da gaiola com a rota digitada, a saída pelo QR da expedição, a chegada com corredor, vaga e tela verde, a tela vermelha, as quatro entradas do bip (leitor, câmera, foto e digitar), os bloqueios, Desfazer, Novo dia, CSV, sem internet, script fora do ar, chave inválida, troca de chave, dois coletores, o endereço principal abrindo o coletor no aparelho e a página de teste.<br>**Prints:** tira 24 em 3 tamanhos (ficam em `testes/telas/prints`, que não vão para o GitHub).<br>**Confere pelos pixels** que a gaiola aparece de verdade no mapa (não basta estar na página).<br>**Falha** com qualquer erro no console. |
+| `telas/telas.test.js` | Um dia inteiro no navegador, com o Google simulado.<br>**Cobre:** o stage pelo QR da gaiola com a rota digitada, a saída pelo QR da expedição, a chegada com corredor, vaga e tela verde, a tela vermelha, as quatro entradas do bip (leitor, câmera, foto e digitar), os bloqueios, Desfazer, Novo dia, a planilha do Excel (aberta e conferida), o Ordenar por, o Chegou com a vaga (sugerida, aviso de engano, digitada), as Vagas ao vivo, sem internet, script fora do ar, chave inválida, troca de chave, dois coletores, o endereço principal abrindo o coletor no aparelho e a página de teste.<br>**Prints:** tira 28 em 3 tamanhos (ficam em `testes/telas/prints`, que não vão para o GitHub).<br>**Confere pelos pixels** que a gaiola aparece de verdade no mapa (não basta estar na página).<br>**Falha** com qualquer erro no console. |

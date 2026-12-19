@@ -21,7 +21,7 @@
  *   Arquivo eventos  idem, para os bips
  *   Sistema          uso interno (fica oculta); não edite
  */
-var VERSAO = '3.3';
+var VERSAO = '3.4';
 
 // Endereço do site no GitHub Pages. Serve só para escrever o link do painel na aba "Painel".
 var SITE = 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/';
@@ -423,7 +423,8 @@ function motorChegada(S, d) {
   if (zonaDe(d.raw)) return bloq('Isso é um QR de stage zone. Bipe a etiqueta da gaiola.');
   var aviso = semQR(d.raw);
   if (aviso) return aviso;
-  var rota = rotas[0], semSaida = false, c = null;
+  var rota = rotas[0], semSaida = false, c = null, vaga = d.vaga == null || d.vaga === '' ? 0 : Number(d.vaga);
+  if (vaga && !(vaga >= 1 && vaga <= VAGAS && Math.floor(vaga) === vaga)) return bloq('Escolha a vaga (1 a ' + VAGAS + ').', {motivo: 'sem-vaga'});
   if (d.id) {                                     // o painel aponta a gaiola exata
     c = porId(S, Number(d.id));
     if (!c || (c.st !== 'cam' && c.st !== 'arm')) return bloq('Essa gaiola já chegou.');
@@ -441,7 +442,7 @@ function motorChegada(S, d) {
       S.cages.push(c);
     }
   }
-  return marcarChegada(S, d, c, rota, semSaida, 0);
+  return marcarChegada(S, d, c, rota, semSaida, vaga);
 }
 
 /** Chegada pelo QR da gaiola: quem está na vaga bipa a gaiola e escolhe a vaga (1 a VAGAS). */

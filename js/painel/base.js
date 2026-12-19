@@ -19,6 +19,7 @@ const CAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const QR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z"/><path d="M6 6h1v1H6zM17 6h1v1h-1zM6 17h1v1H6zM14 14h2v2h-2zM18.5 14H21v2h-2.5zM14 18.5h3V21h-3zM19 18.5h2V21h-2z" fill="currentColor" stroke="none"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const CURVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c2-8 8-12 15-12"/><path d="m14.5 2.5 4.5 3.5-3.5 4.5"/></svg>';
+const VAGAS_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M8.5 5v14M15.5 5v14"/><path d="M4.6 15.5h1.8M11.1 15.5h1.8M17.6 15.5h1.8" stroke-linecap="round" stroke-width="2.6"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" width="22" height="22"><path d="M12 5v14M5 12h14"/></svg>';
 G.big[2] = Math.min(G.big[2], G.zone.B[0]); G.tint[2] = Math.min(G.tint[2], G.zone.B[0]);
 // No Lado A a parede da doca encosta na sombra das ruas 1 e 2, e a planta saiu sem as vagas de sombra ali (nenhuma na rua 1,

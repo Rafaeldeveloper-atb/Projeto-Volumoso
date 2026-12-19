@@ -68,13 +68,18 @@ Como fica o trabalho:
 
 - **Stage:** bipe o QR da gaiola, digite a rota (ex.: VC1) e bipe o QR da rua ou da sombra.
 - **Saída:** bipe o QR da gaiola e depois o QR da expedição. A gaiola aparece "a caminho" na Expedição, sem precisar avisar no rádio.
-- **Chegada:** quem está na vaga bipa o QR da gaiola. Depois toca **Sim, chegou**, escolhe o corredor (1–15, 16–44, 45–54 ou 55–64) e toca na vaga. A tela fica verde e a gaiola sai da planta e da Expedição, como expedida.
+- **Chegada pelo coletor:** quem está na vaga bipa o QR da gaiola. Depois toca **Sim, chegou**, escolhe o corredor (1–15, 16–44, 45–54 ou 55–64) e toca na vaga. A tela fica verde e a gaiola sai da planta e da Expedição, como expedida.
+  - Se a rota já chegou numa vaga hoje, aparece **Sim, na vaga 34**: um toque só.
+  - Vaga que parece engano (a rota já está em outra vaga, ou a vaga já tem outra rota) pede confirmação.
+- **Chegada pelo painel:** na **Expedição**, toque em **Chegou** na gaiola. Escolha o corredor, toque na vaga (os quadradinhos) e em **Confirmar**. Se a rota já chegou numa vaga hoje, a janela já abre com ela marcada.
+- **Ordenar por:** na Expedição, o botão **Ordenar por** organiza a lista por rota (A → Z), pela saída mais recente ou mais antiga, ou põe uma letra primeiro (VC, VF…). As letras aparecem sozinhas conforme as gaiolas saem.
+- **Vagas:** o botão **Vagas**, no alto do painel, abre as 64 vagas por corredor, ao vivo: que rota chegou em cada vaga, quantas gaiolas e quantas ainda estão a caminho.
 - **QR errado:** no primeiro bip só vale o QR da gaiola. Se vier outra coisa, a tela fica vermelha ("Você bipou um Stage Zone" ou "Bipe o QR da gaiola") e nada é gravado.
 
 ## No dia a dia
 
 - **Começar novo dia:** no painel, abra **Conectar coletor → Começar novo dia**. O dia anterior vai para as abas **Arquivo gaiolas** e **Arquivo eventos** e o mapa fica limpo.
-- **CSV:** no painel, abra **Ver tudo → Baixar CSV**. Abre direto no Excel.
+- **Planilha:** no painel, toque em **Baixar planilha** (no Ver tudo, na Expedição ou nas Vagas). Sai um arquivo do Excel, já formatado, com o retrato do sistema naquela hora: Resumo, Gaiolas, Rotas e Vagas. Abre também no Google Planilhas.
 - **Trocar chave:** no painel, abra **Conectar coletor → Trocar chave**.
   - Todos os aparelhos antigos param de gravar e os bips deles ficam guardados.
   - Eles voltam bipando o QR novo, e o que estava guardado é enviado.

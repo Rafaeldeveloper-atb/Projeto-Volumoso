@@ -80,6 +80,7 @@ function render() {
   else if (M.view === 'chegou') body.innerHTML = viewChegou();
   else if (M.view === 'corredor') body.innerHTML = viewCorredor();
   else if (M.view === 'vaga') body.innerHTML = viewVaga();
+  else if (M.view === 'vagaconf') body.innerHTML = viewVagaConf();
   camSync();
   focusWedge();
 }

@@ -117,7 +117,7 @@ function mostrarStage(c, prev, av) {
     if (prev) flyArc(slotOf(prev), slotOf(c));
     setTimeout(() => { syncSprites('anim'); ring(slotOf(c)); setTimeout(() => peekCage(c), 600); }, prev ? 650 : 0);
     av.mostrar();
-  }, same ? 120 : (RM ? 0 : 1000));
+  }, same ? 80 : (RM ? 0 : 560));                                // cai quando a câmera chega (.stage.fly: 0,65 s)
 }
 
 // ---------- saída para a vaga, chegada e desfazer: um toque no painel, e o mapa muda na hora ----------
@@ -139,16 +139,18 @@ async function saidaAoVivo(cs, code) {
   if (r.status !== 'ok') { toast(r.msg, '', null, true); return; }
   if (cs.length === 1) av.atualizar(`${r.msg} · ${r.detalhe}`, r.evento);
 }
-async function chegadaAoVivo(id, code) {
-  const agora = Date.now() + DRIFT, achar = () => S.cages.find(x => x.id === id) || SEM.find(x => x.id === id), c0 = achar();
+// Chegada com a vaga escolhida na janela "Chegou". Pelo QR da gaiola quando ela tem um (vale também no script publicado
+// antes da 3.4); sem QR, pela gaiola exata (id).
+async function chegadaAoVivo(c0, vaga) {
+  const id = c0.id, agora = Date.now() + DRIFT, achar = () => S.cages.find(x => x.id === id) || SEM.find(x => x.id === id);
   const prever = () => {
     const c = achar(); if (!c) return;
-    c.st = 'ok'; c.tc = agora;
-    for (const k of c.r) S.expLog.push({code: k, side: c.side, rua: c.rua, area: c.area, t: agora, vg: 0});
+    c.st = 'ok'; c.tc = agora; c.vg = vaga;
+    for (const k of c.r) S.expLog.push({code: k, side: c.side, rua: c.rua, area: c.area, t: agora, vg: vaga});
     atualizarExpN();
   };
-  const av = aviso(`${c0 ? lbl(c0) : code} chegou`);
-  const pend = gravar([['chegada', {raw: code, id}]], prever);
+  const av = aviso(`${lbl(c0)} chegou na vaga ${vaga}`);
+  const pend = gravar([['chegada', c0.g ? {gaiola: c0.g, vaga} : {raw: c0.r[0], id, vaga}]], prever);
   av.pend = pend;
   render(); syncSprites('anim'); redesenharFolhas();
   av.mostrar();

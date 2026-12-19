@@ -2,6 +2,7 @@
 //   Stage:   QR da gaiola → rota digitada → QR da rua ou da sombra.
 //   Saída:   QR da gaiola → QR da expedição.
 //   Chegada: QR da gaiola → "chegou?" → corredor → vaga → tela verde (a gaiola sai do painel e da expedição).
+//            Rota que já chegou numa vaga hoje: "Sim, na vaga 34" direto. Vaga que parece engano pede confirmação.
 // Qualquer outro QR no primeiro bip dá a tela vermelha e não grava nada.
 'use strict';
 // respostas do script que são de gaiola errada: vão para a tela vermelha
@@ -34,7 +35,7 @@ async function aoQRGaiola(gq, raw) {
   else { M.view = 'chegou'; beep('tap'); render(); }
   let info;
   try { info = await api('gaiola', {raw}); } catch (_) { if (M.g === G && M.view !== 'bloq') render(); return; }   // sem conexão: a planilha confere quando o bip chegar
-  const antes = M.view === 'scan' || M.view === 'chegou' || M.view === 'corredor' || M.view === 'vaga';
+  const antes = M.view === 'scan' || M.view === 'chegou' || M.view === 'corredor' || M.view === 'vaga' || M.view === 'vagaconf';
   if (M.g !== G || !antes) return;                                         // já bipou outra coisa ou já enviou
   G.gaiola.info = info;
   if (info.cage && M.mode !== 'stage') { G.rs = info.cage.r; G.rot = info.rotulo; }
@@ -90,9 +91,23 @@ function vagasDoDia() {
 const daRota = c => !!(M.g && M.g.rs && c.r.some(x => M.g.rs.indexOf(x) >= 0));
 function viewChegou() {
   const G = M.g, gi = G.gaiola.info, de = gi && gi.cage ? `de ${gi.onde}` : online === false ? 'Sem conexão: a planilha confere depois' : 'Conferindo…';
+  const sug = G.rs ? vagaSugerida((EST && EST.cages) || [], G.rs) : 0;        // a rota já chegou numa vaga hoje: um toque
   return `<div class="ask"><div class="ic">${ICON.out}</div><p>${esc(G.rs ? G.rot : 'A gaiola')} chegou na vaga?</p>
     <div class="gq"><span class="tag">${esc(G.gaiola.codigo)}</span><span>${esc(de)}</span></div>
-    <button type="button" class="big y" data-act="chegou">Sim, chegou</button><button type="button" class="big n" data-act="cancelar">Não</button></div>`;
+    ${sug ? `<button type="button" class="big y" data-vaga="${sug}">Sim, na vaga ${sug}</button><button type="button" class="big n" data-act="chegou">Sim, em outra vaga</button>`
+    : '<button type="button" class="big y" data-act="chegou">Sim, chegou</button>'}<button type="button" class="big n" data-act="cancelar">Não</button></div>`;
+}
+/** Vaga que parece engano (a rota já chegou em outra, ou a vaga tem outra rota): pergunta antes de gravar. */
+function viewVagaConf() {
+  return `<div class="ask"><div class="ic">${ICON.out}</div><p>Vaga ${M.vagaPend} para a ${esc(M.g.rot)}?</p><div class="avs">${esc(M.vagaAviso)}</div>
+    <button type="button" class="big y" data-vaga="${M.vagaPend}">Sim, vaga ${M.vagaPend}</button><button type="button" class="big n" data-act="corredores">Outra vaga</button></div>`;
+}
+function escolherVaga(v) {
+  const av = M.g.rs && M.view !== 'vagaconf' ? avisoVaga((EST && EST.cages) || [], M.g.rs, v) : '';
+  M.corredor = corredorDa(v);
+  if (av) { M.vagaPend = v; M.vagaAviso = av; M.view = 'vagaconf'; beep('bad'); return render(); }
+  ls.set('vol-corredor', M.corredor);
+  return enviar('chegada', {vaga: v});
 }
 function viewCorredor() {
   const ult = ls.get('vol-corredor', -1), vd = vagasDoDia(), minhas = [...vd].filter(([, c]) => daRota(c)).map(([v]) => v);
@@ -123,7 +138,7 @@ function viewExpedida(r) {
 }
 $('#card').addEventListener('click', e => {
   const cr = e.target.closest('[data-corredor]'); if (cr) { M.corredor = +cr.dataset.corredor; M.view = 'vaga'; return render(); }
-  const vg = e.target.closest('[data-vaga]'); if (vg) { ls.set('vol-corredor', M.corredor); return enviar('chegada', {vaga: +vg.dataset.vaga}); }
+  const vg = e.target.closest('[data-vaga]'); if (vg) return escolherVaga(+vg.dataset.vaga);
   const a = e.target.closest('[data-act]');
   if (a && (a.dataset.act === 'chegou' || a.dataset.act === 'corredores')) { M.view = 'corredor'; beep('tap'); render(); }
 });

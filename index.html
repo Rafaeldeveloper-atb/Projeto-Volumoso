@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="js/aparelho.js?v=3b2cefa1"></script>
 <link rel="stylesheet" href="css/fontes.css?v=2ea1d714">
-<link rel="stylesheet" href="css/painel.css?v=ba885463">
+<link rel="stylesheet" href="css/painel.css?v=bbfd5b44">
 </head>
 <body>
 <div id="boot" role="status"><span class="plate">Volumoso</span><div class="bbar"><i id="bootp"></i></div><p id="boott">Carregando a planta…</p></div>
@@ -31,6 +31,7 @@
   <button type="button" class="live off" id="bLive"><i></i><span id="liveT">Conectando…</span></button>
   <button type="button" class="btn2" id="bTudo"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg><span>Ver tudo</span></button>
   <button type="button" class="btn2" id="bExp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M2.5 7h11v9h-11zM13.5 10h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></svg><span>Expedição</span><b class="bdg" id="expN" hidden>0</b></button>
+  <button type="button" class="btn2" id="bVag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M8.5 5v14M15.5 5v14"/><path d="M4.6 15.5h1.8M11.1 15.5h1.8M17.6 15.5h1.8" stroke-linecap="round" stroke-width="2.6"/></svg><span>Vagas</span></button>
   <button type="button" class="haz" id="bScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M3 12h18"/></svg><span>Conectar coletor</span></button>
 </header>
 <div class="zoom"><button type="button" id="zIn" aria-label="Aproximar">+</button><button type="button" id="zOut" aria-label="Afastar">−</button><button type="button" id="zFit" aria-label="Enquadrar">⤢</button></div>
@@ -47,26 +48,30 @@
 <div class="dlg" id="stg" hidden role="dialog" aria-modal="true" aria-label="Stagear gaiola"><div class="dbox"><div class="s2" id="stgB"></div></div></div>
 <div class="dlg" id="con" hidden role="dialog" aria-modal="true" aria-labelledby="conT"><div class="dbox wide"><div class="cx" id="conB"></div></div></div>
 <div class="sheet" id="exped" hidden role="dialog" aria-modal="true" aria-label="Expedição"><div class="sbody" id="expB"></div></div>
+<div class="sheet" id="vagas" hidden role="dialog" aria-modal="true" aria-label="Vagas"><div class="sbody" id="vagB"></div></div>
+<div class="dlg" id="cheg" hidden role="dialog" aria-modal="true" aria-label="Chegada na vaga"><div class="dbox vaga"><div class="ch" id="chegB"></div></div></div>
 <div id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button type="button" id="tact" hidden>Desfazer</button></div>
 
 <script src="js/config.js?v=a26d24c6"></script>
 <script src="js/api.js?v=e008c481"></script>
-<script src="js/dados.js?v=0b4ac489"></script>
+<script src="js/dados.js?v=90c299f4"></script>
 <script src="lib/qrcode.js?v=4c79be16"></script>
 <script src="planta/geo.js?v=6072d64d"></script>
-<script src="js/painel/base.js?v=6d445f76"></script>
+<script src="js/painel/base.js?v=d3ab7bfc"></script>
 <script src="js/painel/estado.js?v=6bc4356f"></script>
 <script src="js/painel/camera.js?v=3a110452"></script>
 <script src="js/painel/gaiolas.js?v=80741e47"></script>
 <script src="js/painel/navegacao.js?v=a6874a34"></script>
-<script src="js/painel/mapa.js?v=81faf985"></script>
-<script src="js/painel/lateral.js?v=651f3664"></script>
-<script src="js/painel/acoes.js?v=6ed3e474"></script>
-<script src="js/painel/vertudo.js?v=8fdaf500"></script>
-<script src="js/painel/expedicao.js?v=3ff1fe5f"></script>
+<script src="js/painel/mapa.js?v=e89dea3e"></script>
+<script src="js/painel/lateral.js?v=bf56cbbd"></script>
+<script src="js/painel/acoes.js?v=70a712f8"></script>
+<script src="js/painel/vertudo.js?v=fba38484"></script>
+<script src="js/painel/expedicao.js?v=1a6dd37b"></script>
+<script src="js/painel/vagas.js?v=8485419a"></script>
+<script src="js/painel/planilha.js?v=e3192874"></script>
 <script src="js/painel/conectar.js?v=de4f72ef"></script>
 <script src="js/painel/aovivo.js?v=613d58f9"></script>
 <script src="js/painel/busca.js?v=4bd0c112"></script>
-<script src="js/painel/inicio.js?v=261bba94"></script>
+<script src="js/painel/inicio.js?v=94070560"></script>
 </body>
 </html>

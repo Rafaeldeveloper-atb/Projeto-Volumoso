@@ -54,7 +54,7 @@ async function atualizar(forcar) {
   if (pollBusy) return; pollBusy = true;
   try {
     const r = await api('estado', {desde: forcar || !EST ? null : EST.seq});
-    if (r && !r.igual && Array.isArray(r.cages)) { EST = r; drawLista(); }
+    if (r && !r.igual && Array.isArray(r.cages)) novoEstado(r);
     else if (r && r.igual && EST) EST.devs = r.devs;
   } catch (_) {} finally { pollBusy = false; }
 }
@@ -64,4 +64,6 @@ function agendar() {
   const ms = M.mode === 'stage' ? 45000 : 3000;
   pollT = setTimeout(async () => { if (M.mode !== 'stage' || Date.now() - pingT > 40000) { pingT = Date.now(); await atualizar(); } agendar(); }, ms);
 }
-function aplicarEstado(e) { if (e && Array.isArray(e.cages)) { EST = e; drawLista(); } }
+function aplicarEstado(e) { if (e && Array.isArray(e.cages)) novoEstado(e); }
+// Telas da chegada abertas: a vaga sugerida e as rotas de cada vaga acompanham o que os outros aparelhos fazem.
+function novoEstado(e) { EST = e; drawLista(); if (M.view === 'chegou' || M.view === 'corredor' || M.view === 'vaga') render(); }

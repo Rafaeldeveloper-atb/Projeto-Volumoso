@@ -1,4 +1,4 @@
-// As 64 verificações do motor de regras, agora pela API JSON (GET para consultar, POST para gravar, com a chave).
+// As 67 verificações do motor de regras, agora pela API JSON (GET para consultar, POST para gravar, com a chave).
 'use strict';
 const {criarGoogle, scriptLocal, clienteDe, abaDe} = require('./gas/google');
 
@@ -55,6 +55,7 @@ r = sai('VC5'); chk('segunda saída direta', r.status === 'ok' && r.detalhe.incl
 r = sai('VC5'); chk('sem mais no stage pergunta', r.status === 'confirmar' && r.msg.includes('2 já a caminho'), r);
 r = sai(RUA3B); chk('zona na saída', r.status === 'bloqueado', r);
 r = sai('VX7'); chk('mista sai inteira', r.status === 'ok' && r.cage.r.length === 3, r);
+const vx = r.cage;
 
 // ---------- chegada na vaga (baixa) ----------
 r = che('VC5'); chk('chegada 1 de 2', r.status === 'ok' && r.msg === 'VC5 chegou · 1 de 2' && r.detalhe.includes('1 a caminho'), r);
@@ -63,6 +64,10 @@ r = che('VC6'); chk('chegada sem saída', r.status === 'ok' && r.semSaida && r.d
 r = che('ZZ9'); chk('chegada desconhecida pergunta', r.status === 'confirmar' && r.motivo === 'sem-stage', r);
 r = che('ZZ9', {confirmar: true}); chk('chegada desconhecida registrada', r.status === 'ok' && r.detalhe === 'não estava no sistema', r);
 const evChegZZ = r.evento;
+r = che('VX7', {id: vx.id, vaga: 99}); chk('painel: vaga fora de 1 a 64 bloqueia', r.status === 'bloqueado' && r.motivo === 'sem-vaga', r);
+r = che('VX7', {id: vx.id, vaga: 12}); chk('painel: a chegada grava a vaga escolhida', r.status === 'ok' && r.cage.vg === 12 && r.msg.includes(' chegou na vaga 12 · '), r);
+r = api('desfazer', Object.assign({evento: r.evento}, D));
+chk('desfazer a chegada: a caminho de novo e sem vaga', r.status === 'ok' && api('estado', {}).cages.some(c => c.id === vx.id && c.st === 'cam' && !c.vg), r);
 r = api('desfazer', Object.assign({evento: evChegZZ}, D)); chk('desfazer chegada desconhecida', r.status === 'ok', r);
 
 // ---------- desfazer ----------

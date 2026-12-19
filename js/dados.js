@@ -80,10 +80,37 @@
   // As vagas da expedição (1 a 64) em quatro corredores: a chegada pelo QR pede o corredor e depois a vaga.
   // O script só confere que a vaga vai de 1 a VAGAS (servidor/Codigo.gs); o teste gaiolas.test.js confere que batem.
   var CORREDORES = [{de: 1, ate: 15}, {de: 16, ate: 44}, {de: 45, ate: 54}, {de: 55, ate: 64}];
+  function corredorDa(vaga) { for (var i = 0; i < CORREDORES.length; i++) if (vaga >= CORREDORES[i].de && vaga <= CORREDORES[i].ate) return i; return -1; }
+
+  // A vaga de cada rota sai das gaiolas que já chegaram hoje (c.st 'ok', c.vg a vaga, c.tc a hora): o painel e o coletor
+  // usam para sugerir a vaga e para avisar antes de confirmar uma vaga que parece engano. O script aceita qualquer vaga.
+  function chegadas(cages) { return (cages || []).filter(function (c) { return c.st === 'ok' && c.vg; }).sort(function (a, b) { return (b.tc || 0) - (a.tc || 0); }); }
+  function daRota(c, rotas) { return c.r.some(function (x) { return rotas.indexOf(x) >= 0; }); }
+  /** A vaga onde a rota (ou uma das rotas da gaiola mista) chegou por último; 0 se ainda não chegou nenhuma. */
+  function vagaSugerida(cages, rotas) {
+    var cs = chegadas(cages);
+    for (var i = 0; i < cs.length; i++) if (daRota(cs[i], rotas)) return cs[i].vg;
+    return 0;
+  }
+  /** Antes de confirmar: a rota já chegou em outra vaga, ou a vaga já tem outra rota. Texto vazio quando está tudo certo. */
+  function avisoVaga(cages, rotas, vaga) {
+    var longe = [], outras = [];
+    chegadas(cages).forEach(function (c) {
+      if (daRota(c, rotas)) { if (c.vg !== vaga && longe.indexOf(c.vg) < 0) longe.push(c.vg); }
+      else if (c.vg === vaga) c.r.forEach(function (x) { if (outras.indexOf(x) < 0) outras.push(x); });
+    });
+    var t = [];
+    if (longe.length) t.push(rotas.join(' · ') + ' já chegou na vaga ' + longe.sort(function (a, b) { return a - b; }).join(', ') + '.');
+    if (outras.length) t.push('A vaga ' + vaga + ' já tem ' + outras.join(' · ') + '.');
+    return t.join(' ');
+  }
 
   window.ZONAS = ZONAS;
   window.zonaDe = zonaDe;
   window.pareceZona = pareceZona;
   window.qrDaRua = qrDaRua;
   window.CORREDORES = CORREDORES;
+  window.corredorDa = corredorDa;
+  window.vagaSugerida = vagaSugerida;
+  window.avisoVaga = avisoVaga;
 })();

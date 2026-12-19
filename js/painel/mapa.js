@@ -15,7 +15,7 @@ function renderMap() {
     if (hoverZone) holes.push(zoneRect(hoverZone));
     const dl = firstHome ? [1.45, 1.6, 1.85, 1.95] : [.45, .55, .65, .7]; firstHome = false;
     ['B', 'A'].forEach((sd, i) => { const z = G.zone[sd], t = sideStats(sd), b0 = G[sd][0].block, b6 = G[sd][6].block;
-      hs += `<button type="button" class="zone" data-zone="${sd}" style="${rect(z)}" aria-label="Abrir o ${SIDE[sd]}"></button><div class="zp top" style="left:${pct((b0[0] + b0[2]) / 2)};top:${pct(z[1])};animation-delay:${dl[i]}s"><span class="plate">${SIDE[sd]}</span><small><b data-n="${t.arm}">0</b> ${t.arm === 1 ? 'gaiola' : 'gaiolas'}</small></div>`; });
+      hs += `<button type="button" class="zone" data-zone="${sd}" style="${rect(z)}" aria-label="Abrir o ${SIDE[sd]}"></button><div class="zp" style="left:${pct((b0[0] + b0[2]) / 2)};top:${pct((b0[1] + b6[3]) / 2)};animation-delay:${dl[i]}s"><span class="plate">${SIDE[sd]}</span><small><b data-n="${t.arm}">0</b> ${t.arm === 1 ? 'gaiola' : 'gaiolas'}</small></div>`; });
     ['B', 'A'].forEach((sd, i) => { const z = G.xzone[sd], X = xptInfo(sd), b = G.xpt[sd].block;
       hs += `<button type="button" class="zone" data-zone="x${sd}" style="${rect(z)}" aria-label="Abrir o XPT do ${SIDE[sd]}"></button><div class="zp x" style="left:${pct((b[0] + b[2]) / 2)};top:${pct((b[1] + b[3]) / 2)};animation-delay:${dl[i + 2]}s"><span class="plate">XPT ${sd}</span><small><b data-n="${X.all.length}">0</b> ${X.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></div>`; });
   } else {
@@ -47,7 +47,7 @@ function renderMap() {
       for (const gr of rows.values()) { const x = gr.reduce((a, [b]) => a + (b[0] + b[2]) / 2, 0) / gr.length, y = Math.min(...gr.map(([b]) => b[1]));
         const nums = [...new Set(gr.map(v => v[1]))].sort((a, b) => a - b);
         const txt = R.N > 1 ? nums.join(' · ') + ' de ' + R.N : R.code;
-        pins += `<span class="pin${st.v === 'som' ? ' s' : ''}" style="left:${pct(x)};top:${pct(y)};animation-delay:${.6 + j++ * .12}s"><b>${esc(txt)}</b></span>`; }
+        pins += `<span class="pin${st.v === 'som' ? ' s' : ''}" style="left:${pct(x)};top:${pct(y)};animation-delay:${.35 + j++ * .08}s"><b>${esc(txt)}</b></span>`; }
       if (st.v === 'som' && R.som.length && R.rua) {
         const from = R.inRua.length ? slotOf(R.inRua[0]) : G[R.side][R.rua - 1].head, to = union(R.som.map(slotOf));
         const a = [ctr(from)[0] * VB[0], from[1] * VB[1] + 4], b = [ctr(to)[0] * VB[0], to[1] * VB[1] + 4], my = Math.min(a[1], b[1]) - 34;

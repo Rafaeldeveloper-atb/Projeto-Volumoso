@@ -35,11 +35,11 @@ function sgrid(g) {
 }
 const confBadge = I => I.all.length === 0 ? '' : I.prov === 0 ? '<span class="conf"><i></i>Posições conferidas · folha A3</span>' : I.prov === I.all.length ? '<span class="conf p"><i></i>Posições prováveis (ordem de chegada)</span>' : `<span class="conf p"><i></i>${I.all.length - I.prov} conferidas · ${I.prov} prováveis</span>`;
 function tileHTML(cs, i, kind, I, RMp, extra = '') {
-  if (!cs.length) return `<button type="button" class="tl e" data-add="1" style="--d:${180 + i * 18}ms" aria-label="Vaga livre: stagear aqui"></button>`;
+  if (!cs.length) return `<button type="button" class="tl e" data-add="1" style="--d:${90 + i * 10}ms" aria-label="Vaga livre: stagear aqui"></button>`;
   const c = cs[0], R = RMp.get(c.r[0]), mx = c.r.length > 1;
   const sub = cs.length > 1 ? `<small>×${cs.length}</small>` : !mx && R.N > 1 ? `<small>${nOf(R, c)}/${R.N}</small>` : mx ? '<small>mista</small>' : '';
   const L = lbl(c), sz = L.length > 8 ? ' xxl' : L.length > 6 ? ' xl' : L.length > 4 ? ' lg' : '';
-  return `<button type="button" class="tl${kind === 's' ? ' sm' : ''}${c.conf === 'prov' ? ' pv' : ''}${sz}${extra}" data-code="${esc(c.r[0])}" data-k="${keyOf(c)}" style="--c:${I.color[c.r[0]]};--d:${180 + i * 18}ms" aria-label="${esc(lbl(c))}"><b>${esc(lbl(c))}</b>${sub}</button>`;
+  return `<button type="button" class="tl${kind === 's' ? ' sm' : ''}${c.conf === 'prov' ? ' pv' : ''}${sz}${extra}" data-code="${esc(c.r[0])}" data-k="${keyOf(c)}" style="--c:${I.color[c.r[0]]};--d:${90 + i * 10}ms" aria-label="${esc(lbl(c))}"><b>${esc(lbl(c))}</b>${sub}</button>`;
 }
 function renderPanel() {
   if (st.v === 'home') { setPanel(''); return; }
@@ -47,9 +47,9 @@ function renderPanel() {
   if (st.v === 'side') {
     const t = sideStats(st.side); let li = '';
     for (let r = 1; r <= 7; r++) { const I = ruaInfo(st.side, r);
-      li += `<li><button type="button" class="rr" data-r="${r}" style="--d:${120 + r * 45}ms" aria-label="Rua ${r}"><span class="rn">${r}</span>${miniHTML(I, st.side)}<span class="cnt"><b>${I.all.length}</b><small>${I.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`; }
+      li += `<li><button type="button" class="rr" data-r="${r}" style="--d:${50 + r * 25}ms" aria-label="Rua ${r}"><span class="rn">${r}</span>${miniHTML(I, st.side)}<span class="cnt"><b>${I.all.length}</b><small>${I.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`; }
     const X = xptInfo(st.side);
-    li += `<li><button type="button" class="rr" data-x="1" style="--d:${120 + 8 * 45}ms" aria-label="XPT do ${SIDE[st.side]}"><span class="rn x">XPT</span>${miniX(X, st.side)}<span class="cnt"><b>${X.all.length}</b><small>${X.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`;
+    li += `<li><button type="button" class="rr" data-x="1" style="--d:${50 + 8 * 25}ms" aria-label="XPT do ${SIDE[st.side]}"><span class="rn x">XPT</span>${miniX(X, st.side)}<span class="cnt"><b>${X.all.length}</b><small>${X.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`;
     setPanel(`<div class="stg"><div><span class="plate" style="font-size:30px">${SIDE[st.side]}</span></div>
       <div class="kp"><div><b data-n="${t.arm}">0</b><span>${t.arm === 1 ? 'gaiola' : 'gaiolas'}</span></div><div><b data-n="${t.som}">0</b><span>na sombra</span></div><div><b data-n="${t.free}">0</b><span>vagas livres</span></div></div></div>
       <ol class="rl">${li}</ol>`);
@@ -100,7 +100,7 @@ function renderPanel() {
   if (!list.some(c => c.id === selId)) selId = list[0].id;               // a gaiola escolhida é sempre uma da tela (rua ou sombra)
   const sel = R.arm.find(c => c.id === selId);
   const tag = c => c.rua === 0 ? 'XPT' : c.area === 's' ? 'sombra' : c.area === 'i' ? 'ilhota' : 'fileira';
-  const chain = R.arm.map((c, i) => `${i ? '<i class="lk"></i>' : ''}<button type="button" class="ck${c.area === 's' ? ' s' : c.area === 'i' ? ' i' : ''}${c.id === selId ? ' on' : ''}" data-id="${c.id}" style="--d:${260 + i * 100}ms" aria-label="Gaiola ${i + 1}, ${tag(c)}"><span class="cg">${CAGE}${R.N > 1 ? `<b>${i + 1}</b>` : ''}</span><span>${tag(c)}</span></button>`).join('');
+  const chain = R.arm.map((c, i) => `${i ? '<i class="lk"></i>' : ''}<button type="button" class="ck${c.area === 's' ? ' s' : c.area === 'i' ? ' i' : ''}${c.id === selId ? ' on' : ''}" data-id="${c.id}" style="--d:${130 + i * 55}ms" aria-label="Gaiola ${i + 1}, ${tag(c)}"><span class="cg">${CAGE}${R.N > 1 ? `<b>${i + 1}</b>` : ''}</span><span>${tag(c)}</span></button>`).join('');
   const place = R.rua === 0 ? 'XPT' : list[0].area === 's' ? `Sombra · rua ${R.rua}` : `Rua ${R.rua}`;
   const plates = `<div class="where"><span${st.v === 'som' || (R.rua && list[0].area === 's') ? ' class="y"' : ''}>${st.v === 'som' ? `Sombra · rua ${R.rua}` : place}</span><span>${SIDE[R.side]}</span>${R.N > 1 ? `<span class="y">${list.length} de ${R.N}</span>` : ''}</div>`;
   const mixNote = sel.r.length > 1 ? `<p class="mxn">Gaiola mista: <b>${esc(lbl(sel))}</b></p>` : '';

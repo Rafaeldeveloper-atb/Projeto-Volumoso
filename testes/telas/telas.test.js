@@ -1,7 +1,7 @@
 // Testes de tela com o Playwright e o Google simulado (testes/telas/servidor.js roda o servidor/Codigo.gs de verdade).
 // Um dia de operação: o painel no computador, um coletor Zebra e um celular com câmera, nas etapas stage (QR da gaiola,
 // rota digitada e QR da rua), saída (QR da gaiola e QR da expedição), chegada (corredor, vaga e tela verde) e expedição;
-// tela vermelha, bloqueios, Desfazer, novo dia, CSV, sem internet, resposta perdida, script fora do ar, chave inválida,
+// tela vermelha, bloqueios, Desfazer, novo dia, planilha do Excel, Ordenar por, Chegou com a vaga, Vagas, sem internet, resposta perdida, script fora do ar, chave inválida,
 // troca de chave, dois coletores ao mesmo tempo, site sem o endereço do script e a página de teste.
 // As quatro entradas do bip: leitor (teclado), câmera ao vivo (vídeo falso), foto e digitar.
 // Tira os prints (testes/telas/prints) nos 3 tamanhos: computador 1440×900, coletor 360×640 e celular 412×860.
@@ -64,6 +64,7 @@ function vigiar(nome, pg) {
 
 // ---------- ajudantes ----------
 const txt = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText.trim() : ''; }, sel);
+const texto = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.trim() : ''; }, sel);   // como está escrito (sem as maiúsculas do CSS)
 async function esperar(pg, fn, arg, ms = 10000) {
   try { await pg.waitForFunction(fn, arg, {timeout: ms, polling: 50}); return true; } catch (e) { return false; }
 }
@@ -82,6 +83,21 @@ async function gaiolaNaTela(pn, rota, area) {
   const sem = await pn.screenshot({clip: b, animations: 'disabled'});
   await pn.evaluate(() => { document.querySelector('#cg').style.visibility = ''; });
   return !com.equals(sem);
+}
+// A planilha baixada (.xlsx = zip sem compressão): {arquivo: texto}, e o valor de uma célula de uma aba.
+function lerXlsx(buf) {
+  const arqs = {};
+  for (let p = 0; buf.readUInt32LE(p) === 0x04034b50;) {
+    const tam = buf.readUInt32LE(p + 18), n = buf.readUInt16LE(p + 26), x = buf.readUInt16LE(p + 28), nome = buf.toString('utf8', p + 30, p + 30 + n);
+    arqs[nome] = buf.toString('utf8', p + 30 + n + x, p + 30 + n + x + tam); p += 30 + n + x + tam;
+  }
+  const textos = [...(arqs['xl/sharedStrings.xml'] || '').matchAll(/<si><t[^>]*>([^<]*)<\/t><\/si>/g)].map(m => m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+  const abas = [...(arqs['xl/workbook.xml'] || '').matchAll(/<sheet name="([^"]+)"/g)].map(m => m[1]);
+  const cel = (aba, ref) => {
+    const xml = arqs[`xl/worksheets/sheet${abas.indexOf(aba) + 1}.xml`] || '', m = new RegExp(`<c r="${ref}"[^>]*?( t="s")?><v>([^<]*)</v></c>`).exec(xml);
+    return !m ? '' : m[1] ? textos[+m[2]] : +m[2];
+  };
+  return {arqs, abas, cel};
 }
 async function irPara(pn, hash) { await pn.evaluate(h => { location.hash = h; }, hash); await pn.waitForTimeout(800); }
 
@@ -268,7 +284,20 @@ async function medir(co, pn, noPainel, acao) {
     chk('saída pelo painel de novo', await esperarToast(pn, 'VS2 a caminho da vaga') && await esperarMapa(pn, 2), await txt(pn, '#tmsg'));
     await pn.click('#bExp');
     await pn.click('#expB [data-chegou]');
-    chk('chegada pelo painel', await esperarToast(pn, 'VS2 chegou · 1 de 1'), await txt(pn, '#tmsg'));
+    await pn.waitForSelector('#cheg:not([hidden]) [data-corredor]');
+    t = (await pn.$$eval('#chegB [data-corredor] b', es => es.map(e => e.textContent))).join(' | ');
+    chk('Chegou pergunta a vaga: os quatro corredores', t === '1 a 15 | 16 a 44 | 45 a 54 | 55 a 64', t);
+    chk('confirmar só depois de escolher a vaga', await pn.$eval('#chegB [data-confirmar]', b => b.disabled));
+    await pn.click('#chegB [data-corredor="1"]');
+    t = (await pn.$$eval('#chegB [data-vaga]', es => es.map(e => +e.dataset.vaga))).join();
+    chk('o corredor abre os quadradinhos das vagas 16 a 44', t === Array.from({length: 29}, (_, i) => i + 16).join(), t);
+    await pn.click('#chegB [data-vaga="20"]');
+    chk('vaga escolhida: o botão diz qual', await texto(pn, '#chegB [data-confirmar]') === 'Confirmar · vaga 20', await texto(pn, '#chegB [data-confirmar]'));
+    await pn.waitForTimeout(300);
+    await print(pn, 'x6_chegou_vaga');
+    await pn.click('#chegB [data-confirmar]');
+    chk('chegada pelo painel com a vaga', await esperarToast(pn, 'VS2 chegou na vaga 20 · 1 de 1'), await txt(pn, '#tmsg'));
+    chk('planilha: a vaga da chegada pelo painel', estadoPlanilha().cages.some(c => c.r[0] === 'VS2' && c.st === 'ok' && c.vg === 20), null);
     await pn.keyboard.press('Escape');
 
     // ===================== 6. stage pelo painel =====================
@@ -302,17 +331,22 @@ async function medir(co, pn, noPainel, acao) {
     await print(pn, 'x1_xpt');
     await pn.keyboard.press('Escape');
 
-    // ===================== 9. CSV =====================
+    // ===================== 9. planilha do Excel =====================
     await irPara(pn, '#lado-b');
     await pn.click('#bTudo');
-    await pn.waitForSelector('#tudo:not([hidden]) [data-csv]');
-    const [baixado] = await Promise.all([pn.waitForEvent('download'), pn.click('#tudo [data-csv]')]);
-    const csv = fs.readFileSync(await baixado.path(), 'utf8');
-    chk('CSV: nome com o dia', /^volumoso-\d{4}-\d{2}-\d{2}\.csv$/.test(baixado.suggestedFilename()), baixado.suggestedFilename());
-    chk('CSV: BOM e cabeçalho', csv.startsWith('\uFEFFRota;Lado;Local;Gaiolas no stage;Na sombra;A caminho da vaga;Chegaram na vaga\r\n'), csv.slice(0, 120));
-    chk('CSV: uma linha por rota', ['VS1;Lado B;Rua 3;1;1;0;1', 'VS2;Lado B;Rua 3;0;0;0;1', 'VU1;Lado B;Rua 4;1;0;0;0', 'VU2;Lado B;Rua 4;1;0;0;0']
-      .every(l => csv.includes('\r\n' + l + '\r\n')) && csv.trim().split('\r\n').length === 5, csv);
-    chk('CSV: aviso no painel', await esperarToast(pn, 'CSV baixado: 4 rotas'), await txt(pn, '#tmsg'));
+    await pn.waitForSelector('#tudo:not([hidden]) [data-planilha]');
+    const [baixado] = await Promise.all([pn.waitForEvent('download'), pn.click('#tudo [data-planilha]')]);
+    const xl = lerXlsx(fs.readFileSync(await baixado.path()));
+    chk('planilha: nome com o dia e a hora', /^volumoso-\d{4}-\d{2}-\d{2}-\d{4}\.xlsx$/.test(baixado.suggestedFilename()), baixado.suggestedFilename());
+    chk('planilha: as quatro abas', xl.abas.join() === 'Resumo,Gaiolas,Rotas,Vagas', xl.abas);
+    chk('planilha: título e retrato do sistema', xl.cel('Resumo', 'A1') === 'Volumoso · retrato do sistema' && xl.cel('Resumo', 'A7') === 'A caminho da vaga' && xl.cel('Resumo', 'B8') === 2,
+      [xl.cel('Resumo', 'A1'), xl.cel('Resumo', 'A7'), xl.cel('Resumo', 'B8')]);
+    const linhaRota = n => ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'].map(c => xl.cel('Rotas', c + n)).join(';');
+    t = [2, 3, 4, 5].map(linhaRota);
+    chk('planilha: uma linha por rota, com a vaga', t.join(' | ') === 'VS1;Lado B;Rua 3;1;1;0;1;2;58;Saindo | VS2;Lado B;Rua 3;0;0;0;1;1;20;Completa | VU1;Lado B;Rua 4;1;0;0;0;1;;No stage | VU2;Lado B;Rua 4;1;0;0;0;1;;No stage', t);
+    chk('planilha: as vagas 1 a 64', xl.cel('Vagas', 'A65') === 64 && xl.cel('Vagas', 'C21') === 'VS2' && xl.cel('Vagas', 'C59') === 'VS1', [xl.cel('Vagas', 'C21'), xl.cel('Vagas', 'C59')]);
+    chk('planilha: cabeçalho fixo, filtro e cores', /<pane ySplit="1"/.test(xl.arqs['xl/worksheets/sheet2.xml']) && /<autoFilter ref="A1:M\d+"\/>/.test(xl.arqs['xl/worksheets/sheet2.xml']) && /FF2D3277/.test(xl.arqs['xl/styles.xml']), null);
+    chk('planilha: aviso no painel', await esperarToast(pn, 'Planilha baixada'), await txt(pn, '#tmsg'));
     await pn.keyboard.press('Escape');
 
     // ===================== 10. novo dia =====================
@@ -354,26 +388,75 @@ async function medir(co, pn, noPainel, acao) {
     bipeDireto('stage', {raw: 'VJ6', gaiola: QRG(332), zona: RUA6B, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vj-332'});
     chk('cinco gaiolas a caminho no selo da Expedição', await esperar(pn, () => document.querySelector('#expN').textContent === '5'), await txt(pn, '#expN'));
     await pn.click('#bExp');
-    await pn.waitForSelector('#expB [data-fam]');
-    const botoesExp = async sel => (await pn.$$eval(sel, es => es.map(e => e.textContent))).join(' | ');
-    t = await botoesExp('#expB [data-fam]');
-    chk('Expedição: filtro por letra, sem número que pareça rota', t === 'Todas | VJ | VS', t);
+    await pn.waitForSelector('#expB [data-menu]');
+    const emOrdem = l => l.join() === l.slice().sort((x, y) => x.localeCompare(y, 'pt', {numeric: true})).join();
     t = (await pn.$$eval('#expB .fh', es => es.map(e => e.textContent))).join(' ');
-    chk('Expedição: em "Todas", um título por letra nas duas listas', t === 'VJ VS VJ VS', t);
+    chk('Expedição em ordem de rota: um título por letra nas duas listas', t === 'VJ VS VJ VS', t);
     t = await pn.$$eval('#expB .xa .xrr', es => es.map(e => e.textContent));
-    chk('Expedição: a caminho em ordem de rota', t.length === 5 && t.join() === t.slice().sort((a, b) => a.localeCompare(b, 'pt', {numeric: true})).join() && t.slice(0, 2).join() === 'VJ1,VJ6', t);
-    await pn.click('#expB [data-fam="VJ"]');
-    t = await botoesExp('#expB [data-rota]');
-    chk('filtrar VJ: aparecem as rotas VJ, em ordem', t === 'Todas VJ | VJ1 | VJ6', t);
-    t = (await pn.$$eval('#expB .xa .xrr', es => es.map(e => e.textContent))).join(' ');
-    chk('filtrar VJ mostra só VJ', t === 'VJ1 VJ6' && (await pn.$$eval('#expB .xr', es => es.map(e => e.dataset.code))).join() === 'VJ1,VJ6', t);
-    await pn.click('#expB [data-rota="VJ6"]');
-    t = await txt(pn, '#expB');
-    chk('filtrar VJ6: a gaiola a caminho e a que ainda está no stage', (await pn.$$eval('#expB .xa .xrr', es => es.map(e => e.textContent))).join() === 'VJ6'
-      && (await pn.$$eval('#expB .xr', es => es.map(e => e.dataset.code))).join() === 'VJ6' && t.includes('1 a caminho · 1 no stage: Rua 6 · Lado B'), t);
-    await pn.waitForTimeout(500);
-    await print(pn, 'x5_expedicao_filtro');
+    chk('Expedição: a caminho em ordem de rota', t.length === 5 && emOrdem(t) && t.slice(0, 2).join() === 'VJ1,VJ6', t);
+    await pn.click('#expB [data-menu]');
+    t = (await pn.$$eval('#expB .om [data-ord] span', es => es.map(e => e.textContent))).join(' | ');
+    chk('Ordenar por: as ordens e as letras que estão a caminho', t === 'Rota (A → Z) | Saída mais recente | Saída mais antiga | VJ | VS', t);
+    await pn.waitForTimeout(300);
+    await print(pn, 'x5_expedicao_ordenar');
+    await pn.click('#expB [data-ord="L:VS"]');
+    t = await pn.$$eval('#expB .xa .xrr', es => es.map(e => e.textContent));
+    chk('ordenar por VS: as VS primeiro, em ordem, e as outras depois', t.length === 5 && t.slice(0, 3).every(x => x.startsWith('VS')) && emOrdem(t.slice(0, 3)) && t.slice(3).join() === 'VJ1,VJ6', t);
+    t = (await pn.$$eval('#expB .fh', es => es.map(e => e.textContent))).join(' | ');
+    chk('títulos: VS primeiro e depois as outras rotas', t.startsWith('VS · 3 | Outras rotas · 2') && await txt(pn, '#expB .ob b') === 'VS', t);
+    await pn.click('#expB [data-menu]'); await pn.click('#expB [data-ord="recente"]');
+    t = await pn.$$eval('#expB .xa .xrr', es => es.map(e => e.textContent));
+    chk('saída mais recente primeiro', t[0] === 'VJ1' && t.length === 5, t);
+    await pn.click('#expB [data-menu]'); await pn.click('#expB [data-ord="rota"]');
+    // Chegou com a vaga, a vaga sugerida e o aviso de engano
+    const chegou = async rota => {
+      const id = await pn.evaluate(x => S.cages.concat(SEM).find(c => c.st === 'cam' && c.r[0] === x).id, rota);
+      await pn.click(`#expB [data-chegou="${id}"]`); await pn.waitForSelector('#cheg:not([hidden]) [data-confirmar]');
+    };
+    await chegou('VJ6');
+    await pn.click('#chegB [data-corredor="2"]'); await pn.click('#chegB [data-vaga="50"]'); await pn.click('#chegB [data-confirmar]');
+    chk('VJ6 chegou na vaga 50', await esperarToast(pn, 'VJ6 chegou na vaga 50'), await txt(pn, '#tmsg'));
+    bipeDireto('saida', {gaiola: QRG(332), expedicao: EXPED, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vjs-332'});
+    chk('a outra VJ6 sai do stage e aparece a caminho', await esperar(pn, () => S.cages.some(c => c.st === 'cam' && c.r[0] === 'VJ6')), null);
+    await chegou('VJ6');
+    chk('rota que já chegou: a vaga vem marcada, é só confirmar', await texto(pn, '#chegB [data-confirmar]') === 'Confirmar · vaga 50' && (await txt(pn, '#chegB .dica')).includes('vaga 50'), await txt(pn, '#chegB'));
+    await pn.click('#chegB [data-confirmar]');
+    chk('VJ6: 2 de 2 na vaga 50', await esperarToast(pn, 'VJ6 chegou na vaga 50 · 2 de 2'), await txt(pn, '#tmsg'));
+    await chegou('VJ1');
+    await pn.click('#chegB [data-corredor="2"]'); await pn.click('#chegB [data-vaga="50"]');
+    chk('vaga com outra rota: avisa antes de confirmar', await txt(pn, '#chegB .warn') === 'A vaga 50 já tem VJ6.' && (await texto(pn, '#chegB [data-confirmar]')).startsWith('Confirmar mesmo assim'), await txt(pn, '#chegB'));
+    await pn.keyboard.type('51');                                        // no computador, dá para digitar o número da vaga
+    chk('digitar 51 escolhe a vaga 51, sem aviso', await texto(pn, '#chegB [data-confirmar]') === 'Confirmar · vaga 51' && !(await pn.$('#chegB .warn')), await txt(pn, '#chegB'));
+    await pn.keyboard.press('Enter');
+    chk('VJ1 chegou na vaga 51 (Enter confirma)', await esperarToast(pn, 'VJ1 chegou na vaga 51'), await txt(pn, '#tmsg'));
     await pn.keyboard.press('Escape');
+    // Vagas: a planilha ao vivo das 64 vagas
+    await pn.click('#bVag');
+    await pn.waitForSelector('#vagas:not([hidden]) .vc');
+    const ocupadas = () => pn.$eval('#vagB', e => [...e.querySelectorAll('.vc:not(.livre)')].map(x => x.querySelector('b').textContent + ':' + [...x.querySelectorAll('.vrc')].map(y => y.textContent).join('+')).join(' '));
+    chk('Vagas: as 64 vagas nos quatro corredores', await pn.$$eval('#vagB .vc', es => es.length) === 64, null);
+    t = await ocupadas();
+    chk('Vagas: cada vaga com a rota que chegou', t === '50:VJ6 51:VJ1', t);
+    bipeDireto('chegada', {gaiola: QRG(300), vaga: 3, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vg-300'});
+    chk('Vagas ao vivo: a chegada do coletor aparece sozinha', await esperar(pn, () => [...document.querySelectorAll('#vagB .vc:not(.livre) b')].some(b => b.textContent === '3')), await ocupadas());
+    bipeDireto('saida', {gaiola: QRG(320), expedicao: EXPED, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vs1-320'});
+    chk('Vagas: a outra VS1 a caminho aparece na vaga 3, com o Chegou', await esperar(pn, () => /1 a caminho · Chegou/.test(document.querySelector('#vagB').innerText)), await txt(pn, '#vagB'));
+    await pn.click('#vagB [data-corr="0"]');
+    chk('corredor 1 a 15: só as vagas dele', await pn.$$eval('#vagB .vc', es => es.length) === 15, null);
+    await pn.waitForTimeout(300);
+    await print(pn, 'x7_vagas');
+    const [planilha2] = await Promise.all([pn.waitForEvent('download'), pn.click('#vagB [data-planilha]')]);
+    const xl2 = lerXlsx(fs.readFileSync(await planilha2.path()));
+    chk('planilha das Vagas: vaga 50 com a VJ6 e 2 gaiolas, vaga 3 com 1 a caminho', xl2.cel('Vagas', 'C51') === 'VJ6' && xl2.cel('Vagas', 'D51') === 2 && xl2.cel('Vagas', 'F4') === 1,
+      [xl2.cel('Vagas', 'C51'), xl2.cel('Vagas', 'D51'), xl2.cel('Vagas', 'F4')]);
+    await pn.keyboard.press('Escape');
+    // coletor: a VS1 já tem vaga hoje, então o "chegou?" já oferece a vaga 3
+    await co.click('[data-mode=chegada]');
+    await bipar(co, QRG(320), '#body .ask');
+    chk('coletor: rota que já chegou oferece a vaga direto', await esperar(co, () => !!document.querySelector('#body [data-vaga="3"]')), await txt(co, '#body'));
+    await co.click('#body [data-vaga="3"]');
+    chk('coletor: um toque e a tela verde', await esperar(co, () => { const e = document.querySelector('#body .res.verde .dest'); return !!e && e.textContent === 'Na vaga 3 · expedida'; }), await txt(co, '#body'));
+    await co.click('[data-mode=stage]');
     // sombra do Lado A nas ruas 1 e 2 (onde a parede da doca encosta): a gaiola aparece e o foco abre ali
     for (const [x, rota, zona] of [[340, 'VK1', RUA1A], [341, 'VK1', RUA1A], [342, 'VK1', RUA1A], [343, 'VW3', RUA2A], [344, 'VW3', RUA2A]]) {
       r = bipeDireto('stage', {raw: rota, gaiola: QRG(x), zona, dev: devCo, nome: nomeCo, origem: 'coletor', uid: `vk-${x}`});
@@ -406,7 +489,10 @@ async function medir(co, pn, noPainel, acao) {
     await pn.click('#bExp');
     await pn.waitForSelector('#expB [data-chegou]');
     await pn.dblclick('#expB [data-chegou]');
-    chk('duplo clique em Chegou: só uma gaiola chega', await esperar(pn, n => +document.querySelector('#expN').textContent === n - 1, camAntes)
+    chk('duplo clique em Chegou: a janela abre uma vez', await esperar(pn, () => !document.querySelector('#cheg').hidden), null);
+    await pn.click('#chegB [data-corredor="0"]'); await pn.click('#chegB [data-vaga="7"]');
+    await pn.dblclick('#chegB [data-confirmar]');
+    chk('duplo clique em Confirmar: só uma gaiola chega', await esperar(pn, n => +document.querySelector('#expN').textContent === n - 1, camAntes)
       && (await pn.waitForTimeout(2500), +(await txt(pn, '#expN')) === camAntes - 1), [camAntes, await txt(pn, '#expN')]);
     await pn.keyboard.press('Escape');
     await pn.click('#bLive');
