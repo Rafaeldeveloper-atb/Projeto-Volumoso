@@ -60,7 +60,7 @@ function drawExped() {
   const cartao = (R, i, lista, k) => {
     const p = progressoDe(R), comecou = R.exp || R.cam.length, pi = comecou ? piscar(p.faltam) : {c: '', s: ''}, feita = !p.faltam && R.exp;
     const partes = [R.cam.length ? `${R.cam.length} a caminho` : '', R.N ? `${R.N} no stage (${lugares(R)})` : ''].filter(Boolean).join(' · ');
-    const texto = feita ? `Concluída: ${p.total === 1 ? `a gaiola da ${R.code}` : `todas as ${p.total} gaiolas da ${R.code}`} ${R.vagas.length === 1 ? `${p.total === 1 ? 'está' : 'estão'} na vaga ${R.vagas[0]}` : R.vagas.length ? `chegaram (vagas ${vagas(R).join(', ')})` : p.total === 1 ? 'chegou' : 'chegaram'}.`
+    const texto = feita ? gaiolasProntas(R.code, p.total, R.vagas)
       : comecou ? `${p.faltam === 1 ? 'Falta 1 gaiola' : `Faltam ${p.faltam} gaiolas`}: ${partes}` : partes;
     return `${titulo(R.code, i && lista[i - 1].code)}<button type="button" class="xr${L && familia(R.code) === L ? ' hl' : ''}${feita ? ' feita' : ''}" data-code="${esc(R.code)}" style="--d:${Math.min(k, 12) * 14}ms"><span class="xc${pi.c}${feita ? ' ok' : ''}" style="${pi.s}">${feita ? CHECK : ''}${esc(R.code)}</span><span class="xw">${R.rua ? 'Rua ' + R.rua : 'XPT'} · ${SIDE[R.side] || ''}${R.vagas.length ? ` · <b>→ ${destino(R)}</b>` : ''}</span><span class="xn"><b>${R.exp}</b>de ${p.total}</span>${barra(R, p.total)}<span class="xf${feita ? ' ok' : comecou && p.faltam ? ' falta' : ''}">${esc(texto)}</span></button>`;
   };
@@ -71,7 +71,7 @@ function drawExped() {
   if (L) h += `<h4 class="fh hl">${esc(L)} · ${camA.length}</h4>`;
   h += todasCam.length ? grupo(camA, camB, linha) : '<p class="empty">Nenhuma gaiola a caminho agora. Quando o expedidor bipar a saída, ela aparece aqui.</p>';
   h += `<div class="tabs" role="group" aria-label="Rotas">${[['and', 'Em andamento'], ['todas', 'Todas as rotas']].map(([k, t]) => `<button type="button" data-xtab="${k}" aria-pressed="${expTab === k}">${t}</button>`).join('')}</div>`;
-  h += `<div class="xleg"><span style="--c:var(--ok)">chegou na vaga</span><span style="--c:var(--haz)">a caminho</span><span style="--c:#9EA6BB">no stage</span><span class="pl">rota piscando: faltam gaiolas para chegar</span></div><div style="height:10px"></div>`;
+  h += `<div class="xleg"><span style="--c:var(--ok)">chegou na vaga</span><span style="--c:var(--haz)">a caminho</span><span style="--c:#9EA6BB">no stage</span></div><div style="height:10px"></div>`;
   if (L && rA.length) h += `<h4 class="fh hl">${esc(L)} · ${rA.length}</h4>`;
   h += rotas.length ? grupo(rA, rB, cartao) : `<p class="empty">${expTab === 'and' ? 'Nenhuma rota em andamento ainda.' : 'Nenhuma rota no sistema hoje.'}</p>`;
   $('#expB').innerHTML = h;

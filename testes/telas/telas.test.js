@@ -442,7 +442,8 @@ async function medir(co, pn, noPainel, acao) {
     await chegou('VJ6');
     chk('rota que já chegou: a vaga vem marcada, é só confirmar', await texto(pn, '#chegB [data-confirmar]') === 'Confirmar · vaga 50' && (await txt(pn, '#chegB .dica')).includes('vaga 50'), await txt(pn, '#chegB'));
     await pn.click('#chegB [data-confirmar]');
-    chk('VJ6: 2 de 2 na vaga 50', await esperarToast(pn, 'VJ6 chegou na vaga 50 · 2 de 2'), await txt(pn, '#tmsg'));
+    chk('VJ6: 2 de 2 na vaga 50, e o script diz que as gaiolas do volumoso estão lá', await esperarToast(pn, 'VJ6 chegou na vaga 50 · 2 de 2 · as gaiolas VJ6 do volumoso estão na vaga 50'), await txt(pn, '#tmsg'));
+    chk('Expedição: a legenda não tem texto de piscada', !(await txt(pn, '#expB .xleg')).includes('piscando'), await txt(pn, '#expB .xleg'));
     await chegou('VJ1');
     await pn.click('#chegB [data-corredor="2"]'); await pn.click('#chegB [data-vaga="50"]');
     chk('vaga com outra rota: avisa antes de confirmar', await txt(pn, '#chegB .warn') === 'A vaga 50 já tem VJ6.' && (await texto(pn, '#chegB [data-confirmar]')).startsWith('Confirmar mesmo assim'), await txt(pn, '#chegB'));
@@ -465,9 +466,9 @@ async function medir(co, pn, noPainel, acao) {
     const cartaoVaga = v => pn.evaluate(n => { const c = [...document.querySelectorAll('#vagB .vc')].find(x => x.querySelector('b').textContent === String(n));
       return c ? {cls: c.className, nota: [...c.querySelectorAll('.vn')].map(x => x.textContent).join(' | ')} : null; }, v);
     let cv = await cartaoVaga(50);
-    chk('vaga 50 concluída: todas as gaiolas da VJ6 estão nela', /\bfeita\b/.test(cv.cls) && cv.nota === 'Concluída: todas as 2 gaiolas da VJ6 estão na vaga 50.', cv);
+    chk('vaga 50: as gaiolas VJ6 do volumoso estão nela', /\bfeita\b/.test(cv.cls) && cv.nota === 'As gaiolas VJ6 do volumoso estão na vaga 50.', cv);
     cv = await cartaoVaga(51);
-    chk('vaga 51: a gaiola única da VJ1', /\bfeita\b/.test(cv.cls) && cv.nota === 'Concluída: a gaiola da VJ1 está na vaga 51.', cv);
+    chk('vaga 51: a gaiola única da VJ1', /\bfeita\b/.test(cv.cls) && cv.nota === 'A gaiola VJ1 do volumoso está na vaga 51.', cv);
     bipeDireto('chegada', {gaiola: QRG(300), vaga: 3, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vg-300'});
     chk('Vagas ao vivo: a chegada do coletor aparece sozinha', await esperar(pn, () => [...document.querySelectorAll('#vagB .vc:not(.livre) b')].some(b => b.textContent === '3')), await ocupadas());
     bipeDireto('saida', {gaiola: QRG(320), expedicao: EXPED, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vs1-320'});

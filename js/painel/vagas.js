@@ -97,8 +97,7 @@ function drawVagas() {
     const linhas = [...rs].sort((a, b) => byCode(a[0], b[0])).map(([r, x]) => {
       const R = RMp.get(r), p = R ? progressoDe(R) : {total: x.n, chegaram: x.n, faltam: 0}, pi = piscar(p.faltam), vindo = primeiroDe(r), feita = !p.faltam;
       falta = Math.max(falta, p.faltam);
-      const outras = R && R.vagas.length > 1 ? R.vagas.slice().sort((a, b) => a - b) : null;
-      const nota = feita ? `Concluída: ${p.total === 1 ? `a gaiola da ${r}` : `todas as ${p.total} gaiolas da ${r}`} ${outras ? `chegaram (vagas ${outras.join(', ')})` : `${p.total === 1 ? 'está' : 'estão'} na vaga ${v}`}.`
+      const nota = feita ? gaiolasProntas(r, p.total, R ? R.vagas : [v])
         : p.faltam === 1 ? 'Falta 1 gaiola' : `Faltam ${p.faltam} gaiolas`;
       return `<div class="vr"><span class="vrc${pi.c}${feita ? ' ok' : ''}" style="${pi.s}">${feita ? CHECK : ''}${esc(r)}</span><span>${p.chegaram} de ${p.total} ${p.chegaram === 1 ? 'chegou' : 'chegaram'} · ${ha(x.t)}</span><p class="vn${feita ? ' ok' : ''}">${esc(nota)}</p>${vindo.length ? `<button type="button" data-chegou="${vindo[0].id}" data-vaga="${v}">${vindo.length} a caminho · Chegou</button>` : ''}</div>`;
     }).join('');

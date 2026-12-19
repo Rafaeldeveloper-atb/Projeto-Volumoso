@@ -56,6 +56,12 @@ const progressoDe = R => { const total = R.N + R.cam.length + R.exp; return {tot
 const RITMO = {3: 900, 2: 1200, 1: 1800};
 const piscar = faltam => { const k = Math.min(3, faltam); return faltam > 0 ? {c: ` pisca f${k}`, s: `--pd:-${Date.now() % RITMO[k]}ms`} : {c: '', s: ''}; };
 const gaiolasTxt = n => `${n} ${n === 1 ? 'gaiola' : 'gaiolas'}`;
+/** Todas as gaiolas do volumoso da rota chegaram: "As gaiolas VS1 do volumoso estão na vaga 3." (igual à do script, gaiolasProntas). */
+function gaiolasProntas(code, total, vagas) {
+  const vs = vagas.slice().sort((a, b) => a - b), um = total === 1;
+  const onde = vs.length > 1 ? `nas vagas ${vs.slice(0, -1).join(', ')} e ${vs[vs.length - 1]}` : vs.length ? `na vaga ${vs[0]}` : '';
+  return `${um ? 'A gaiola' : 'As gaiolas'} ${code} do volumoso ${onde ? `${um ? 'está' : 'estão'} ${onde}` : um ? 'chegou' : 'chegaram'}.`;
+}
 
 /** Gaiolas fora do lugar: stageadas numa rua (com a confirmação do alerta) quando a mesma rota, ou a mesma letra, já estava
  *  em outra rua. id → {texto, casa}: a casa é a primeira gaiola stageada da rota ou da letra. O XPT fica de fora. */

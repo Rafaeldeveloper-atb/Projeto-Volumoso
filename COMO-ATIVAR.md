@@ -76,7 +76,7 @@ Como fica o trabalho:
 - **Vagas:** o botão **Vagas**, no alto do painel, abre as 64 vagas por corredor, ao vivo: que rota chegou em cada vaga, quantas gaiolas e quantas ainda estão a caminho.
 - **QR errado:** no primeiro bip só vale o QR da gaiola. Se vier outra coisa, a tela fica vermelha ("Você bipou um Stage Zone" ou "Bipe o QR da gaiola") e nada é gravado.
 - **Rota em outra rua:** se a rota (ou a letra dela) já está em outra rua, aparece uma **tela de alerta** laranja, no coletor e no painel. O botão em destaque é o "não" (levar para a rua certa). Se mesmo assim guardar ali, a gaiola fica com um **contorno laranja** no mapa e um aviso no painel da rua, dizendo onde a rota está.
-- **Faltam gaiolas:** enquanto uma rota está saindo, ela pisca em amarelo na Expedição e na vaga de destino (nas Vagas), com "Faltam 3 gaiolas". A piscada fica mais lenta quando falta 1. Quando a última chega, aparece "Concluída: todas as gaiolas da VC4 estão na vaga 24".
+- **Faltam gaiolas:** enquanto uma rota está saindo, ela pisca em amarelo na Expedição e na vaga de destino (nas Vagas), com "Faltam 3 gaiolas". A piscada fica mais lenta quando falta 1. Quando a última chega, para de piscar, fica verde e aparece "As gaiolas VC4 do volumoso estão na vaga 24" (a rota pode ter carga de outros setores: o sistema fala só das gaiolas do volumoso).
 
 ## No dia a dia
 

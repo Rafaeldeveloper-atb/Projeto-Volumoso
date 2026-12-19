@@ -59,7 +59,7 @@ const vx = r.cage;
 
 // ---------- chegada na vaga (baixa) ----------
 r = che('VC5'); chk('chegada 1 de 2', r.status === 'ok' && r.msg === 'VC5 chegou · 1 de 2' && r.detalhe.includes('1 a caminho'), r);
-r = che('VC5'); chk('chegada 2 de 2', r.msg === 'VC5 chegou · 2 de 2' && r.detalhe === 'rota completa no sistema', r);
+r = che('VC5'); chk('chegada 2 de 2: as gaiolas do volumoso da rota chegaram', r.msg === 'VC5 chegou · 2 de 2' && r.detalhe === 'as gaiolas VC5 do volumoso chegaram', r);
 r = che('VC6'); chk('chegada sem saída', r.status === 'ok' && r.semSaida && r.detalhe === 'sem bip de saída', r);
 r = che('ZZ9'); chk('chegada desconhecida pergunta', r.status === 'confirmar' && r.motivo === 'sem-stage', r);
 r = che('ZZ9', {confirmar: true}); chk('chegada desconhecida registrada', r.status === 'ok' && r.detalhe === 'não estava no sistema', r);

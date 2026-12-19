@@ -21,7 +21,7 @@
  *   Arquivo eventos  idem, para os bips
  *   Sistema          uso interno (fica oculta); não edite
  */
-var VERSAO = '3.5';
+var VERSAO = '3.6';
 
 // Endereço do site no GitHub Pages. Serve só para escrever o link do painel na aba "Painel".
 var SITE = 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/';
@@ -461,9 +461,18 @@ function marcarChegada(S, d, c, rota, semSaida, vaga) {
   var msg = L + ' chegou' + (vaga ? ' na vaga ' + vaga : '') + ' · ' + p.chegou + ' de ' + p.total;
   var det = c.area === 'n' ? 'não estava no sistema' : semSaida ? 'sem bip de saída' : p.faltam.length || p.caminho
     ? 'falta ' + (p.stage + p.caminho) + ': ' + p.faltam.map(function (f) { return f.onde + (f.n > 1 ? ' (' + f.n + ')' : ''); }).concat(p.caminho ? [p.caminho + ' a caminho'] : []).join(' · ')
-    : 'rota completa no sistema';
+    : gaiolasProntas(S, rota, p.total);
   return {status: 'ok', msg: msg, detalhe: det, cage: c, rota: rota, resumo: p, semSaida: semSaida,
           _mud: [c], _ev: evento('chegada', d, {ids: [c.id], antes: [{id: c.id, st: antes, depois: 'ok'}], msg: msg, detalhe: det, rotas: c.r, onde: de, g: c.g})};
+}
+
+/** Todas as gaiolas do volumoso da rota chegaram: "as gaiolas VS1 do volumoso estão na vaga 3" (a rota pode ter carga de outros setores). */
+function gaiolasProntas(S, rota, total) {
+  var vs = [];
+  S.cages.forEach(function (x) { if (x.st === 'ok' && x.vg && x.r.indexOf(rota) >= 0 && vs.indexOf(x.vg) < 0) vs.push(x.vg); });
+  vs.sort(function (a, b) { return a - b; });
+  var um = total === 1, ondeV = vs.length > 1 ? 'nas vagas ' + vs.slice(0, -1).join(', ') + ' e ' + vs[vs.length - 1] : vs.length ? 'na vaga ' + vs[0] : '';
+  return (um ? 'a gaiola ' : 'as gaiolas ') + rota + ' do volumoso ' + (ondeV ? (um ? 'está ' : 'estão ') + ondeV : um ? 'chegou' : 'chegaram');
 }
 
 function motorDesfazer(S, d) {
