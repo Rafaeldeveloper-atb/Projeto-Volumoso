@@ -263,7 +263,7 @@ async function medir(co, pn, noPainel, acao) {
     await pn.click('#bExp');
     await pn.waitForSelector('#expB .xr');
     t = await txt(pn, '#expB');
-    chk('expedição mostra o que falta', t.includes('VS1') && t.includes('1 no stage: Sombra da rua 3'), t);
+    chk('expedição mostra o que falta', t.includes('VS1') && t.includes('Falta 1 gaiola: 1 no stage (Sombra da rua 3 · Lado B)'), t);
     await pn.waitForTimeout(700);
     await print(pn, 'g8_expedicao');
     await pn.click('#expB .xr[data-code="VS1"]');
@@ -309,6 +309,24 @@ async function medir(co, pn, noPainel, acao) {
     await pn.fill('#s2q', 'VU2'); await pn.keyboard.press('Enter');
     chk('stage pelo painel: a gaiola cai na hora', await esperarToast(pn, 'VU2 → Rua 4', 1500) && await esperarMapa(pn, 3), await txt(pn, '#tmsg'));
     chk('e o script confirma o lugar', await esperarToast(pn, 'VU2 → Rua 4 · Lado B · fileira de cima, posição 2 a partir da esteira'), await txt(pn, '#tmsg'));
+    // rota que já está em outra rua: tela de alerta; stageada mesmo assim, a gaiola ganha o contorno laranja
+    await pn.click('[data-stage="r"]');
+    await pn.waitForSelector('#stg:not([hidden]) #s2q');
+    await pn.fill('#s2q', 'VS1'); await pn.keyboard.press('Enter');
+    chk('painel: rota em outra rua abre a tela de alerta, com o "não" marcado', await esperar(pn, () => !document.querySelector('#alerta').hidden) && await texto(pn, '#alT') === 'Essa rota já está em outra rua'
+      && (await texto(pn, '#alM')).startsWith('VS1 já está na Sombra da rua 3 · Lado B') && await esperar(pn, () => document.activeElement.hasAttribute('data-nao')), [await texto(pn, '#alT'), await texto(pn, '#alM')]);
+    await pn.waitForTimeout(450);
+    await print(pn, 'x8_alerta_painel');
+    await pn.click('#alB [data-sim]');
+    chk('stagear mesmo assim: a VS1 cai na rua 4', await esperarToast(pn, 'VS1 → Rua 4'), await txt(pn, '#tmsg'));
+    chk('a gaiola fora do lugar ganha o contorno laranja no mapa', await esperar(pn, () => document.querySelectorAll('#ov .anel').length === 1), await pn.$$eval('#ov .anel', es => es.length));
+    chk('e o aviso no painel da rua', (await txt(pn, '.panel .dg')).includes('VS1 fora do lugar: A VS1 já está na Rua 3 · Lado B. Leve para lá.'), await txt(pn, '.panel .dg'));
+    chk('o quadradinho dela fica na grade, do tamanho dos outros, com o contorno laranja', await pn.evaluate(() => { const f = document.querySelector('.panel .tl.fora'), o = document.querySelector('.panel .rg .tl:not(.fora)');
+      return !!f && !!o && getComputedStyle(f).position !== 'absolute' && Math.abs(f.getBoundingClientRect().width - o.getBoundingClientRect().width) < 1 && getComputedStyle(f).outlineColor === 'rgb(255, 122, 0)'; }), null);
+    await pn.waitForTimeout(500);
+    await print(pn, 'x9_fora_do_lugar');
+    await pn.click('#tact');
+    chk('Desfazer tira a gaiola e o contorno', await esperarToast(pn, 'Desfeito') && await esperar(pn, () => !document.querySelector('#ov .anel')), await txt(pn, '#tmsg'));
 
     // ===================== 7. conectar coletor (logo depois do stage pelo painel, como na foto aprovada) =====================
     await pn.click('#bLive');
@@ -396,7 +414,7 @@ async function medir(co, pn, noPainel, acao) {
     chk('Expedição: a caminho em ordem de rota', t.length === 5 && emOrdem(t) && t.slice(0, 2).join() === 'VJ1,VJ6', t);
     await pn.click('#expB [data-menu]');
     t = (await pn.$$eval('#expB .om [data-ord] span', es => es.map(e => e.textContent))).join(' | ');
-    chk('Ordenar por: as ordens e as letras que estão a caminho', t === 'Rota (A → Z) | Saída mais recente | Saída mais antiga | VJ | VS', t);
+    chk('Ordenar por: as ordens e as letras que estão a caminho', t === 'Rota (A → Z) | Saída mais recente | Saída mais antiga | Vaga de destino (1 → 64) | Falta menos para completar | VJ | VS', t);
     await pn.waitForTimeout(300);
     await print(pn, 'x5_expedicao_ordenar');
     await pn.click('#expB [data-ord="L:VS"]');
@@ -416,6 +434,9 @@ async function medir(co, pn, noPainel, acao) {
     await chegou('VJ6');
     await pn.click('#chegB [data-corredor="2"]'); await pn.click('#chegB [data-vaga="50"]'); await pn.click('#chegB [data-confirmar]');
     chk('VJ6 chegou na vaga 50', await esperarToast(pn, 'VJ6 chegou na vaga 50'), await txt(pn, '#tmsg'));
+    chk('Expedição: VJ6 em andamento pisca devagar (falta 1) e diz o que falta', await esperar(pn, () => { const c = document.querySelector('#expB .xr[data-code="VJ6"]');
+      return !!c && c.querySelector('.xc').classList.contains('pisca') && c.querySelector('.xc').classList.contains('f1') && c.querySelector('.xf').textContent === 'Falta 1 gaiola: 1 no stage (Rua 6 · Lado B)'
+        && c.querySelectorAll('.segs i.k').length === 1 && c.querySelectorAll('.segs i.s').length === 1 && c.querySelector('.xw').textContent.includes('→ vaga 50'); }), await txt(pn, '#expB .xr[data-code="VJ6"]'));
     bipeDireto('saida', {gaiola: QRG(332), expedicao: EXPED, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vjs-332'});
     chk('a outra VJ6 sai do stage e aparece a caminho', await esperar(pn, () => S.cages.some(c => c.st === 'cam' && c.r[0] === 'VJ6')), null);
     await chegou('VJ6');
@@ -429,6 +450,10 @@ async function medir(co, pn, noPainel, acao) {
     chk('digitar 51 escolhe a vaga 51, sem aviso', await texto(pn, '#chegB [data-confirmar]') === 'Confirmar · vaga 51' && !(await pn.$('#chegB .warn')), await txt(pn, '#chegB'));
     await pn.keyboard.press('Enter');
     chk('VJ1 chegou na vaga 51 (Enter confirma)', await esperarToast(pn, 'VJ1 chegou na vaga 51'), await txt(pn, '#tmsg'));
+    await pn.click('#expB [data-menu]'); await pn.click('#expB [data-ord="vaga"]');
+    t = (await pn.$$eval('#expB .fh', es => es.map(e => e.textContent))).join(' | ');
+    chk('ordenar pela vaga de destino: títulos por vaga', t.includes('Vaga ainda não definida') && await txt(pn, '#expB .ob b') === 'Vaga de destino (1 → 64)', t);
+    await pn.click('#expB [data-menu]'); await pn.click('#expB [data-ord="rota"]');
     await pn.keyboard.press('Escape');
     // Vagas: a planilha ao vivo das 64 vagas
     await pn.click('#bVag');
@@ -437,10 +462,18 @@ async function medir(co, pn, noPainel, acao) {
     chk('Vagas: as 64 vagas nos quatro corredores', await pn.$$eval('#vagB .vc', es => es.length) === 64, null);
     t = await ocupadas();
     chk('Vagas: cada vaga com a rota que chegou', t === '50:VJ6 51:VJ1', t);
+    const cartaoVaga = v => pn.evaluate(n => { const c = [...document.querySelectorAll('#vagB .vc')].find(x => x.querySelector('b').textContent === String(n));
+      return c ? {cls: c.className, nota: [...c.querySelectorAll('.vn')].map(x => x.textContent).join(' | ')} : null; }, v);
+    let cv = await cartaoVaga(50);
+    chk('vaga 50 concluída: todas as gaiolas da VJ6 estão nela', /\bfeita\b/.test(cv.cls) && cv.nota === 'Concluída: todas as 2 gaiolas da VJ6 estão na vaga 50.', cv);
+    cv = await cartaoVaga(51);
+    chk('vaga 51: a gaiola única da VJ1', /\bfeita\b/.test(cv.cls) && cv.nota === 'Concluída: a gaiola da VJ1 está na vaga 51.', cv);
     bipeDireto('chegada', {gaiola: QRG(300), vaga: 3, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vg-300'});
     chk('Vagas ao vivo: a chegada do coletor aparece sozinha', await esperar(pn, () => [...document.querySelectorAll('#vagB .vc:not(.livre) b')].some(b => b.textContent === '3')), await ocupadas());
     bipeDireto('saida', {gaiola: QRG(320), expedicao: EXPED, dev: devCo, nome: nomeCo, origem: 'coletor', uid: 'vs1-320'});
     chk('Vagas: a outra VS1 a caminho aparece na vaga 3, com o Chegou', await esperar(pn, () => /1 a caminho · Chegou/.test(document.querySelector('#vagB').innerText)), await txt(pn, '#vagB'));
+    cv = await cartaoVaga(3);
+    chk('vaga 3 pisca devagar: falta 1 gaiola da VS1', /\bfalta\b/.test(cv.cls) && /\bpisca\b/.test(cv.cls) && /\bf1\b/.test(cv.cls) && cv.nota === 'Falta 1 gaiola', cv);
     await pn.click('#vagB [data-corr="0"]');
     chk('corredor 1 a 15: só as vagas dele', await pn.$$eval('#vagB .vc', es => es.length) === 15, null);
     await pn.waitForTimeout(300);
@@ -555,8 +588,12 @@ async function medir(co, pn, noPainel, acao) {
     chk('bip duplo da gaiola na folha da rota: campo limpo', !(await co.$eval('#rota', e => e.hidden)) && await co.inputValue('#rotaV') === '', await co.inputValue('#rotaV'));
     await digitarRota(co, 'VT1');
     await co.click('[data-modo=leitor]');
-    r = await bipar(co, RUA4B);
-    chk('bloqueio: rota já está em outra rua', r.err === 'VT1 já está na Rua 3 · Lado B. Leve para lá e bipe o QR dessa rua.', r);
+    await bipar(co, RUA4B, '#body .ask');
+    chk('rota em outra rua: tela de alerta no coletor, com o "não" primeiro', await texto(co, '#body .ask.alerta .at') === 'Essa rota já está em outra rua'
+      && (await texto(co, '#body .ask.alerta')).includes('VT1 já está na Rua 3 · Lado B. Guardar na Rua 4 · Lado B mesmo assim?')
+      && (await co.$$eval('#body .ask [data-act]', es => es.map(e => e.dataset.act + ':' + e.textContent))).join() === 'nao:Não, levar para a Rua 3,sim:Sim, guardar na Rua 4', await txt(co, '#body'));
+    await print(co, 'q8_alerta');
+    await co.click('#body [data-act=nao]');
     await co.click('#body [data-act=trocar]');
     await co.click('[data-act=digitar]');                                  // digitar: o código escrito em cima do QR
     await co.fill('#digV', nomeG(502).toLowerCase().replace('-', '')); await co.press('#digV', 'Enter');

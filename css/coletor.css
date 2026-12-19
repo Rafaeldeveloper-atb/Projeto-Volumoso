@@ -168,6 +168,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .rerr{margin:0;color:var(--err);font-weight:700}
 .ask .op button.ult{background:var(--yel);color:var(--blk);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
 .ask .avs{padding:10px 12px;border-radius:10px;background:#FFE58A;color:#3A3200;font:600 17px/1.3 Barlow,sans-serif}
+.ask.alerta{background:linear-gradient(#FFD2A6,#fff 52%);border-top:8px solid #FF7A00}
+.ask.alerta .ic{background:#FF7A00;color:#fff}
+.ask .at{font:800 28px/1.1 var(--cond);color:#9A3D00}
 .ask .op button.ult small{background:rgba(0,0,0,.1)}
 .vagas{padding:18px 16px 16px;display:flex;flex-direction:column;animation:tin .35s}
 .vagas>*+*{margin-top:12px}

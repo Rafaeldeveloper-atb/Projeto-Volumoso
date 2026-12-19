@@ -24,7 +24,7 @@ r = st('VC6', SOM3B); chk('sombra com vaga confirma', r.status === 'confirmar' &
 r = st('VC6', SOM3B, {confirmar: true}); chk('S2', r.status === 'ok' && r.regra === 'S2', r);
 r = st('VF1', SOM4B); chk('sombra sem a letra bloqueia', r.status === 'bloqueado' && r.msg.includes('não tem nenhuma VF'), r);
 r = st('VC5', SOM4B); chk('sombra de outra rua bloqueia', r.status === 'bloqueado' && r.msg.includes('Rua 3'), r);
-r = st('VC5', RUA4B); chk('rota em outra rua bloqueia', r.status === 'bloqueado' && r.msg.includes('Rua 3 · Lado B'), r);
+r = st('VC5', RUA4B); chk('rota em outra rua: alerta no coletor, "não" leva para a rua certa', r.status === 'confirmar' && r.motivo === 'outra-rua' && r.prefer === 'nao' && r.msg.startsWith('VC5 já está na Rua 3 · Lado B') && r.nao === 'Não, levar para a Rua 3', r);
 r = st('VC5', RUA4B, {origem: 'painel'}); chk('rota em outra rua confirma no painel', r.status === 'confirmar' && r.motivo === 'outra-rua', r);
 r = st('VC20', RUA4B); chk('letra em outra rua confirma', r.status === 'confirmar' && r.motivo === 'letra-outra-rua', r);
 r = st('VC20', RUA4B, {confirmar: true}); chk('letra confirmada', r.status === 'ok' && r.cage.rua === 4, r);
@@ -117,7 +117,7 @@ const k1 = st('VY1', RUA5A), sk = sai('VY1', {id: k1.cage.id}), k2 = st('VW1', R
 r = api('desfazer', Object.assign({evento: sk.evento}, D));
 chk('desfazer a saída com o lugar ocupado bloqueia', k2.cage.pos === k1.cage.pos && r.status === 'bloqueado' && r.msg.includes('ocupou esse lugar'), [k1.cage.pos, k2.cage.pos, r]);
 st('VX7', RUA3B); r = st('VX6 VX7', RUA4B);
-chk('mista: a mensagem diz a rota que já está na outra rua', r.status === 'bloqueado' && r.msg.startsWith('VX7 já está na Rua 3'), r);
+chk('mista: a mensagem diz a rota que já está na outra rua', r.status === 'confirmar' && r.msg.startsWith('VX7 já está na Rua 3'), r);
 
 // ---------- novo dia ----------
 r = api('novoDia', {dev: 'P1', origem: 'painel'});

@@ -72,9 +72,11 @@ Como fica o trabalho:
   - Se a rota já chegou numa vaga hoje, aparece **Sim, na vaga 34**: um toque só.
   - Vaga que parece engano (a rota já está em outra vaga, ou a vaga já tem outra rota) pede confirmação.
 - **Chegada pelo painel:** na **Expedição**, toque em **Chegou** na gaiola. Escolha o corredor, toque na vaga (os quadradinhos) e em **Confirmar**. Se a rota já chegou numa vaga hoje, a janela já abre com ela marcada.
-- **Ordenar por:** na Expedição, o botão **Ordenar por** organiza a lista por rota (A → Z), pela saída mais recente ou mais antiga, ou põe uma letra primeiro (VC, VF…). As letras aparecem sozinhas conforme as gaiolas saem.
+- **Ordenar por:** na Expedição, o botão **Ordenar por** organiza a lista por rota (A → Z), pela saída mais recente ou mais antiga, pela vaga de destino (1 → 64), pela rota que falta menos para completar, ou põe uma letra primeiro (VC, VF…). As letras aparecem sozinhas conforme as gaiolas saem.
 - **Vagas:** o botão **Vagas**, no alto do painel, abre as 64 vagas por corredor, ao vivo: que rota chegou em cada vaga, quantas gaiolas e quantas ainda estão a caminho.
 - **QR errado:** no primeiro bip só vale o QR da gaiola. Se vier outra coisa, a tela fica vermelha ("Você bipou um Stage Zone" ou "Bipe o QR da gaiola") e nada é gravado.
+- **Rota em outra rua:** se a rota (ou a letra dela) já está em outra rua, aparece uma **tela de alerta** laranja, no coletor e no painel. O botão em destaque é o "não" (levar para a rua certa). Se mesmo assim guardar ali, a gaiola fica com um **contorno laranja** no mapa e um aviso no painel da rua, dizendo onde a rota está.
+- **Faltam gaiolas:** enquanto uma rota está saindo, ela pisca em amarelo na Expedição e na vaga de destino (nas Vagas), com "Faltam 3 gaiolas". A piscada fica mais lenta quando falta 1. Quando a última chega, aparece "Concluída: todas as gaiolas da VC4 estão na vaga 24".
 
 ## No dia a dia
 

@@ -7,7 +7,7 @@ let sortBy = 'B';
 function openTudo() { $('#tudo').hidden = false; $('#tudoB').classList.remove('quieto'); drawTudo(); syncHash(); setTimeout(() => { const x = $('#tudo .xb'); if (x) x.focus(); }, 30); }
 function closeTudo() { $('#tudo').hidden = true; syncHash(); }
 function drawTudo() {
-  const all = [...routes().values()], live = all.filter(R => R.N), arm = S.cages.filter(c => c.st === 'arm').length;
+  const all = [...routes().values()], live = all.filter(R => R.N), arm = S.cages.filter(c => c.st === 'arm').length, fora = foraDoLugar();
   const ord = (a, b) => (a.rua === 0) - (b.rua === 0) || a.rua - b.rua || byCode(a.code, b.code);
   let groups;
   if (sortBy === 'A' || sortBy === 'B') { const o = sortBy, p = o === 'A' ? 'B' : 'A';
@@ -17,7 +17,7 @@ function drawTudo() {
   else { const quando = R => Math.max(R.last, ...R.cam.map(c => c.ts || 0));            // saiu agora (a caminho) ou chegou agora
     groups = [['Expedidas agora', all.filter(x => x.exp || x.cam.length).sort((a, b) => quando(b) - quando(a))]]; }
   let d = 0;
-  const tile = R => `<button type="button" class="tile${R.N ? '' : ' gone'}" data-code="${esc(R.code)}" style="--d:${Math.min(d++, 24) * 22}ms"><span class="tc">${esc(R.code)}</span>${R.rua ? miniHTML(ruaInfo(R.side, R.rua), R.side, R.code) : miniX(xptInfo(R.side), R.side, R.code)}<span class="tw">${R.rua ? 'Rua ' + R.rua : 'XPT'} · ${SIDE[R.side]}</span><span class="tags">${R.N ? `<span>${R.N} ${R.N > 1 ? 'gaiolas' : 'gaiola'}</span>` : '<span>nenhuma no stage</span>'}${R.som.length ? `<span class="s">${R.som.length} na sombra</span>` : ''}${R.arm.some(c => c.r.length > 1) ? '<span class="m">mista</span>' : ''}${R.cam.length ? `<span class="c">${R.cam.length} a caminho</span>` : ''}${R.exp ? `<span class="x">${R.exp} ${R.exp > 1 ? 'chegaram' : 'chegou'}</span>` : ''}</span></button>`;
+  const tile = R => `<button type="button" class="tile${R.N ? '' : ' gone'}" data-code="${esc(R.code)}" style="--d:${Math.min(d++, 24) * 22}ms"><span class="tc">${esc(R.code)}</span>${R.rua ? miniHTML(ruaInfo(R.side, R.rua), R.side, R.code) : miniX(xptInfo(R.side), R.side, R.code)}<span class="tw">${R.rua ? 'Rua ' + R.rua : 'XPT'} · ${SIDE[R.side]}</span><span class="tags">${R.N ? `<span>${R.N} ${R.N > 1 ? 'gaiolas' : 'gaiola'}</span>` : '<span>nenhuma no stage</span>'}${R.som.length ? `<span class="s">${R.som.length} na sombra</span>` : ''}${R.arm.some(c => c.r.length > 1) ? '<span class="m">mista</span>' : ''}${R.arm.some(c => fora.has(c.id)) ? '<span class="o">fora do lugar</span>' : ''}${R.cam.length ? `<span class="c">${R.cam.length} a caminho</span>` : ''}${R.exp ? `<span class="x">${R.exp} ${R.exp > 1 ? 'chegaram' : 'chegou'}</span>` : ''}</span></button>`;
   const body = groups.filter(g => g[1].length).map(([t, l]) => `<h3 class="grp">${esc(t)} · ${l.length}</h3><div class="tiles">${l.map(tile).join('')}</div>`).join('')
     || `<div class="empty">${sortBy === 'exp' ? 'Nenhuma gaiola saiu ainda. Quando você der baixa, ela aparece aqui.' : 'Nenhuma gaiola no stage agora.'}<button type="button" class="haz" data-scan>${QR}Abrir o coletor</button></div>`;
   $('#tudoB').innerHTML = `<div class="shd"><span class="plate">Ver tudo</span><span class="sum">${live.length} ${live.length === 1 ? 'rota' : 'rotas'} · ${arm} ${arm === 1 ? 'gaiola' : 'gaiolas'} no stage · ao vivo · dia ${fmtDia(S.dia)}</span><button type="button" class="csv" data-planilha>${BAIXAR}<span>Baixar planilha</span></button><button type="button" class="xb" aria-label="Fechar">×</button></div>

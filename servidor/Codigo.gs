@@ -21,7 +21,7 @@
  *   Arquivo eventos  idem, para os bips
  *   Sistema          uso interno (fica oculta); não edite
  */
-var VERSAO = '3.4';
+var VERSAO = '3.5';
 
 // Endereço do site no GitHub Pages. Serve só para escrever o link do painel na aba "Painel".
 var SITE = 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/';
@@ -287,12 +287,9 @@ function motorStage(S, d) {
     var rua = zona.rua;
     var aqui = function (c) { return c.side === side && c.rua === rua; };
     var outra = porSeq.filter(function (c) { return tem(c) && !aqui(c); })[0];
-    if (outra && !confirmar) {
-      if (origem !== 'painel') {
-        return bloq(qual(outra) + ' já está na Rua ' + outra.rua + ' · Lado ' + outra.side + '. Leve para lá e bipe o QR dessa rua.', {motivo: 'outra-rua'});
-      }
-      return {status: 'confirmar', motivo: 'outra-rua', msg: qual(outra) + ' já está na ' + onde(outra) + '. Guardar na ' + zona.label + ' mesmo assim?',
-              sim: 'Sim, ' + zona.label.split(' · ')[0], nao: 'Cancelar'};
+    if (outra && !confirmar) {                     // a rota já está em outra rua: tela de alerta no painel e no coletor
+      return {status: 'confirmar', motivo: 'outra-rua', prefer: 'nao', msg: qual(outra) + ' já está na ' + onde(outra) + '. Guardar na ' + zona.label + ' mesmo assim?',
+              sim: 'Sim, guardar na ' + zona.label.split(' · ')[0], nao: origem === 'painel' ? 'Cancelar' : 'Não, levar para a Rua ' + outra.rua};
     }
     if (letra && !confirmar && !arm.some(tem) && !arm.some(function (c) { return aqui(c) && temLetra(c); })) {
       var la = porSeq.filter(temLetra)[0];

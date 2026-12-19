@@ -1,7 +1,8 @@
 // Painel · painel lateral: lado, rua, XPT e rota, com os botões de saída para a vaga e de stagear.
 'use strict';
 // ================= painel =================
-let selId = 0, painelDe = '';
+let selId = 0, painelDe = '', FORA = new Map();                         // FORA: gaiolas fora do lugar (foraDoLugar, em estado.js)
+const AVISO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.7 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 16.5v.5"/></svg>';
 // Redesenhar o mesmo lugar (um bip de outro aparelho, outra gaiola escolhida) não volta ao topo nem repete as animações.
 function setPanel(html) {
   const on = !!html; document.body.classList.toggle('pon', on);
@@ -39,11 +40,11 @@ function tileHTML(cs, i, kind, I, RMp, extra = '') {
   const c = cs[0], R = RMp.get(c.r[0]), mx = c.r.length > 1;
   const sub = cs.length > 1 ? `<small>×${cs.length}</small>` : !mx && R.N > 1 ? `<small>${nOf(R, c)}/${R.N}</small>` : mx ? '<small>mista</small>' : '';
   const L = lbl(c), sz = L.length > 8 ? ' xxl' : L.length > 6 ? ' xl' : L.length > 4 ? ' lg' : '';
-  return `<button type="button" class="tl${kind === 's' ? ' sm' : ''}${c.conf === 'prov' ? ' pv' : ''}${sz}${extra}" data-code="${esc(c.r[0])}" data-k="${keyOf(c)}" style="--c:${I.color[c.r[0]]};--d:${90 + i * 10}ms" aria-label="${esc(lbl(c))}"><b>${esc(lbl(c))}</b>${sub}</button>`;
+  return `<button type="button" class="tl${kind === 's' ? ' sm' : ''}${c.conf === 'prov' ? ' pv' : ''}${FORA.has(c.id) ? ' fora' : ''}${sz}${extra}" data-code="${esc(c.r[0])}" data-k="${keyOf(c)}" style="--c:${I.color[c.r[0]]};--d:${90 + i * 10}ms" aria-label="${esc(lbl(c))}"><b>${esc(lbl(c))}</b>${sub}</button>`;
 }
 function renderPanel() {
   if (st.v === 'home') { setPanel(''); return; }
-  const RMp = routes();
+  const RMp = routes(); FORA = foraDoLugar();
   if (st.v === 'side') {
     const t = sideStats(st.side); let li = '';
     for (let r = 1; r <= 7; r++) { const I = ruaInfo(st.side, r);
@@ -81,6 +82,7 @@ function renderPanel() {
       aisle = A ? car + il.reverse().join('') : il.join('') + car; }
     else aisle = A ? '<span><em>carretilha</em></span>' + '<i></i>'.repeat(5) : '<i></i>'.repeat(5) + '<span><em>carretilha</em></span>';
     const D = diag(I); let dg = '';
+    for (const c of I.all) { const f = FORA.get(c.id); if (f) dg += `<p class="o"><span><b>${esc(lbl(c))} fora do lugar</b>: ${esc(f.texto)}. Leve para lá.</span></p>`; }
     if (D.rep.length) dg += `<p><span><b>${D.rep.length} ${D.rep.length > 1 ? 'rotas repetidas' : 'rota repetida'}</b>: ${D.rep.slice(0, 4).map(([c, n]) => `${esc(c)} ×${n}`).join(', ')}${D.rep.length > 4 ? '…' : ''}</span></p>`;
     for (const [c, n] of D.noFil.slice(0, 2)) dg += `<p><span><b>${esc(c)}</b>: ${n} gaiolas e nenhuma na fileira</span></p>`;
     for (const c of D.mix) dg += `<p><span><b>Gaiola mista</b>: ${esc(lbl(c))} (${c.area === 'i' ? 'ilhota' : c.area === 's' ? 'sombra' : 'fileira'})</span></p>`;
@@ -100,10 +102,11 @@ function renderPanel() {
   if (!list.some(c => c.id === selId)) selId = list[0].id;               // a gaiola escolhida é sempre uma da tela (rua ou sombra)
   const sel = R.arm.find(c => c.id === selId);
   const tag = c => c.rua === 0 ? 'XPT' : c.area === 's' ? 'sombra' : c.area === 'i' ? 'ilhota' : 'fileira';
-  const chain = R.arm.map((c, i) => `${i ? '<i class="lk"></i>' : ''}<button type="button" class="ck${c.area === 's' ? ' s' : c.area === 'i' ? ' i' : ''}${c.id === selId ? ' on' : ''}" data-id="${c.id}" style="--d:${130 + i * 55}ms" aria-label="Gaiola ${i + 1}, ${tag(c)}"><span class="cg">${CAGE}${R.N > 1 ? `<b>${i + 1}</b>` : ''}</span><span>${tag(c)}</span></button>`).join('');
+  const chain = R.arm.map((c, i) => `${i ? '<i class="lk"></i>' : ''}<button type="button" class="ck${c.area === 's' ? ' s' : c.area === 'i' ? ' i' : ''}${FORA.has(c.id) ? ' fo' : ''}${c.id === selId ? ' on' : ''}" data-id="${c.id}" style="--d:${130 + i * 55}ms" aria-label="Gaiola ${i + 1}, ${tag(c)}"><span class="cg">${CAGE}${R.N > 1 ? `<b>${i + 1}</b>` : ''}</span><span>${tag(c)}</span></button>`).join('');
   const place = R.rua === 0 ? 'XPT' : list[0].area === 's' ? `Sombra · rua ${R.rua}` : `Rua ${R.rua}`;
   const plates = `<div class="where"><span${st.v === 'som' || (R.rua && list[0].area === 's') ? ' class="y"' : ''}>${st.v === 'som' ? `Sombra · rua ${R.rua}` : place}</span><span>${SIDE[R.side]}</span>${R.N > 1 ? `<span class="y">${list.length} de ${R.N}</span>` : ''}</div>`;
-  const mixNote = sel.r.length > 1 ? `<p class="mxn">Gaiola mista: <b>${esc(lbl(sel))}</b></p>` : '';
+  const fs = FORA.get(sel.id), foraNote = fs ? `<p class="foraP">${AVISO}<span><b>Fora do lugar.</b> ${esc(fs.texto)}: leve para lá.</span></p>` : '';
+  const mixNote = (sel.r.length > 1 ? `<p class="mxn">Gaiola mista: <b>${esc(lbl(sel))}</b></p>` : '') + foraNote;
   const many = R.N > 1 ? `<button type="button" class="lnk" data-act="todas">Saíram as ${R.N} gaiolas</button>` : '';
   const chainCls = R.N >= 6 ? ' c5 c6' : R.N >= 4 ? ' c5' : '';
   if (st.v === 'route') {

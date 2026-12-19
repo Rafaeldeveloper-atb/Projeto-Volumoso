@@ -7,7 +7,7 @@ function toast(m, act = '', fn = null, err = false) {
 }
 $('#tact').onclick = () => { const f = tfn; tfn = null; $('#toast').classList.remove('on'); if (f) f(); };
 addEventListener('keydown', e => { if (e.key !== 'Escape') return;
-  if (!$('#con').hidden) $('#con').hidden = true; else if (!$('#cheg').hidden) fecharChegada(); else if (!$('#vagas').hidden) $('#vagas').hidden = true; else if (!$('#exped').hidden) { if (menuOrd) { menuOrd = false; drawExped(); } else $('#exped').hidden = true; } else if (!$('#stg').hidden) closeStage(); else if (!$('#cons').hidden) $('#cons').hidden = true;
+  if (!$('#alerta').hidden) fecharAlerta(); else if (!$('#con').hidden) $('#con').hidden = true; else if (!$('#cheg').hidden) fecharChegada(); else if (!$('#vagas').hidden) $('#vagas').hidden = true; else if (!$('#exped').hidden) { if (menuOrd) { menuOrd = false; drawExped(); } else $('#exped').hidden = true; } else if (!$('#stg').hidden) closeStage(); else if (!$('#cons').hidden) $('#cons').hidden = true;
   else if (!$('#tudo').hidden) closeTudo(); else if (document.activeElement !== q && st.v !== 'home') back(); });
 let rz = 0, booted = false;
 new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { layout(); if (booted) camera(); }); }).observe(map);

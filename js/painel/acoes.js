@@ -4,32 +4,44 @@
 
 // ---------- stagear pelo painel: quem decide fileira, ilhota ou sombra é o motor de regras ----------
 let stz = null, stageEnviando = false;
-function openStage(z, warn = '', val = '') {
+function openStage(z) {
   stz = z; $('#toast').classList.remove('on');
   const where = `Rua ${z.rua} · ${SIDE[z.side]}`;
   $('#stgB').innerHTML = `<div class="hd"><span class="plate">Stagear</span><span>${where}</span><button type="button" class="xb" data-close aria-label="Fechar">×</button></div>
-    <label><input id="s2q" value="${esc(val)}" placeholder="Rota — ex.: VS14 · mista: VX6 VX7" autocomplete="off" spellcheck="false" aria-label="Rota da gaiola"></label>
-    ${warn ? `<p class="warn">${warn}</p>` : ''}
-    <div class="row2"><button type="button" class="cta y" data-go>${warn ? 'Stagear aqui mesmo assim' : 'Stagear'}</button></div>
+    <label><input id="s2q" placeholder="Rota — ex.: VS14 · mista: VX6 VX7" autocomplete="off" spellcheck="false" aria-label="Rota da gaiola"></label>
+    <div class="row2"><button type="button" class="cta y" data-go>Stagear</button></div>
     <p class="note">O sistema decide fileira, ilhota ou sombra. Rota que já está na rua vira excedente na sombra.</p>`;
-  $('#stg').hidden = false; setTimeout(() => { const f = warn ? $('#stgB [data-go]') : $('#s2q'); if (f) f.focus(); }, 60);   // com o aviso, Enter confirma
+  $('#stg').hidden = false; setTimeout(() => { const f = $('#s2q'); if (f) f.focus(); }, 60);
 }
 function closeStage() { $('#stg').hidden = true; stz = null; }
 function parseCodes(v) { return [...new Set(v.toUpperCase().split(/[\s,;·]+/).filter(Boolean))]; }
 $('#stg').addEventListener('click', e => {
   if (e.target === $('#stg') || e.target.closest('[data-close]')) { closeStage(); return; }
-  if (e.target.closest('[data-go]')) doStageUI(!!$('#stgB .warn'));
+  if (e.target.closest('[data-go]')) doStageUI();
 });
-$('#stg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 's2q') { e.preventDefault(); doStageUI(!!$('#stgB .warn')); } });
-$('#stg').addEventListener('input', e => {             // mudou a rota depois do aviso: o aviso era da outra, o script confere de novo
-  const w = e.target.id === 's2q' && $('#stgB .warn'); if (!w) return;
-  w.remove(); $('#stgB [data-go]').textContent = 'Stagear';
-});
-function doStageUI(confirmed) {
+$('#stg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 's2q') { e.preventDefault(); doStageUI(); } });
+function doStageUI() {
   const codes = parseCodes($('#s2q').value), z = stz;
   if (!codes.length || codes.length > 4 || codes.some(c => !/^[A-Z]{1,4}\d{1,4}$/.test(c))) { toast('Use de 1 a 4 rotas, ex.: VS14 ou VX6 VX7', '', null, true); return; }
-  stageAoVivo(codes, z, confirmed);
+  stageAoVivo(codes, z, false);
 }
+
+// ---------- alerta: o stage precisa de confirmação (rota ou letra em outra rua, sombra com a rua ainda com vaga) ----------
+const ALERTA = {'outra-rua': 'Essa rota já está em outra rua', 'letra-outra-rua': 'Essa letra está em outra rua', 'sombra-com-vaga': 'A rua ainda tem vaga'};
+let alertaSim = null, alertaDesde = 0;
+function abrirAlerta(r, sim) {
+  alertaSim = sim; alertaDesde = Date.now();
+  $('#alB').innerHTML = `<svg class="tri" viewBox="0 0 64 56" aria-hidden="true"><path d="M32 4 60 52H4z" fill="#FF7A00" stroke="#17191E" stroke-width="3.5" stroke-linejoin="round"/><path d="M32 20v14" stroke="#17191E" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="43" r="3.8" fill="#17191E"/></svg>
+    <h2 id="alT">${esc(ALERTA[r.motivo] || 'Atenção')}</h2><p id="alM">${esc(r.msg)}</p>
+    <div class="row2"><button type="button" class="cta y" data-nao>Não, cancelar</button><button type="button" class="cta lj" data-sim>Stagear mesmo assim</button></div>`;
+  $('#alerta').hidden = false; setTimeout(() => { const b = $('#alB [data-nao]'); if (b) b.focus(); }, 60);   // o "não" vem marcado
+}
+function fecharAlerta() { $('#alerta').hidden = true; alertaSim = null; }
+$('#alerta').addEventListener('click', e => {
+  if (e.detail > 1 || Date.now() - alertaDesde < 400) return;             // o clique que já vinha não decide o alerta
+  if (e.target.closest('[data-sim]')) { const f = alertaSim; fecharAlerta(); if (f) f(); return; }
+  if (e.target === $('#alerta') || e.target.closest('[data-nao]')) fecharAlerta();
+});
 // ---------- gravar sem esperar: o painel mostra na hora e o script confirma por trás ----------
 // As gravações vão uma de cada vez, na ordem. Enquanto alguma está no caminho, a consulta de 2 s espera, e o que o painel
 // já mostrou ("previsões") é refeito em cima de cada resposta do script, para o mapa não piscar.
@@ -97,10 +109,10 @@ async function stageAoVivo(codes, z, confirmar) {
   if (av) { av.pend = pend; mostrarStage(temp, p.prev, av); }
   const r = await pend;
   stageEnviando = false;
-  const bt = $('#stgB [data-go]'); if (bt && bt.disabled) { bt.disabled = false; bt.textContent = $('#stgB .warn') ? 'Stagear aqui mesmo assim' : 'Stagear'; }
+  const bt = $('#stgB [data-go]'); if (bt && bt.disabled) { bt.disabled = false; bt.textContent = 'Stagear'; }
   if (temp && (!r || r.status !== 'ok')) S.cages = S.cages.filter(c => c !== temp);   // não gravou: a gaiola mostrada antes sai do mapa
   if (!r) { if (temp) { render(); syncSprites('anim'); } avisarFalha(); return; }
-  if (r.status === 'confirmar') { render(); syncSprites('anim'); openStage(z, esc(r.msg), raw); return; }
+  if (r.status === 'confirmar') { render(); syncSprites('anim'); closeStage(); abrirAlerta(r, () => stageAoVivo(codes, z, true)); return; }
   if (r.status !== 'ok') { render(); syncSprites('anim'); toast(r.msg, '', null, true); return; }
   const texto = r.detalhe ? `${r.msg} · ${r.detalhe}` : r.msg;
   if (av) { render(); if (av.visto) syncSprites('anim'); av.atualizar(texto, r.evento); return; }

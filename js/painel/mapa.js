@@ -56,6 +56,11 @@ function renderMap() {
       list.forEach(c => { hs += `<button type="button" class="hs cage" data-code="${esc(R.code)}" data-id="${c.id}" style="${rect(slotOf(c))}" aria-label="${esc(lbl(c))}"></button>`; });
     }
   }
+  // gaiola fora do lugar (stage confirmado num alerta): contorno laranja no início, no lado, na rua e na rota dela
+  const fora = foraDoLugar();
+  for (const c of S.cages) { const f = fora.get(c.id); if (!f) continue;
+    const ve = st.v === 'home' || (st.v === 'side' && c.side === st.side) || (st.v === 'rua' && c.side === st.side && c.rua === st.r) || ((st.v === 'route' || st.v === 'som') && c.r.includes(st.code));
+    if (ve) pins += `<span class="anel" style="${rect(pad(slotOf(c), .002))}" title="${esc(lbl(c) + ' fora do lugar: ' + f.texto)}"></span>`; }
   $('#holes').innerHTML = holes.map(b => holeSVG(b, st.v === 'home' || st.v === 'side' ? 12 : 6)).join('');
   $('#fog').classList.toggle('on', holes.length > 0);
   for (const [k, e] of SPR) e.classList.toggle('hot', hot.has(k));

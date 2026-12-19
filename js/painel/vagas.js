@@ -86,20 +86,30 @@ function drawVagas() {
   const cs = todasGaiolas(), chegaram = cs.filter(c => c.st === 'ok'), cam = cs.filter(c => c.st === 'cam'), porVaga = new Map();
   for (const c of chegaram) if (c.vg) { if (!porVaga.has(c.vg)) porVaga.set(c.vg, []); porVaga.get(c.vg).push(c); }
   const primeiroDe = r => cam.filter(c => c.r.includes(r)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const RMp = routes();
+  // A vaga de destino pisca em amarelo enquanto faltam gaiolas da rota (mais devagar quando falta pouco); com todas, fica verde.
   const cartao = (v, i) => {
     const g = porVaga.get(v);
     if (!g) return `<div class="vc livre" style="--d:${Math.min(i, 30) * 8}ms"><b>${v}</b><span>livre</span></div>`;
     const rs = new Map();
     for (const c of g) for (const r of c.r) { const x = rs.get(r) || {n: 0, t: 0}; x.n++; x.t = Math.max(x.t, c.tc || 0); rs.set(r, x); }
-    return `<div class="vc" style="--d:${Math.min(i, 30) * 8}ms"><b>${v}</b>${[...rs].sort((a, b) => byCode(a[0], b[0])).map(([r, x]) => {
-      const vindo = primeiroDe(r);
-      return `<div class="vr"><span class="vrc">${esc(r)}</span><span>${x.n} ${x.n === 1 ? 'chegou' : 'chegaram'} · ${ha(x.t)}</span>${vindo.length ? `<button type="button" data-chegou="${vindo[0].id}" data-vaga="${v}">${vindo.length} a caminho · Chegou</button>` : ''}</div>`;
-    }).join('')}</div>`;
+    let falta = 0;
+    const linhas = [...rs].sort((a, b) => byCode(a[0], b[0])).map(([r, x]) => {
+      const R = RMp.get(r), p = R ? progressoDe(R) : {total: x.n, chegaram: x.n, faltam: 0}, pi = piscar(p.faltam), vindo = primeiroDe(r), feita = !p.faltam;
+      falta = Math.max(falta, p.faltam);
+      const outras = R && R.vagas.length > 1 ? R.vagas.slice().sort((a, b) => a - b) : null;
+      const nota = feita ? `Concluída: ${p.total === 1 ? `a gaiola da ${r}` : `todas as ${p.total} gaiolas da ${r}`} ${outras ? `chegaram (vagas ${outras.join(', ')})` : `${p.total === 1 ? 'está' : 'estão'} na vaga ${v}`}.`
+        : p.faltam === 1 ? 'Falta 1 gaiola' : `Faltam ${p.faltam} gaiolas`;
+      return `<div class="vr"><span class="vrc${pi.c}${feita ? ' ok' : ''}" style="${pi.s}">${feita ? CHECK : ''}${esc(r)}</span><span>${p.chegaram} de ${p.total} ${p.chegaram === 1 ? 'chegou' : 'chegaram'} · ${ha(x.t)}</span><p class="vn${feita ? ' ok' : ''}">${esc(nota)}</p>${vindo.length ? `<button type="button" data-chegou="${vindo[0].id}" data-vaga="${v}">${vindo.length} a caminho · Chegou</button>` : ''}</div>`;
+    }).join('');
+    const pc = piscar(falta);
+    return `<div class="vc${falta ? ' falta' + pc.c : ' feita'}" style="--d:${Math.min(i, 30) * 8}ms;${pc.s}"><b>${v}</b>${linhas}</div>`;
   };
   const corrs = CORREDORES.map((k, i) => { let oc = 0; for (let v = k.de; v <= k.ate; v++) if (porVaga.has(v)) oc++; return {k, i, oc}; });
   if (vagCorr >= CORREDORES.length) vagCorr = -1;
   const semVaga = chegaram.filter(c => !c.vg).sort((a, b) => byCode(a.r[0], b.r[0]));
-  let h = `<div class="shd"><span class="plate">Vagas</span><span class="sum">${chegaram.length} ${chegaram.length === 1 ? 'gaiola chegou' : 'gaiolas chegaram'} · ${porVaga.size} de 64 vagas ocupadas · ${cam.length} a caminho · ao vivo · dia ${fmtDia(S.dia)}</span><button type="button" class="csv" data-planilha>${BAIXAR}<span>Baixar planilha</span></button><button type="button" class="xb" aria-label="Fechar">×</button></div>`;
+  const faltando = [...RMp.values()].filter(R => R.exp && progressoDe(R).faltam).length;
+  let h = `<div class="shd"><span class="plate">Vagas</span><span class="sum">${chegaram.length} ${chegaram.length === 1 ? 'gaiola chegou' : 'gaiolas chegaram'} · ${porVaga.size} de 64 vagas ocupadas · ${cam.length} a caminho${faltando ? ` · <b class="sf">${faltando} ${faltando === 1 ? 'rota faltando gaiola' : 'rotas faltando gaiola'}</b>` : ''} · ao vivo · dia ${fmtDia(S.dia)}</span><button type="button" class="csv" data-planilha>${BAIXAR}<span>Baixar planilha</span></button><button type="button" class="xb" aria-label="Fechar">×</button></div>`;
   h += `<div class="tabs" role="group" aria-label="Corredor">${[{i: -1, t: 'Todos os corredores', n: porVaga.size}].concat(corrs.map(x => ({i: x.i, t: `Vagas ${x.k.de} a ${x.k.ate}`, n: x.oc}))).map(x => `<button type="button" data-corr="${x.i}" aria-pressed="${vagCorr === x.i}">${x.t}<small>${x.n} ${x.n === 1 ? 'ocupada' : 'ocupadas'}</small></button>`).join('')}</div>`;
   for (const x of corrs) {
     if (vagCorr >= 0 && vagCorr !== x.i) continue;

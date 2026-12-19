@@ -8,6 +8,7 @@ function lbl(c) {
   const p = c.r[0].replace(/\d+$/, '');
   return c.r.every(x => x.replace(/\d+$/, '') === p) ? p + c.r.map(x => x.slice(p.length)).join('·') : c.r.join('·');
 }
+const familia = code => code.replace(/\d+$/, '');                  // a letra da rota: VC5 → VC
 const AORD = {r: 0, x: 0, i: 1, s: 2};
 const ordCage = (a, b) => AORD[a.area] - AORD[b.area] || a.seq - b.seq;
 function routes() {
@@ -47,4 +48,26 @@ function diag(I) {
   const fil = new Set(I.cells.flat().flatMap(c => c.r));
   const noFil = rep.filter(([code]) => !fil.has(code));
   return {rep, noFil, mix: I.all.filter(c => c.r.length > 1), over: I.som.length - I.g.sslots.length};
+}
+
+/** Progresso da rota no dia: quantas gaiolas tem, quantas chegaram na vaga e quantas faltam chegar. */
+const progressoDe = R => { const total = R.N + R.cam.length + R.exp; return {total, chegaram: R.exp, faltam: total - R.exp}; };
+// "Faltam N" pisca em amarelo, mais devagar quando falta pouco. O atraso negativo mantém tudo no mesmo compasso a cada redesenho.
+const RITMO = {3: 900, 2: 1200, 1: 1800};
+const piscar = faltam => { const k = Math.min(3, faltam); return faltam > 0 ? {c: ` pisca f${k}`, s: `--pd:-${Date.now() % RITMO[k]}ms`} : {c: '', s: ''}; };
+const gaiolasTxt = n => `${n} ${n === 1 ? 'gaiola' : 'gaiolas'}`;
+
+/** Gaiolas fora do lugar: stageadas numa rua (com a confirmação do alerta) quando a mesma rota, ou a mesma letra, já estava
+ *  em outra rua. id → {texto, casa}: a casa é a primeira gaiola stageada da rota ou da letra. O XPT fica de fora. */
+function foraDoLugar() {
+  const arm = S.cages.filter(c => c.st === 'arm' && c.side && c.rua > 0).sort((a, b) => a.seq - b.seq);
+  const casaR = new Map(), casaL = new Map(), fora = new Map(), rua = c => c.side + c.rua, onde = c => `Rua ${c.rua} · ${SIDE[c.side]}`;
+  for (const c of arm) for (const r of c.r) { if (!casaR.has(r)) casaR.set(r, c); if (!casaL.has(familia(r))) casaL.set(familia(r), c); }
+  for (const c of arm) {
+    const r = c.r.find(x => rua(casaR.get(x)) !== rua(c));
+    if (r) { fora.set(c.id, {texto: `A ${r} já está na ${onde(casaR.get(r))}`, casa: casaR.get(r)}); continue; }
+    const L = c.r.map(familia).find(x => rua(casaL.get(x)) !== rua(c));
+    if (L) fora.set(c.id, {texto: `A letra ${L} está na ${onde(casaL.get(L))}`, casa: casaL.get(L)});
+  }
+  return fora;
 }

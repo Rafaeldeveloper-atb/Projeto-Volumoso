@@ -421,3 +421,53 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 .vr button{grid-column:1/-1;border:0;border-radius:8px;background:var(--haz);color:var(--blk);font:800 16px/1 var(--cond);padding:9px 10px;text-align:left}
 .semv{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px}
 .semv span{background:var(--soft);border-radius:99px;padding:7px 12px;font-weight:700}
+/* Faltam gaiolas: pisca em amarelo, mais devagar quando falta pouco (f3 rápido, f1 devagar). Sem movimento: amarelo parado. */
+.pisca{background:var(--haz);color:var(--blk)}
+.f3{--dur:.9s}.f2{--dur:1.2s}.f1{--dur:1.8s}
+@keyframes pisca{0%,100%{background:var(--haz);box-shadow:0 0 0 0 rgba(255,210,0,.75)}50%{background:#FFF6C2;box-shadow:0 0 0 7px rgba(255,210,0,0)}}
+@keyframes piscaCard{0%,100%{background:#FFE680;box-shadow:inset 0 -4px 0 var(--haz),0 0 0 3px rgba(255,210,0,.95)}50%{background:#FFF8D6;box-shadow:inset 0 -4px 0 var(--haz),0 0 0 3px rgba(255,210,0,.15)}}
+@media (prefers-reduced-motion:no-preference){
+  .pisca,.quieto .pisca{animation:pisca var(--dur) ease-in-out var(--pd,0s) infinite!important}
+  .vc.pisca,.quieto .vc.pisca{animation-name:piscaCard!important}
+  .xleg .pl::before{animation:pisca .9s ease-in-out infinite}
+}
+#expB .xr .xc.pisca{align-self:center;justify-self:start;padding:6px 9px 7px;border-radius:9px}
+#expB .xr .xc.ok{color:var(--ok);display:flex;align-items:center;gap:6px}
+#expB .xr .xc.ok svg{width:24px;height:24px;flex:none}
+#expB .xr .xw b{color:var(--navy)}
+#expB .xr .xf.falta{color:#7A4E00;font-weight:800}
+#expB .xr.feita{box-shadow:inset 5px 0 0 var(--ok)}
+.xbar.segs{gap:3px;height:14px;background:none;border-radius:0;overflow:visible}
+.xbar.segs i{flex:1;min-width:3px;border-radius:3px}
+.xa .dv{display:inline-block;margin-left:6px;padding:2px 8px 3px;border-radius:99px;background:var(--navy);color:#fff;font:800 14px/1.2 var(--cond);vertical-align:1px}
+.xleg .pl::before{background:var(--haz)}
+.vc.falta{background:#FFF3B8;color:#2A2500;box-shadow:inset 0 -4px 0 var(--haz),0 0 0 2px var(--haz)}
+.vc.falta .vr>span:not(.vrc){color:#5A4E00}
+.vc.feita{box-shadow:inset 0 -4px 0 var(--ok),0 0 0 2px var(--ok)}
+.vrc.ok{background:var(--ok);display:inline-flex;align-items:center;gap:4px;box-shadow:none}
+.vrc.ok svg{width:15px;height:15px}
+.vrc.pisca{box-shadow:none}
+.vn{grid-column:1/-1;margin:0;font:800 15px/1.25 var(--cond);letter-spacing:.01em}
+.vn.ok{font:700 14px/1.3 Barlow,sans-serif;color:var(--ok)}
+.sum .sf{color:#8A5A00}
+/* Gaiola fora do lugar (stage confirmado no alerta): contorno laranja no mapa e no painel */
+#ov>.anel{position:absolute;pointer-events:none;border:calc(3px*var(--inv)) solid #FF7A00;border-radius:calc(7px*var(--inv));box-shadow:0 0 calc(12px*var(--inv)) rgba(255,122,0,.85),inset 0 0 calc(8px*var(--inv)) rgba(255,122,0,.45)}
+@keyframes foraPulsa{50%{box-shadow:0 0 calc(22px*var(--inv)) rgb(255,122,0),inset 0 0 calc(10px*var(--inv)) rgba(255,122,0,.7)}}
+@media (prefers-reduced-motion:no-preference){#ov>.anel,#ov.quieto>.anel{animation:foraPulsa 1.4s ease-in-out infinite!important}}
+.tl.fora{outline:3px solid #FF7A00;outline-offset:1px;box-shadow:0 0 10px rgba(255,122,0,.75)}
+.ck.fo .cg{box-shadow:0 0 0 3px #FF7A00}
+.dg p.o::before{background:#FF7A00}
+.dg p.o b{color:#B34700}
+.foraP{margin:10px 0 0;display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#FFE3CC;color:#5A2600;font-weight:600;line-height:1.35}
+.foraP svg{width:20px;height:20px;flex:none;color:#FF7A00;margin-top:1px}
+.tags span.o{background:#FF7A00;color:#fff}
+/* Tela de alerta do stage */
+.dbox.alerta{width:min(480px,100%)}
+.atape{height:14px;background:repeating-linear-gradient(-45deg,var(--blk) 0 10px,#FF7A00 10px 20px)}
+.ain{padding:20px 22px 22px;display:grid;justify-items:center;text-align:center;gap:8px}
+.ain .tri{width:80px;height:70px;animation:wob 1.2s .15s ease-in-out both}
+.ain h2{margin:4px 0 0;font:800 31px/1.05 var(--cond);color:#B34700}
+.ain p{margin:2px 0 8px;font:600 18px/1.35 Barlow,sans-serif;max-width:36ch}
+.ain .row2{display:flex;gap:10px;width:100%}
+.ain .row2 .cta{margin:0;flex:1;font-size:19px;min-height:58px}
+.cta.lj{background:#FF7A00;color:#fff;box-shadow:inset 0 -5px 0 rgba(0,0,0,.16)}

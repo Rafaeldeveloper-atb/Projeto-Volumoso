@@ -164,7 +164,7 @@ async function enviar(acao, extra) {
     histAdd({kind: acao, st: acao, rot: rotulo(r.cage ? r.cage.r : M.g.rs || [M.g.rot]), msg: curto, evento: r.evento, raw: qrBruto, zona: M.z && M.z.raw});
     M.uid = null; return mostrarOk(Object.assign({acao}, r));
   }
-  if (r.status === 'confirmar') { M.res = Object.assign({acao}, r); M.view = 'ask'; beep('tap'); return render(); }
+  if (r.status === 'confirmar') { M.res = Object.assign({acao}, r); M.view = 'ask'; M.askT = Date.now(); beep(ALERTA[r.motivo] ? 'bad' : 'tap'); return render(); }
   M.uid = null; M.view = 'scan'; M.step = acao === 'stage' ? 2 : 1; render(); erro(r.msg);
 }
 function mostrarOk(r) {
@@ -215,10 +215,13 @@ function viewOk(r) {
     <div class="row">${r.evento ? `<button type="button" class="big n" data-act="desfazer">Desfazer</button>` : ''}<button type="button" class="big y" data-act="prox">Próxima gaiola</button></div>
     <div class="next"><i style="--ttl:${ttl}ms"></i></div></div>`;
 }
+// Stage que precisa de confirmação: tela de alerta (laranja), com o "não" em destaque quando o script prefere não.
+const ALERTA = {'outra-rua': 'Essa rota já está em outra rua', 'letra-outra-rua': 'Essa letra está em outra rua', 'sombra-com-vaga': 'A rua ainda tem vaga'};
 function viewAsk(r) {
   const sim = `<button type="button" class="big ${r.prefer === 'nao' ? 'n' : 'y'}" data-act="sim">${esc(r.sim || 'Sim')}</button>`,
     nao = `<button type="button" class="big ${r.prefer === 'nao' ? 'y' : 'n'}" data-act="nao">${esc(r.nao || 'Cancelar')}</button>`;
-  return `<div class="ask"><div class="ic">${ICON.warn}</div><p>${esc(r.msg)}</p>${r.prefer === 'nao' ? nao + sim : sim + nao}</div>`;
+  const at = ALERTA[r.motivo];
+  return `<div class="ask${at ? ' alerta' : ''}"${at ? ' role="alert"' : ''}><div class="ic">${ICON.warn}</div>${at ? `<p class="at">${esc(at)}</p>` : ''}<p>${esc(r.msg)}</p>${r.prefer === 'nao' ? nao + sim : sim + nao}</div>`;
 }
 $('#card').addEventListener('click', e => {
   const tr = e.target.closest('[data-troca]'); if (tr) { const raw = tr.dataset.troca; const old = document.querySelector('.err'); if (old) old.remove(); M.step = 1; M.view = 'scan'; return aoGaiola(raw); }
@@ -230,6 +233,7 @@ $('#card').addEventListener('click', e => {
   if (act === 'digitar') return abrirDig();
   if (act === 'foto') return $('#foto').click();
   if (act === 'desfazer') { const ev = M.res && M.res.evento; clearTimeout(autoT); reset(); return desfazer(ev); }
-  if (act === 'sim') return enviar('stage', {confirmar: true});         // só o stage pergunta (letra em outra rua, sombra com vaga)
+  if (act === 'sim') { if (Date.now() - (M.askT || 0) < 500) return;    // toque que já vinha antes do alerta aparecer não confirma
+    return enviar('stage', {confirmar: true}); }                          // só o stage pergunta (rota ou letra em outra rua, sombra com vaga)
   if (act === 'nao') { M.view = 'scan'; M.step = 2; M.z = null; return render(); }
 });
