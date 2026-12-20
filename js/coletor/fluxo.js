@@ -25,7 +25,7 @@ function setMode(m) {
   M.mode = m; ls.set('vol-mode', m); reset();
   for (const b of document.querySelectorAll('.modes button')) b.setAttribute('aria-pressed', b.dataset.mode === m);
   atualizar(m !== 'stage'); pingT = Date.now();          // o painel vê na hora o que o aparelho passou a fazer (no Stage, só um sinal leve)
-  drawLista(); agendar();
+  drawLista(); drawFaltam(); agendar();
 }
 document.querySelector('.modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b && b.dataset.mode !== M.mode) { if (M.busy) return toast('Espere a planilha responder.'); setMode(b.dataset.mode); } });
 function reset() { clearTimeout(autoT); $('#rota').hidden = true; M.step = 1; M.g = null; M.z = null; M.view = 'scan'; M.res = null; M.busy = false; M.uid = null; render(); }
@@ -165,6 +165,7 @@ async function enviar(acao, extra) {
     const curto = acao === 'stage' ? r.msg.replace(/^.*?→\s*/, '→ ') : acao === 'saida' ? 'a caminho · ' + (r.detalhe || '')
       : (r.cage && r.cage.vg ? `vaga ${r.cage.vg} · ` : '') + (r.msg.split('·')[1] || '').trim() + (r.detalhe ? ' · ' + r.detalhe : '');
     histAdd({kind: acao, st: acao, rot: rotulo(r.cage ? r.cage.r : M.g.rs || [M.g.rot]), msg: curto, evento: r.evento, raw: qrBruto, zona: M.z && M.z.raw});
+    if (acao === 'saida') { guardarSaida(r.cage); drawFaltam(); }   // o pé do cartão passa para a rua de onde ela saiu
     M.uid = null; return mostrarOk(Object.assign({acao}, r));
   }
   if (r.status === 'confirmar') { M.res = Object.assign({acao}, r); M.view = 'ask'; M.askT = Date.now(); beep(ALERTA[r.motivo] ? 'bad' : 'tap'); return render(); }
@@ -195,25 +196,22 @@ function miniRua(c) {
   s += cell(X.som, 6, 46, 106, c.area === 's', '#E3E6EE', 6) + T(X.som + 23, 64, 'SOMBRA', 13, '#17191E');
   return `<div class="mini"><svg viewBox="0 0 ${x} 118" aria-hidden="true">${s}</svg></div>`;
 }
-function progBar(p) {
-  if (!p || !p.total) return '';
-  const pc = n => (n / p.total * 100).toFixed(2) + '%';
-  return `<div class="prog"><div class="bar"><i class="k" style="width:${pc(p.chegou)}"></i><i class="c" style="width:${pc(p.caminho)}"></i><i class="s" style="width:${pc(p.stage)}"></i></div>
-    <div class="leg"><span style="--c:var(--ok)">${p.chegou} chegou</span>${p.caminho ? `<span style="--c:var(--haz)">${p.caminho} a caminho</span>` : ''}${p.stage ? `<span style="--c:#B9BFD0">${p.stage} no stage</span>` : ''}</div></div>`;
-}
 function viewOk(r) {
   const fila = r.status === 'fila', a = r.acao, c = r.cage;
   if (a === 'chegada' && !fila) return viewExpedida(r);
   const rot = c ? rotulo(c.r) : M.g ? M.g.rot : '';
-  let ic = ICON.ok, cls = '', dest = '', extra = '';
-  const det = r.detalhe || '';
+  let ic = ICON.ok, cls = '', dest = '', extra = '', titulo = quebra(rot), det = r.detalhe || '';
   if (a === 'stage') { dest = '→ ' + (r.msg && r.msg.includes('→') ? r.msg.split('→')[1].trim() : ''); extra = fila ? '' : miniRua(c); }
-  else if (a === 'saida') { ic = ICON.out; cls = ' out'; dest = 'A caminho da vaga'; extra = fila ? '' : progBar(r.resumo); }
+  else if (a === 'saida') {
+    ic = ICON.out; cls = ' out';
+    if (fila) dest = 'A caminho da vaga';
+    else { titulo += ' <em>expedida!</em>'; if (c && c.side) det = ''; }   // de onde saiu e o que falta: no pé do cartão
+  }
   else dest = 'Chegada';                             // só na fila: a chegada que deu certo vai para a tela verde
   if (fila) { ic = ICON.wait; cls = ' q'; }
   const ttl = fila ? TTL_FILA : a === 'stage' ? TTL_OK : TTL_RAPIDO;
   return `<div class="res"><div class="ic${cls}">${ic}</div>
-    <div class="rt">${quebra(rot)}</div><div class="dest">${esc(dest)}</div>
+    <div class="rt">${titulo}</div>${dest ? `<div class="dest">${esc(dest)}</div>` : ''}
     ${det ? `<div class="det">${esc(det)}</div>` : ''}${extra}
     <div class="row">${r.evento ? `<button type="button" class="big n" data-act="desfazer">Desfazer</button>` : ''}<button type="button" class="big y" data-act="prox">Próxima gaiola</button></div>
     <div class="next"><i style="--ttl:${ttl}ms"></i></div></div>`;

@@ -51,14 +51,21 @@ function desenharAparelhos() {
       : `<b class="apnome">${nome}</b>`;
     return `<li class="ap ${a.st}"><span class="apic">${a.ti === 'celular' ? ICO_CELULAR : ICO_COLETOR}</span><div class="apm">
       <div class="apl1">${titulo}<small>ID ${esc(a.id)} · ${a.ti === 'celular' ? 'celular' : 'coletor'}</small><span class="stt">${SITUACAO_AP[a.st] || a.st}</span></div>
-      <div class="apl2">${at ? `<span class="atv">${at[1]}${at[0]}</span>` : '<span class="atv">Abrindo o coletor</span>'}${a.u ? `<span class="ult">último: ${esc(a.u.msg)} · ${ha(a.u.t)}</span>` : ''}</div>
+      <div class="apl2">${at ? `<span class="atv">${at[1]}${at[0]}</span>` : '<span class="atv">Abrindo o coletor</span>'}${a.u ? `<span class="ult">último: ${esc(a.u.msg)} · ${ha(a.u.t)}</span>` : ''}</div>${faltamDe(a)}
       <div class="apl3">${a.b} ${a.b === 1 ? 'bip' : 'bips'} · conectado desde ${hmDe(a.c)}${a.f ? ` · <b class="fila">${a.f} na fila</b>` : ''}</div>
       <div class="apa">${acoes}</div></div></li>`;
   };
   const h = lista.length ? `<ul>${lista.map(item).join('')}</ul>${on >= MAX_APARELHOS ? `<p class="cheio">Limite de ${MAX_APARELHOS} aparelhos online. Um aparelho novo entra sozinho quando outro sair.</p>` : ''}`
-    : DEVS ? `<p class="none">${DEVS} ${DEVS === 1 ? 'aparelho conectado' : 'aparelhos conectados'}. Para ver a lista, atualize o script da planilha (versão 3.8).</p>`
+    : DEVS ? `<p class="none">${DEVS} ${DEVS === 1 ? 'aparelho conectado' : 'aparelhos conectados'}. Para ver a lista, atualize o script da planilha.</p>`
     : '<p class="none">Nenhum coletor conectado agora. Bipe o QR acima no coletor ou aponte a câmera do celular.</p>';
   if (b.feito !== h) { b.innerHTML = h; b.feito = h; }      // só redesenha o que mudou: um botão não troca debaixo do dedo
+}
+// Na Saída: quantas gaiolas da letra ainda estão na rua de onde saiu a última gaiola que ele expediu (o mesmo pé do cartão do coletor).
+function faltamDe(a) {
+  const s = a.m === 'saida' && a.sa && S && a.sa.dia === S.dia ? saidaDe(a.sa) : null;
+  if (!s) return '';
+  const n = faltamNaRua(S.cages, s);
+  return `<div class="apf${n ? '' : ' zero'}">${esc(faltamTexto(n, s))}</div>`;
 }
 async function aparelhoAcao(acao, alvo, extra) {
   const r = await api(acao, Object.assign({alvo}, extra || {}));

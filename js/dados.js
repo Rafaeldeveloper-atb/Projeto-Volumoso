@@ -105,6 +105,27 @@
     return t.join(' ');
   }
 
+  // ---------- Saída: quantas gaiolas da mesma letra ainda estão no stage da rua de onde saiu a última ----------
+  // O sistema não sabe onde a pessoa está: a rua é a da última gaiola que ela expediu (o coletor e o painel usam).
+  function letraDe(rota) { var m = /^([A-Z]+)\d+$/.exec(String(rota || '')); return m ? m[1] : ''; }   // VG6 → VG, VCJ1 → VCJ (igual ao script)
+  /** De onde a gaiola saiu e de que letras ela é: {letras, side, rua}; null se ela não estava no stage. */
+  function saidaDe(c) {
+    if (!c || !c.side || !c.rua) return null;
+    var letras = [];
+    (c.r || []).forEach(function (x) { var l = letraDe(x); if (l && letras.indexOf(l) < 0) letras.push(l); });
+    return letras.length ? {letras: letras, side: c.side, rua: c.rua} : null;
+  }
+  /** Quantas gaiolas dessas letras ainda estão no stage dessa rua (fileiras, ilhotas e sombra dela). */
+  function faltamNaRua(cages, s) {
+    return (cages || []).filter(function (c) {
+      return c.st === 'arm' && c.side === s.side && c.rua === s.rua && c.r.some(function (x) { return s.letras.indexOf(letraDe(x)) >= 0; });
+    }).length;
+  }
+  /** Numa linha: "Faltam 3 gaiolas da VG na Rua 2 · Lado B". */
+  function faltamTexto(n, s) {
+    return (n === 0 ? 'Não faltam gaiolas' : n === 1 ? 'Falta 1 gaiola' : 'Faltam ' + n + ' gaiolas') + ' da ' + s.letras.join('/') + ' na Rua ' + s.rua + ' · Lado ' + s.side;
+  }
+
   window.ZONAS = ZONAS;
   window.zonaDe = zonaDe;
   window.pareceZona = pareceZona;
@@ -113,4 +134,7 @@
   window.corredorDa = corredorDa;
   window.vagaSugerida = vagaSugerida;
   window.avisoVaga = avisoVaga;
+  window.saidaDe = saidaDe;
+  window.faltamNaRua = faltamNaRua;
+  window.faltamTexto = faltamTexto;
 })();

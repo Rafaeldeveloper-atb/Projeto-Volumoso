@@ -2,6 +2,27 @@
 'use strict';
 const ha = t => { const m = Math.max(0, Math.round((Date.now() + DRIFT - t) / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`; };
 let listaAnterior = '';
+// ---------- Saída: no pé do cartão, quantas gaiolas da letra ainda estão na rua da última saída ----------
+// O coletor não sabe onde a pessoa está: a rua troca só quando ela expede uma gaiola de outra rua. A conta segue a planilha sozinha.
+let SAIDA = ls.get('vol-saida', null);                  // {letras, side, rua, dia}: a última saída deste aparelho
+function guardarSaida(c) {
+  const s = saidaDe(c);                                // gaiola que não estava no stage: continua a rua de antes
+  if (s && EST) { SAIDA = Object.assign(s, {dia: EST.dia}); ls.set('vol-saida', SAIDA); }
+}
+function drawFaltam() {
+  const e = $('#faltam'), s = M.mode === 'saida' && SAIDA && EST && EST.dia === SAIDA.dia ? SAIDA : null;
+  e.hidden = !s;
+  if (!s) return;
+  const n = faltamNaRua(EST.cages, s), h = `${n ? '' : ICON.ok}<span>${esc(faltamTexto(n, s)).replace(/(\d+)(?= gaiolas?)/, '<b>$1</b>')}</span>`;
+  if (e.feito !== h) { e.innerHTML = h; e.feito = h; e.classList.toggle('zero', !n); }
+  umaLinha(e.lastChild, 20, 15);
+}
+/** Uma linha só: a letra diminui até caber, sem quebrar a linha. */
+function umaLinha(el, max, min) {
+  let f = max; el.style.fontSize = f + 'px';
+  while (el.scrollWidth > el.clientWidth && f > min) el.style.fontSize = --f + 'px';
+}
+addEventListener('resize', drawFaltam);
 function drawLista() {
   const L = $('#lista');
   if (M.mode === 'stage') { L.hidden = true; L.innerHTML = ''; listaAnterior = ''; return; }

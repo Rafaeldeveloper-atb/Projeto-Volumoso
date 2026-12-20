@@ -135,6 +135,17 @@ chk('voltou para a tela: online de novo', api('estado', PN).aps.find(x => x.id =
 api('stage', Object.assign({raw: 'VC1', zona: RUA3B, uid: 'k1a'}, CO));
 let k1 = api('estado', PN).aps.find(x => x.id === 'K1');
 chk('o painel vê o que o aparelho faz: modo, último bip e quantos bips', k1.m === 'stage' && k1.b === 1 && k1.u.msg === 'VC1 → Rua 3 · Lado B' && k1.ti === 'coletor', k1);
+const saiu = api('saida', Object.assign({raw: 'VC1', uid: 'k1s'}, CO, {modo: 'saida'}));
+k1 = api('estado', PN).aps.find(x => x.id === 'K1');
+chk('saída: conta o bip e guarda de onde a gaiola saiu (para o "faltam" do painel)', saiu.status === 'ok' && k1.b === 2 && !!k1.sa && k1.sa.side === 'B' && k1.sa.rua === 3
+  && k1.sa.r.join() === 'VC1' && k1.sa.dia === api('estado').dia, k1);
+r = api('desfazer', Object.assign({evento: saiu.evento, uid: 'k1u'}, CO));
+k1 = api('estado', PN).aps.find(x => x.id === 'K1');
+chk('Desfazer não conta como bip e não apaga a última saída', r.status === 'ok' && k1.b === 2 && !!k1.sa && k1.sa.rua === 3, [r.msg, k1]);
+const antes25 = ctx.agora; ctx.agora = () => antes25() + 25000;
+api('estado', CO);
+chk('a última saída fica guardada quando o aparelho só consulta', api('estado', PN).aps.find(x => x.id === 'K1').sa.rua === 3, null);
+ctx.agora = antes25;
 r = api('renomear', Object.assign({alvo: 'K1', nome: '  Coletor   Lado A '}, PN));
 chk('renomear pelo painel', r.status === 'ok' && r.aps.find(x => x.id === 'K1').n === 'Coletor Lado A', r);
 const eu1 = api('estado', CO).eu;

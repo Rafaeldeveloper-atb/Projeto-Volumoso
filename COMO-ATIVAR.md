@@ -64,6 +64,8 @@ Como fica o trabalho:
 
 - **Stage:** bipe o QR da gaiola, digite a rota (ex.: VC1) e bipe o QR da rua ou da sombra.
 - **Saída:** bipe o QR da gaiola e depois o QR da expedição. A gaiola aparece "a caminho" na Expedição, sem precisar avisar no rádio.
+  - O coletor mostra "VG6 expedida!" e, no pé do cartão, numa linha só: "Faltam 3 gaiolas da VG na Rua 2 · Lado B" (as gaiolas daquela letra que ainda estão no stage daquela rua).
+  - Essa linha fica lá e se atualiza sozinha (outro coletor também pode estar expedindo). Ela só troca de rua quando a pessoa expede uma gaiola de outra rua. Quando acaba a letra ali, fica verde: "Não faltam gaiolas da VG na Rua 2 · Lado B".
 - **Chegada pelo coletor:** quem está na vaga bipa o QR da gaiola. Depois toca **Sim, chegou**, escolhe o corredor (1–15, 16–44, 45–54 ou 55–64) e toca na vaga. A tela fica verde e a gaiola sai da planta e da Expedição, como expedida.
   - Se a rota já chegou numa vaga hoje, aparece **Sim, na vaga 34**: um toque só.
   - Vaga que parece engano (a rota já está em outra vaga, ou a vaga já tem outra rota) pede confirmação.
@@ -82,7 +84,8 @@ Como fica o trabalho:
   - O máximo é **10 aparelhos conectados ao mesmo tempo**: com mais, a planilha do Google fica lenta. O 11º espera a vez; os bips dele ficam guardados no aparelho e entram sozinhos quando outro sair (coletor fechado, ou 90 s sem uso). O painel não conta nesse limite.
 - **Coletores conectados:** no painel, abra **Conectar coletor** e toque em **Coletores conectados**. Abre a lista, ao vivo:
   - O nome e o **ID** de cada aparelho (o ID é criado sozinho no aparelho, na primeira vez; o IP não é usado), e se é coletor ou celular.
-  - O que ele está fazendo: **Stage zone**, **Expedição: saída para a vaga** ou **Chegada na vaga**, com o último bip, quantos bips fez e desde que horas está conectado.
+  - O que ele está fazendo: **Stage zone**, **Expedição: saída para a vaga** ou **Chegada na vaga**, com o último bip e desde que horas está conectado. Na Saída, aparece também a mesma linha do coletor ("Faltam 3 gaiolas da VG na Rua 2 · Lado B").
+  - **Bips:** quantos bips aquele aparelho gravou desde que conectou (stage, saída e chegada que deram certo). Bip com erro, repetido ou desfeito não conta.
   - A situação: **online**; **fora da tela** (foi para outra página, outro aplicativo ou apagou a tela); ou **sem sinal** (parou de responder, por exemplo sem internet). Fechou o coletor: sai da lista na hora.
   - **Renomear:** muda o nome no painel e o aparelho passa a se chamar assim sozinho. No coletor, o nome muda em **Ajustes**, e o painel mostra na hora. Vale sempre o nome mais recente.
   - **Desconectar:** o painel pergunta antes. O aparelho sai do sistema e a tela dele mostra "Desconectado pelo painel". Para voltar, toque em **Conectar de novo** no aparelho.

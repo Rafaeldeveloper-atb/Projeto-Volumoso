@@ -21,7 +21,7 @@
  *   Arquivo eventos  idem, para os bips
  *   Sistema          uso interno (fica oculta); não edite
  */
-var VERSAO = '3.8';
+var VERSAO = '3.9';
 
 // Endereço do site no GitHub Pages. Serve só para escrever o link do painel na aba "Painel".
 var SITE = 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/';
@@ -683,7 +683,7 @@ function escrever(fn, d) {
       persistir(S, r);
       SpreadsheetApp.flush();                       // grava tudo antes de soltar a trava
       r.evento = S.seq;
-      contarBip(d, r);                              // o painel vê o último bip de cada aparelho
+      contarBip(d, r, S.dia);                       // o painel vê o último bip de cada aparelho
     }
     if (r) { delete r._ev; delete r._mud; if (r.cage) r.cage = gaiolaPublica(r.cage); }
     if (d && d.comEstado) r.estado = publico(S);
@@ -719,7 +719,8 @@ function lerJson(s, padrao) { try { var v = JSON.parse(s); return v == null ? pa
 // Cada aparelho tem um ID próprio, criado nele na primeira vez (o IP não é usado). A entrada "dv:ID" no cache guarda:
 //   t visto por último · c conectado desde · n nome · nt hora do nome · nr quem deu o nome ('painel' ou 'aparelho')
 //   ti coletor/celular · m modo (stage, saida, chegada) · v na tela (1) ou fora da tela (0) · f bips na fila do aparelho
-//   b bips gravados · u último bip {msg, t} · x desconectado pelo painel (o aparelho fecha na próxima consulta)
+//   b bips gravados · u último bip {msg, t} · sa de onde saiu a última gaiola que ele expediu {r, side, rua, dia}
+//   x desconectado pelo painel (o aparelho fecha na próxima consulta)
 // Situação: online (na tela, visto há menos de 90 s), fora da tela (trocou de página ou de aplicativo) ou sem sinal
 // (parou de consultar). Fechou o coletor: sai da lista na hora. Sem notícia por 30 min: sai da lista.
 // Os computadores (painéis) só são contados: entrada "pc:ID", vista há menos de 150 s.
@@ -764,7 +765,7 @@ function marcar(d) {
   var fica = ant && (!nomeD || (ant.nt || 0) > nt);   // vale o nome mais recente (do painel ou do aparelho); pedido sem nome não apaga o nome
   var info = {t: t, c: vivo ? ant.c : t, n: fica ? ant.n : nomeD, nt: fica ? ant.nt : nt, nr: fica ? ant.nr : 'aparelho',
               o: String(d.origem || '').slice(0, 12), ti: d.tipo === 'celular' ? 'celular' : 'coletor', m: String(d.modo || '').slice(0, 10), v: vis,
-              f: Math.max(0, Math.min(999, Number(d.fila) || 0)), b: vivo ? ant.b || 0 : 0, u: vivo ? ant.u || null : null};
+              f: Math.max(0, Math.min(999, Number(d.fila) || 0)), b: vivo ? ant.b || 0 : 0, u: vivo ? ant.u || null : null, sa: vivo ? ant.sa || null : null};
   if (!vivo || t - ant.t >= 20000 || ['n', 'm', 'v', 'f', 'ti'].some(function (k) { return ant[k] !== info[k]; })) gravarAparelho(c, dev, info);
   if (lista.indexOf(dev) < 0) c.put('devs', JSON.stringify(lista.concat([dev]).slice(-200)), 21600);
   if (!vivo) registrarAparelho(dev, info, 'Conectou');
@@ -780,15 +781,15 @@ function ativos(c, lista) {
   var ks = lista.map(function (x) { return 'dv:' + x; }), m = c.getAll(ks), t = agora(), r = [];
   ks.forEach(function (k, i) {
     var v = lerJson(m[k], null);
-    if (v && !v.x && t - v.t < SUMIR_MS && v.o !== 'painel') r.push({dev: lista[i], n: v.n || '', ti: v.ti || 'coletor', m: v.m || '', t: v.t, c: v.c || v.t, st: situacao(v, t), f: v.f || 0, b: v.b || 0, u: v.u || null});
+    if (v && !v.x && t - v.t < SUMIR_MS && v.o !== 'painel') r.push({dev: lista[i], n: v.n || '', ti: v.ti || 'coletor', m: v.m || '', t: v.t, c: v.c || v.t, st: situacao(v, t), f: v.f || 0, b: v.b || 0, u: v.u || null, sa: v.sa || null});
   });
   return r;
 }
 
-/** Para o painel: ID, nome, tipo, modo, situação, desde quando, bips, fila e o último bip de cada aparelho. */
+/** Para o painel: ID, nome, tipo, modo, situação, desde quando, bips, fila, o último bip e a última saída de cada aparelho. */
 function listaAparelhos() {
   var c = CacheService.getScriptCache();
-  return ativos(c, listaDe(c, 'devs')).map(function (a) { return {id: a.dev, n: a.n, ti: a.ti, m: a.m, st: a.st, t: a.t, c: a.c, f: a.f, b: a.b, u: a.u}; })
+  return ativos(c, listaDe(c, 'devs')).map(function (a) { return {id: a.dev, n: a.n, ti: a.ti, m: a.m, st: a.st, t: a.t, c: a.c, f: a.f, b: a.b, u: a.u, sa: a.sa}; })
     .sort(function (a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : a.id < b.id ? -1 : 1; });
 }
 function online(aps) { return aps.filter(function (a) { return a.st === 'online'; }).length; }
@@ -800,12 +801,15 @@ function computadores() {
   l.forEach(function (x) { var v = Number(m['pc:' + x]); if (v && t - v < PC_MS) n++; });
   return n;
 }
-/** Depois de um bip gravado: conta o bip e guarda o último, para o painel mostrar o que o aparelho está fazendo. */
-function contarBip(d, r) {
-  if (!d || !d.dev || d.origem === 'painel' || !r || r.status !== 'ok') return;
+/** Depois de um bip gravado (stage, saída ou chegada; o Desfazer não conta): conta o bip e guarda o último, para o painel
+ *  mostrar o que o aparelho está fazendo. Na saída guarda também de onde a gaiola saiu (sa), para o painel mostrar quantas
+ *  gaiolas da mesma letra ainda faltam naquela rua. */
+function contarBip(d, r, dia) {
+  if (!d || !d.dev || d.origem === 'painel' || !r || r.status !== 'ok' || !r._ev || r._ev.tipo === 'desfazer') return;
   var c = CacheService.getScriptCache(), dev = String(d.dev).slice(0, 40), a = lerAparelho(c, dev);
   if (!a) return;
   a.b = (a.b || 0) + 1; a.u = {msg: String(r.msg || '').slice(0, 80), t: agora()};
+  if (r._ev.tipo === 'saida' && r.cage && r.cage.side) a.sa = {r: r.cage.r, side: r.cage.side, rua: r.cage.rua, dia: dia};
   gravarAparelho(c, dev, a);
 }
 

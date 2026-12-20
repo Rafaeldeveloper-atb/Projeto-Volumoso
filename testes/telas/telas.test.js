@@ -230,12 +230,34 @@ async function medir(co, pn, noPainel, acao) {
     r = await bipar(co, RUA3B, '.err');
     chk('saída: stage zone no lugar da expedição avisa', r.err === 'Isso é um Stage Zone. Bipe o QR da expedição.', r);
     m = await medir(co, pn, 'VS1 a caminho da vaga', () => bipar(co, EXPED));
-    chk('saída ok', m.r.dest === 'A caminho da vaga' && m.r.det === 'saiu da Rua 3 · Lado B', m.r);
+    chk('saída ok: "VS1 expedida!"', m.r.rt === 'VS1 expedida!' && m.r.dest === '' && m.r.det === '', m.r);
+    // logo abaixo, no pé do cartão: quantas gaiolas da letra ainda estão na rua de onde ela saiu (VS1 da sombra e VS2), numa linha só
+    const lerFaltam = () => co.evaluate(() => { const e = document.querySelector('#faltam'), s = e && e.querySelector('span');
+      return e && !e.hidden && s ? {t: s.textContent, umaLinha: s.scrollWidth <= s.clientWidth, px: parseFloat(getComputedStyle(s).fontSize), zero: e.classList.contains('zero')} : null; });
+    const faltamNoColetor = x => esperar(co, x => { const e = document.querySelector('#faltam span'); return !!e && !document.querySelector('#faltam').hidden && e.textContent === x; }, x);
+    let fal = await lerFaltam();
+    chk('pé do cartão: "Faltam 2 gaiolas da VS na Rua 3 · Lado B", numa linha só e com letra boa', !!fal && fal.t === 'Faltam 2 gaiolas da VS na Rua 3 · Lado B' && fal.umaLinha && fal.px >= 16 && !fal.zero, fal);
     await print(co, 'g5_saida_ok');
     chk(`painel mostra a saída em até ${LIMITE_PAINEL / 1000} s`, m.ms !== null && m.ms <= LIMITE_PAINEL, m.ms);
     chk('painel: a gaiola sai do mapa', await esperarMapa(pn, 3), await noMapa(pn));
     chk('painel: selo da expedição', await esperar(pn, () => { const b = document.querySelector('#expN'); return !b.hidden && b.textContent === '1'; }));
     chk('lista do expedidor atualizada', await esperar(co, () => { const c = document.querySelector('#lista [data-r="VS1"]'); return c && c.innerText.trim() === 'VS1'; }), await txt(co, '#lista'));
+    await co.evaluate(() => { const b = document.querySelector('#body [data-act=prox]'); if (b) b.click(); });
+    chk('de volta à tela de bipar, o pé do cartão continua', await esperar(co, () => !document.querySelector('#view').hidden) && await faltamNoColetor('Faltam 2 gaiolas da VS na Rua 3 · Lado B'), await lerFaltam());
+    await print(co, 'g5b_saida_pe_do_cartao');
+    // a próxima saída é de outra rua (a VU1 está na rua 4): o pé do cartão passa para ela; acabou a VU ali, fica verde
+    await bipar(co, QRG(gaiolas.VU1[0]), '#body .gchip');
+    r = await bipar(co, EXPED);
+    fal = await lerFaltam();
+    chk('saída de outra rua: o pé do cartão passa para a Rua 4 e diz que não falta mais VU', r.rt === 'VU1 expedida!' && !!fal && fal.t === 'Não faltam gaiolas da VU na Rua 4 · Lado B' && fal.zero && fal.umaLinha, [r, fal]);
+    await co.click('#body [data-act=desfazer]');
+    chk('Desfazer: a VU1 volta para a rua 4 e o pé do cartão acompanha', await faltamNoColetor('Falta 1 gaiola da VU na Rua 4 · Lado B'), await lerFaltam());
+    // outro coletor põe mais uma VU na rua 4: o pé do cartão se atualiza sozinho; desfeito, volta
+    const outro = clienteDe(scriptLocal(s.estado.google), s.chave());
+    const vu2 = outro('stage', {raw: 'VU2', gaiola: QRG(470), zona: RUA4B, origem: 'coletor', uid: 'vu2-outro'});
+    chk('outro aparelho põe uma VU na rua 4: o pé do cartão acompanha sozinho', vu2.status === 'ok' && await faltamNoColetor('Faltam 2 gaiolas da VU na Rua 4 · Lado B'), [vu2.msg, await lerFaltam()]);
+    outro('desfazer', {evento: vu2.evento, origem: 'coletor', uid: 'vu2-desfeito'});
+    chk('e volta quando ele desfaz', await faltamNoColetor('Falta 1 gaiola da VU na Rua 4 · Lado B') && await esperarMapa(pn, 3), [await lerFaltam(), await noMapa(pn)]);
 
     // ===================== 4. chegada na vaga: QR da gaiola, chegou?, corredor, vaga e tela verde =====================
     await co.click('[data-mode=chegada]');
@@ -356,7 +378,7 @@ async function medir(co, pn, noPainel, acao) {
     chk('script antigo (lista sem ID): só a conta e o aviso para atualizar', await pn.evaluate(() => {
       const g = [APS, DEVS]; APS = [{n: 'Coletor', ti: 'coletor', m: 'stage', t: Date.now()}]; DEVS = 1; desenharAparelhos();
       const r = `${document.querySelector('#conApsN').textContent} | ${document.querySelector('#conAps').textContent.trim()}`; [APS, DEVS] = g; desenharAparelhos(); return r;
-    }) === '1 de 10 | 1 aparelho conectado. Para ver a lista, atualize o script da planilha (versão 3.8).', null);
+    }) === '1 de 10 | 1 aparelho conectado. Para ver a lista, atualize o script da planilha.', null);
     await pn.click('#conAps [data-ren]');
     chk('renomear abre o nome para escrever', await pn.evaluate(() => document.activeElement && document.activeElement.id === 'apNome'), null);
     await pn.fill('#apNome', 'Coletor  Lado B ');
@@ -367,8 +389,11 @@ async function medir(co, pn, noPainel, acao) {
     const atividade = a => esperar(pn, x => { const e = document.querySelector('#conAps .atv'); return !!e && e.textContent === x; }, a);
     await co.click('.modes [data-mode=saida]');
     chk('trocou de modo no coletor: o painel mostra na hora', await atividade('Expedição: saída para a vaga'), await lerAps());
+    const faltaVU = 'Faltam 2 gaiolas da VU na Rua 4 · Lado B';                // a VU1 do coletor e a VU2 que o painel pôs na rua 4
+    chk('na Saída, o painel mostra o mesmo "faltam" do pé do cartão do coletor', await esperar(pn, x => { const e = document.querySelector('#conAps .apf'); return !!e && e.textContent === x; }, faltaVU)
+      && await texto(co, '#faltam span') === faltaVU, [await lerAps(), await texto(co, '#faltam')]);
     await co.click('.modes [data-mode=stage]');
-    chk('stage zone', await atividade('Stage zone'), await lerAps());
+    chk('stage zone (o "faltam" é só da Saída)', await atividade('Stage zone') && !(await pn.$('#conAps .apf')) && await co.evaluate(() => document.querySelector('#faltam').hidden), await lerAps());
     await co.click('.modes [data-mode=chegada]');
     chk('e chegada de novo', await atividade('Chegada na vaga'), await lerAps());
     await co.click('#bCfg');

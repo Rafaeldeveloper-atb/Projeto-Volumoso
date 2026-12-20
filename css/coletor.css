@@ -112,6 +112,13 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .res .ic svg{width:46px;height:46px}
 @keyframes pop{from{transform:scale(.3);opacity:0}}
 .res .rt{font:800 44px/.95 var(--cond)}
+.res .rt em{font-style:normal;color:var(--navy)}
+/* Saída: no pé do cartão, o que falta da letra na rua da última saída (uma linha só) */
+.faltam{margin:0;display:flex;align-items:center;min-height:50px;padding:0 16px;background:var(--soft);box-shadow:inset 0 1px 0 var(--line);color:var(--ink);font:700 20px/1.2 var(--cond);white-space:nowrap}
+.faltam span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.faltam b{font-weight:800;color:var(--navy)}
+.faltam svg{flex:none;width:22px;height:22px;margin-right:8px}
+.faltam.zero{background:#E3F4EA;color:#12663A}
 .res .dest{font:800 6.4vw/1.08 var(--cond);color:var(--navy);text-wrap:balance}
 @media (max-width:312.5px){.res .dest{font-size:20px}}
 @media (min-width:406.3px){.res .dest{font-size:26px}}
@@ -128,14 +135,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .next{width:100%;height:5px;border-radius:3px;background:var(--soft);overflow:hidden}
 .next i{display:block;height:100%;background:var(--ok);transform-origin:left;animation:fill var(--ttl,2.8s) linear forwards}
 @keyframes fill{from{transform:scaleX(0)}}
-.prog{width:100%}
-.prog>*+*{margin-top:6px}
-.prog .bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--soft)}
-.prog .bar i{display:block;height:100%}
-.prog .bar .k{background:var(--ok)}.prog .bar .c{background:var(--haz)}.prog .bar .s{background:#B9BFD0}
-.prog .leg{display:flex;justify-content:center;flex-wrap:wrap;margin-right:-14px;margin-bottom:-4px;font:600 14px/1.2 Barlow,sans-serif;color:var(--mute)}
-.prog .leg span{margin:0 14px 4px 0}
-.prog .leg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
 .ask{padding:20px 18px 18px;display:flex;flex-direction:column;animation:tin .35s;background:linear-gradient(#FFF7C2,#fff 46%)}
 .ask>*+*{margin-top:12px}
 .ask .ic{width:64px;height:64px;border-radius:50%;background:var(--haz);display:flex;align-items:center;justify-content:center;animation:pop .45s cubic-bezier(.2,.9,.3,1.5) both}

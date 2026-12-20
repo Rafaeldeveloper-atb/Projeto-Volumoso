@@ -501,6 +501,8 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 .cx .aps .atv svg{width:18px;height:18px}
 .cx .aps .ult{color:var(--mute);font-weight:600}
 .cx .aps .apl3{font-size:13px;color:var(--mute);font-weight:600}
+.cx .aps .apf{justify-self:start;max-width:100%;padding:5px 10px;border-radius:8px;background:#EEF0F8;color:var(--navy);font:800 16px/1.2 var(--cond);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cx .aps .apf.zero{background:#E3F4EA;color:#12663A}
 .cx .aps .fila{color:#B34700}
 .cx .aps .apa{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}
 .cx .aps .apa button,.cx .aps .apren button{border:0;border-radius:8px;background:var(--soft);color:var(--ink);font:700 15px/1 var(--cond);height:34px;padding:0 12px}
