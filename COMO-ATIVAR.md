@@ -92,6 +92,10 @@ Como fica o trabalho:
 - **Desconectar no coletor:** em **Ajustes → Desconectar este aparelho**. Ele pergunta se tem certeza. Se o navegador deixar, a página fecha sozinha; se não, aparece "Desconectado" e é só fechar. Bip que estava na fila fica guardado e entra quando o aparelho voltar.
 - **Histórico dos aparelhos:** a aba **Aparelhos** da planilha guarda quando cada um conectou, saiu da tela, voltou, foi renomeado, desconectado ou fechou.
 - **Começar novo dia:** no painel, abra **Conectar coletor → Começar novo dia**. O dia anterior vai para as abas **Arquivo gaiolas** e **Arquivo eventos** e o mapa fica limpo.
+  - Os coletores zeram também, sozinhos: as **Últimas bipagens**, a linha "Faltam…" da Saída e as listas. Aparece "Novo dia: o coletor recomeçou.".
+  - Coletor aberto: zera em poucos segundos. Coletor desligado ou sem internet: zera quando ligar de novo.
+  - Bip que ficou guardado no coletor sem internet desde antes do novo dia não entra no dia novo.
+  - Na lista **Coletores conectados**, cada aparelho volta para 0 bips.
 - **Planilha:** no painel, toque em **Baixar planilha** (no Ver tudo, na Expedição ou nas Vagas). Sai um arquivo do Excel, já formatado, com o retrato do sistema naquela hora: Resumo, Gaiolas, Rotas e Vagas. Abre também no Google Planilhas.
 - **Trocar chave:** no painel, abra **Conectar coletor → Trocar chave**.
   - Todos os aparelhos antigos param de gravar e os bips deles ficam guardados.

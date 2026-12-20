@@ -174,5 +174,24 @@ chk('aba Aparelhos: conectou, saiu e voltou da tela, renomeado (painel e aparelh
   'K1 Renomeado no aparelho (antes: Coletor Lado A)', 'K2 Desconectado pelo painel', 'K2 Fechou o coletor'].every(x => linhasA.includes(x)), linhasA);
 chk('aba Aparelhos: o mesmo nome não vira linha', linhasA.filter(x => x.startsWith('K1 Renomeado')).length === 2, linhasA);
 
+// ---------- novo dia: a hora em que o dia começou, bip guardado de antes fica fora, aparelhos zerados ----------
+({google, ctx, api} = novo());
+const ZC = {dev: 'Z1', origem: 'coletor', nome: 'Zebra', tipo: 'coletor', modo: 'saida'};
+api('stage', Object.assign({raw: 'VC1', zona: RUA3B, uid: 'z1'}, ZC));
+api('saida', Object.assign({raw: 'VC1', uid: 'z2'}, ZC));
+chk('antes do primeiro novo dia, o estado não tem hora de início', api('estado').ini === 0, api('estado').ini);
+const antesDoDia = ctx.agora(), relogio = ctx.agora;
+ctx.agora = () => relogio() + 1000;
+const nd = api('novoDia', {dev: 'P1', origem: 'painel'}), ini = api('estado').ini;
+chk('novo dia marca a hora em que o dia começou (vai no estado)', nd.status === 'ok' && ini > antesDoDia && nd.estado.ini === ini, [ini, antesDoDia]);
+const z1 = api('estado', {dev: 'P1', origem: 'painel'}).aps.find(x => x.id === 'Z1');
+chk('novo dia zera os bips, o último bip e a última saída de cada aparelho', !!z1 && z1.b === 0 && !z1.u && !z1.sa, z1);
+r = api('stage', Object.assign({raw: 'VC2', zona: RUA3B, uid: 'z3', t0: antesDoDia}, ZC));
+chk('bip guardado no coletor desde antes do novo dia fica fora', r.status === 'bloqueado' && r.motivo === 'outro-dia' && r.msg === 'Bip de antes do novo dia: ficou fora.' && !api('estado').cages.length, r);
+r = api('stage', Object.assign({raw: 'VC2', zona: RUA3B, uid: 'z4', t0: ini + 5}, ZC));
+chk('bip guardado depois do novo dia entra', r.status === 'ok' && api('estado').cages.length === 1, r);
+chk('bip na hora (sem t0) entra', api('stage', Object.assign({raw: 'VC3', zona: RUA3B, uid: 'z5'}, ZC)).status === 'ok', null);
+ctx.agora = relogio;
+
 console.log(falhas ? `dados: FALHAS: ${falhas}` : 'dados: tudo certo', '· verificações ok:', ok);
 process.exit(falhas ? 1 : 0);

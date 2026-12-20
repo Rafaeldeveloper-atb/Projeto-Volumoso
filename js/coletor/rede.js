@@ -52,7 +52,7 @@ setInterval(() => { if (FILA.length) filaEnviar(); }, 5000);
 addEventListener('online', filaEnviar);
 
 // ---------- estado da operação (para as listas de saída e chegada) ----------
-// Saída e Chegada consultam a cada 3 s (resposta mínima quando nada mudou); no Stage, só um sinal de vida a cada 15 s.
+// Saída e Chegada consultam a cada 3 s (resposta mínima quando nada mudou); no Stage, um sinal de vida a cada 5 s.
 // Com a tela apagada ou outro app na frente, para de consultar e volta sozinho.
 let EST = null, DRIFT = 0, pollT = 0, pollBusy = false, pingT = Date.now();
 async function atualizar(forcar) {
@@ -66,16 +66,33 @@ async function atualizar(forcar) {
 function agendar() {
   clearTimeout(pollT);
   if (document.hidden || parado) return;
-  const ms = M.mode === 'stage' ? 15000 : 3000;              // no Stage, um sinal de vida a cada 15 s: o painel vê o aparelho online
-  pollT = setTimeout(async () => { if (M.mode !== 'stage' || Date.now() - pingT > 14000) { pingT = Date.now(); await atualizar(); } agendar(); }, ms);
+  const ms = M.mode === 'stage' ? 5000 : 3000;               // no Stage, um sinal de vida a cada 5 s: online no painel, novo dia e nome ao vivo
+  pollT = setTimeout(async () => { if (M.mode !== 'stage' || Date.now() - pingT > 4500) { pingT = Date.now(); await atualizar(); } agendar(); }, ms);
 }
 function aplicarEstado(e) { if (e && Array.isArray(e.cages)) novoEstado(e); }
 // Corredor e vagas abertos: as rotas de cada vaga acompanham os outros aparelhos, redesenhando só o que mudou.
 // A tela do "chegou?" não muda com a consulta: um botão trocando debaixo do dedo gravaria sem querer.
 function novoEstado(e) {
-  EST = e; drawLista(); drawFaltam();
+  EST = e; conferirDia(e); drawLista(); drawFaltam();
   const v = M.view === 'corredor' ? viewCorredor : M.view === 'vaga' ? viewVaga : null;
   if (v) { const h = v(); if (h !== M.telaChegada) $('#body').innerHTML = M.telaChegada = h; }
+}
+
+// ---------- novo dia no painel: o coletor recomeça também (na hora, ou quando voltar a se conectar) ----------
+// Sai o que é de antes do dia começar: as últimas bipagens, a última saída e os bips guardados sem rede (não entram no dia novo).
+function conferirDia(e) {
+  const nd = (e.ev || []).filter(x => x.tipo === 'novo-dia').pop();      // script antigo, sem "ini": o aviso de novo dia nos eventos
+  const ini = e.ini || (nd ? nd.t : 0);
+  if (!ini) return;
+  const h0 = HIST.length, f0 = FILA.length, s0 = !!SAIDA;
+  HIST = HIST.filter(h => h.t + DRIFT >= ini);
+  FILA = FILA.filter(x => !(x.body && x.body.t0 < ini));
+  if (SAIDA && !(SAIDA.t >= ini)) SAIDA = null;
+  const fora = f0 - FILA.length;
+  if (HIST.length === h0 && !fora && s0 === !!SAIDA) return;
+  ls.set('vol-hist', HIST); ls.set('vol-fila', FILA); ls.set('vol-saida', SAIDA);
+  drawHist(); setNet(online);
+  toast('Novo dia: o coletor recomeçou.' + (fora ? ` ${fora} ${fora === 1 ? 'bip guardado de antes ficou' : 'bips guardados de antes ficaram'} fora.` : ''));
 }
 
 // ---------- presença: o painel sabe se o aparelho está na tela, fora da tela ou se fechou ----------

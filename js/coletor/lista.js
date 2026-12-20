@@ -4,10 +4,10 @@ const ha = t => { const m = Math.max(0, Math.round((Date.now() + DRIFT - t) / 60
 let listaAnterior = '';
 // ---------- Saída: no pé do cartão, quantas gaiolas da letra ainda estão na rua da última saída ----------
 // O coletor não sabe onde a pessoa está: a rua troca só quando ela expede uma gaiola de outra rua. A conta segue a planilha sozinha.
-let SAIDA = ls.get('vol-saida', null);                  // {letras, side, rua, dia}: a última saída deste aparelho
+let SAIDA = ls.get('vol-saida', null);                  // {letras, side, rua, dia, t}: a última saída deste aparelho
 function guardarSaida(c) {
   const s = saidaDe(c);                                // gaiola que não estava no stage: continua a rua de antes
-  if (s && EST) { SAIDA = Object.assign(s, {dia: EST.dia}); ls.set('vol-saida', SAIDA); }
+  if (s && EST) { SAIDA = Object.assign(s, {dia: EST.dia, t: Date.now() + DRIFT}); ls.set('vol-saida', SAIDA); }
 }
 function drawFaltam() {
   const e = $('#faltam'), s = M.mode === 'saida' && SAIDA && EST && EST.dia === SAIDA.dia ? SAIDA : null;

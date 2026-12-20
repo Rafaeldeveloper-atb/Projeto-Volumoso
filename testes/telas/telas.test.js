@@ -434,6 +434,20 @@ async function medir(co, pn, noPainel, acao) {
     await pn.keyboard.press('Escape');
 
     // ===================== 10. novo dia =====================
+    // um coletor que bipou e ficou desligado durante o novo dia (a mesma memória do aparelho volta quando ele liga de novo)
+    const ctxR = await br.newContext(TAM.coletor);
+    let coR = vigiar('coletor desligado', await ctxR.newPage());
+    abertas.push(['coletor desligado', coR]);
+    await coR.goto(`${s.SITE}coletor/?k=${s.chave()}`);
+    r = await stage(coR, 'VR1', RUA5B);
+    chk('antes do novo dia: o coletor bipou e a bipagem está na lista dele', await conectado(coR) && r.dest === '→ Rua 5 · Lado B' && await esperar(coR, () => !!document.querySelector('#hist .hi')), r);
+    aceitar.set(coR, /net::ERR_INTERNET_DISCONNECTED/);
+    await ctxR.setOffline(true);
+    r = await stage(coR, 'VR2', RUA5B);
+    chk('e guardou um bip sem rede', r.fila && r.net === '1 na fila', r);
+    abertas.splice(abertas.findIndex(x => x[1] === coR), 1);
+    await new Promise(ok => { coR.once('close', ok); coR.close({runBeforeUnload: true}); });
+    chk('o coletor aberto tem as últimas bipagens antes do novo dia', await co.evaluate(() => !!document.querySelector('#hist .hi')), null);
     await pn.click('#bLive');
     await pn.waitForSelector('#con:not([hidden]) [data-dia=pedir]');
     await pn.click('#con [data-dia=pedir]');
@@ -443,6 +457,17 @@ async function medir(co, pn, noPainel, acao) {
     chk('planilha: o dia anterior fica no arquivo', g.abas.has('Arquivo eventos') && g.abas.has('Arquivo gaiolas'), [...g.abas.keys()]);
     chk('planilha: aba Sistema escondida', g.abas.get('Sistema').oculta === true);
     chk('coletor: as listas também zeram', await esperar(co, () => document.querySelector('#lista').innerText.includes('Nenhuma gaiola a caminho agora.')), await txt(co, '#lista'));
+    chk('coletor aberto: as últimas bipagens somem na hora, com o aviso', await esperar(co, () => !document.querySelector('#hist .hi'), null, 8000)
+      && await texto(co, '#toast') === 'Novo dia: o coletor recomeçou.', [await txt(co, '#hist'), await texto(co, '#toast')]);
+    chk('painel: os aparelhos começam o dia sem bips, sem último bip e sem última saída', estadoPlanilha().aps.every(a => a.b === 0 && !a.u && !a.sa), estadoPlanilha().aps);
+    await ctxR.setOffline(false);
+    coR = vigiar('coletor ligado de novo', await ctxR.newPage());
+    abertas.push(['coletor ligado de novo', coR]);
+    await coR.goto(`${s.SITE}coletor/`);
+    chk('coletor desligado no novo dia: ligou de novo e não tem mais nada de antes', await conectado(coR, 15000) && await esperar(coR, () => !document.querySelector('#hist .hi') && FILA.length === 0),
+      [await txt(coR, '#hist'), await lerColetor(coR)]);
+    chk('o bip guardado sem rede antes do novo dia não entrou no dia novo', contar('VR2') === 0 && contar('VR1') === 0, [contar('VR1'), contar('VR2')]);
+    await fechar(coR);
 
     // ===================== 11. rua 3 cheia, como na foto aprovada =====================
     // 25 bips seguidos do coletor (25 gaiolas), gravados direto no script sem esperar a tela: VS1 a VS20 e de novo VS1 a VS5.

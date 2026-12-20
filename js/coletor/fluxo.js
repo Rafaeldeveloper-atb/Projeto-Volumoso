@@ -147,7 +147,7 @@ async function enviar(acao, extra) {
   catch (e) {
     const dest = acao === 'stage' ? `→ ${Z.z.label}` : acao === 'saida' ? 'saída · na fila' : 'chegada · na fila';
     const hid = histAdd({kind: acao, st: 'fila', rot: G.rot, msg: dest + (acao === 'stage' ? ' · na fila' : ''), raw: qrBruto, zona: Z && Z.raw});
-    FILA.push({acao, body: Object.assign({dev: DEV, nome: NOME, origem: 'coletor'}, body), hid}); ls.set('vol-fila', FILA); setNet(false);
+    FILA.push({acao, body: Object.assign({dev: DEV, nome: NOME, origem: 'coletor', t0: Date.now() + DRIFT}, body), hid}); ls.set('vol-fila', FILA); setNet(false);   // t0: a hora do bip
     if (M.g !== G) return;
     M.busy = false; M.uid = null;                   // o próximo bip é outra gaiola: aceita na hora e com outro uid
     const motivo = e && e.tipo === 'limite' ? 'Já tem 10 aparelhos conectados: guardado no coletor, entra sozinho quando um aparelho sair.'

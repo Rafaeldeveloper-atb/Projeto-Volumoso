@@ -21,7 +21,7 @@
  *   Arquivo eventos  idem, para os bips
  *   Sistema          uso interno (fica oculta); não edite
  */
-var VERSAO = '3.9';
+var VERSAO = '3.10';
 
 // Endereço do site no GitHub Pages. Serve só para escrever o link do painel na aba "Painel".
 var SITE = 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/';
@@ -672,7 +672,7 @@ function escrever(fn, d) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return {status: 'erro', msg: 'Sistema ocupado. Bipe de novo.'};
   try {
-    var S = carregar(), r = jaRegistrado(S, d) || fn(S);
+    var S = carregar(), r = jaRegistrado(S, d) || foraDoDia(S, d) || fn(S);
     if (r && r._ev) {
       S.seq += 1;
       r._ev.seq = S.seq;
@@ -693,6 +693,11 @@ function escrever(fn, d) {
   }
 }
 
+/** Bip que ficou guardado no coletor (sem rede) desde antes do "Começar novo dia" não entra no dia novo. t0: a hora do bip. */
+function foraDoDia(S, d) {
+  return d && d.t0 && S.ini && Number(d.t0) < S.ini ? bloq('Bip de antes do novo dia: ficou fora.', {motivo: 'outro-dia'}) : null;
+}
+
 function gaiolaPublica(c) {
   return {id: c.id, r: c.r, side: c.side, rua: c.rua, area: c.area, pos: c.pos, st: c.st, t: c.t, ts: c.ts || 0, tc: c.tc || 0,
           seq: c.seq, conf: c.conf || 'prov', ns: c.ns || '', nsa: c.nsa || '', nc: c.nc || '', g: c.g || '', vg: c.vg || 0};
@@ -707,7 +712,7 @@ function eventoPublico(e) {
 
 function publico(S) {
   var aps = listaAparelhos();
-  return {seq: S.seq, dia: S.dia, versao: VERSAO, devs: online(aps), aps: aps, pcs: computadores(), agora: agora(),
+  return {seq: S.seq, dia: S.dia, ini: S.ini || 0, versao: VERSAO, devs: online(aps), aps: aps, pcs: computadores(), agora: agora(),
           cages: S.cages.filter(function (c) { return c.st !== 'del'; }).map(gaiolaPublica),
           ev: S.ev.slice(-30).map(eventoPublico)};
 }
@@ -813,6 +818,15 @@ function contarBip(d, r, dia) {
   gravarAparelho(c, dev, a);
 }
 
+/** Novo dia: cada aparelho conectado começa sem bips, sem último bip e sem última saída. */
+function zerarAparelhos() {
+  var c = CacheService.getScriptCache(), l = listaDe(c, 'devs'), novos = {};
+  if (!l.length) return;
+  var m = c.getAll(l.map(function (x) { return 'dv:' + x; }));
+  l.forEach(function (x) { var a = lerJson(m['dv:' + x], null); if (a) { a.b = 0; a.u = null; a.sa = null; novos['dv:' + x] = JSON.stringify(a); } });
+  if (Object.keys(novos).length) c.putAll(novos, 21600);
+}
+
 /** O aparelho avisa: saiu da tela (fora), fechou a página (sair) ou desconectou pelo botão (desconectar). Também o painel (sair). */
 function presenca(d) {
   var c = CacheService.getScriptCache(), ev = String(d.ev || '');
@@ -870,12 +884,14 @@ function novoDia(d) {
     arquivar('Gaiolas', 'Arquivo gaiolas', CAB_G);
     var N = novoEstado();
     N.seq = S.seq + 1;
+    N.ini = agora();                                // a hora em que o dia começou: os coletores apagam o que é de antes
     N.u = S.u || [];                                // um reenvio de ontem que chegar agora continua sendo ignorado
     N.ev = [{seq: N.seq, t: agora(), tipo: 'novo-dia', msg: 'Novo dia: mapa limpo', nome: nomeDe(d), dev: String((d && d.dev) || ''), origem: 'painel', ids: []}];
     var js = JSON.stringify(N);
     salvarSistema(N, js);
     cacheSalvar(N, js);
     SpreadsheetApp.flush();
+    zerarAparelhos();
     return {status: 'ok', msg: 'Novo dia iniciado', estado: publico(N)};
   } finally {
     lock.releaseLock();
