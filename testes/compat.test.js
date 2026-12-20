@@ -3,6 +3,7 @@
 //  - acorn: o que o es-check deixa passar (vírgula sobrando em chamada, recursos novos de regex, APIs novas);
 //  - stylelint: CSS sem recurso que o Chrome 55 não tem; o que é enfeite fica dentro de @supports;
 //  - páginas: todo arquivo citado existe, nada vem de fora (CDN), campo do leitor sem teclado na tela;
+//  - nomes: dois scripts da mesma página não usam o mesmo nome no topo;
 //  - código limpo: sem console.log, debugger, TODO ou "a implementar".
 // As páginas dos aparelhos (coletor e teste) são lidas do HTML: arquivo novo citado nelas entra na verificação sozinho.
 'use strict';
@@ -104,6 +105,26 @@ for (const arq of JS_APARELHO) {
     }
   });
   chk(`${arq}: nada que o Chrome 55 não tenha`, achados.length === 0, achados.join('\n  '));
+}
+
+// ---------- nomes de cima: os scripts de uma página dividem os mesmos nomes ----------
+// Dois scripts com o mesmo nome no topo (let/const) param a página inteira ("já foi declarado"); com var/function, um apaga o outro.
+function nomesDoTopo(arq) {
+  const ast = acorn.parse(ler(arq), {ecmaVersion: 'latest', sourceType: 'script'}), nomes = [];
+  const doPadrao = pd => { if (!pd) return; if (pd.type === 'Identifier') nomes.push(pd.name); else if (pd.type === 'ObjectPattern') pd.properties.forEach(x => doPadrao(x.value || x.argument));
+    else if (pd.type === 'ArrayPattern') pd.elements.forEach(doPadrao); else if (pd.type === 'AssignmentPattern') doPadrao(pd.left); else if (pd.type === 'RestElement') doPadrao(pd.argument); };
+  for (const no of ast.body) {
+    if (no.type === 'VariableDeclaration') no.declarations.forEach(d => doPadrao(d.id));
+    else if ((no.type === 'FunctionDeclaration' || no.type === 'ClassDeclaration') && no.id) nomes.push(no.id.name);
+  }
+  return nomes;
+}
+for (const p of PAGINAS.filter(x => fs.existsSync(path.join(RAIZ, x)))) {
+  const onde = new Map(), repetidos = [];
+  for (const arq of scriptsDe(p)) for (const n of nomesDoTopo(arq)) {
+    if (onde.has(n)) repetidos.push(`${n}: ${onde.get(n)} e ${arq}`); else onde.set(n, arq);
+  }
+  chk(`${p}: nenhum nome repetido no topo dos scripts`, repetidos.length === 0, repetidos.join('\n  '));
 }
 
 // ---------- CSS dos aparelhos ----------

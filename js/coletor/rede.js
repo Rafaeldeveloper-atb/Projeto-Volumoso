@@ -1,6 +1,6 @@
 // Coletor · rede: conversa com a planilha só por js/api.js; fila quando a rede cai; estado para as listas.
 'use strict';
-let FILA = ls.get('vol-fila', []), online = null, enviandoFila = false;
+let FILA = ls.get('vol-fila', []), online = null, enviandoFila = false, parado = false;   // parado: desconectado (aqui ou pelo painel)
 function setNet(s) {
   online = s; const n = $('#net'), q = FILA.length;
   n.className = 'net ' + (q ? 'fila' : s ? 'ok' : s === null ? '' : 'off');
@@ -15,23 +15,26 @@ function mostrarAviso(e) {
 const LEITURAS = {estado: 1, rota: 1, gaiola: 1};
 async function api(acao, body, tries = 1) {
   // o painel mostra cada aparelho conectado: o nome, se é coletor (leitor de QR) ou celular, e o modo em que está
-  const dados = Object.assign({dev: DEV, nome: NOME, origem: 'coletor', tipo: IS_COLETOR || MODO === 'leitor' ? 'coletor' : 'celular', modo: M.mode}, body || {}), uid = dados.uid;
+  const dados = Object.assign({dev: DEV, nome: NOME, nt: NT, origem: 'coletor', tipo: IS_COLETOR || MODO === 'leitor' ? 'coletor' : 'celular', modo: M.mode,
+    vis: document.hidden ? 0 : 1, fila: FILA.length}, body || {}), uid = dados.uid;
   delete dados.uid;
   try {
     const r = LEITURAS[acao] ? await API.consultar(acao, dados) : await API.gravar(acao, dados, uid);
     setNet(true); mostrarAviso(null);
     if (r && r.agora) DRIFT = r.agora - Date.now();
+    if (r && r.eu) nomeDoPainel(r.eu);
     return r;
   } catch (e) {
     setNet(false); mostrarAviso(e);
     if (e.tipo === 'limite' && !FILA.length) $('#netT').textContent = 'esperando vaga';   // 10 aparelhos já conectados
-    if (tries > 1 && e.tipo !== 'chave' && e.tipo !== 'config' && e.tipo !== 'limite') { await new Promise(r => setTimeout(r, 900)); return api(acao, body, tries - 1); }
+    if (e.tipo === 'desligado') desconectado('painel');                                 // o gestor desconectou este aparelho
+    if (tries > 1 && e.tipo !== 'chave' && e.tipo !== 'config' && e.tipo !== 'limite' && e.tipo !== 'desligado') { await new Promise(r => setTimeout(r, 900)); return api(acao, body, tries - 1); }
     throw e;
   }
 }
 /** Envia a fila, um bip por vez e nunca duas vezes ao mesmo tempo. O reenvio leva o mesmo uid: a planilha não duplica. */
 async function filaEnviar() {
-  if (enviandoFila || !FILA.length) return;
+  if (enviandoFila || !FILA.length || parado) return;
   enviandoFila = true;
   const item = FILA[0];
   try {
@@ -49,11 +52,11 @@ setInterval(() => { if (FILA.length) filaEnviar(); }, 5000);
 addEventListener('online', filaEnviar);
 
 // ---------- estado da operação (para as listas de saída e chegada) ----------
-// Saída e Chegada consultam a cada 3 s (resposta mínima quando nada mudou); no Stage, só um sinal de vida a cada 45 s.
+// Saída e Chegada consultam a cada 3 s (resposta mínima quando nada mudou); no Stage, só um sinal de vida a cada 15 s.
 // Com a tela apagada ou outro app na frente, para de consultar e volta sozinho.
 let EST = null, DRIFT = 0, pollT = 0, pollBusy = false, pingT = Date.now();
 async function atualizar(forcar) {
-  if (pollBusy) return; pollBusy = true;
+  if (pollBusy || parado) return; pollBusy = true;
   try {
     const r = await api('estado', {desde: forcar || !EST ? null : EST.seq});
     if (r && !r.igual && Array.isArray(r.cages)) novoEstado(r);
@@ -62,9 +65,9 @@ async function atualizar(forcar) {
 }
 function agendar() {
   clearTimeout(pollT);
-  if (document.hidden) return;
-  const ms = M.mode === 'stage' ? 45000 : 3000;
-  pollT = setTimeout(async () => { if (M.mode !== 'stage' || Date.now() - pingT > 40000) { pingT = Date.now(); await atualizar(); } agendar(); }, ms);
+  if (document.hidden || parado) return;
+  const ms = M.mode === 'stage' ? 15000 : 3000;              // no Stage, um sinal de vida a cada 15 s: o painel vê o aparelho online
+  pollT = setTimeout(async () => { if (M.mode !== 'stage' || Date.now() - pingT > 14000) { pingT = Date.now(); await atualizar(); } agendar(); }, ms);
 }
 function aplicarEstado(e) { if (e && Array.isArray(e.cages)) novoEstado(e); }
 // Corredor e vagas abertos: as rotas de cada vaga acompanham os outros aparelhos, redesenhando só o que mudou.
@@ -73,4 +76,18 @@ function novoEstado(e) {
   EST = e; drawLista();
   const v = M.view === 'corredor' ? viewCorredor : M.view === 'vaga' ? viewVaga : null;
   if (v) { const h = v(); if (h !== M.telaChegada) $('#body').innerHTML = M.telaChegada = h; }
+}
+
+// ---------- presença: o painel sabe se o aparelho está na tela, fora da tela ou se fechou ----------
+// Saiu da tela (outra página, outro aplicativo, tela apagada): "fora". Fechou a página: "sair" (some da lista do painel).
+// O aviso sai sem esperar resposta, porque a página pode estar fechando.
+function presenca(ev) { API.avisar('presenca', {dev: DEV, origem: 'coletor', ev}); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && !parado) presenca('fora'); });
+addEventListener('pagehide', e => { if (!parado) presenca(e.persisted ? 'fora' : 'sair'); });
+/** O painel renomeou este aparelho: o nome novo vale aqui também (vale o nome mais recente). */
+function nomeDoPainel(eu) {
+  if (!eu.n || eu.n === NOME || !(eu.nt > NT)) return;
+  NOME = eu.n; NT = eu.nt; ls.set('vol-nome', NOME); ls.set('vol-nome-t', NT);
+  $('#foot').textContent = NOME;
+  const i = $('#cfgNome'); if (i && document.activeElement !== i) i.value = NOME;
 }

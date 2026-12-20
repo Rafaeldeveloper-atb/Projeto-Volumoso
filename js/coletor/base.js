@@ -42,6 +42,7 @@ const onde = c => !c.side ? 'Sem stage' : c.area === 's' ? (c.side === 'A' ? `Á
 // ---------- aparelho, preferências ----------
 let DEV = ls.get('vol-dev', null); if (!DEV) { DEV = Math.random().toString(36).slice(2, 8).toUpperCase(); ls.set('vol-dev', DEV); }
 let NOME = ls.get('vol-nome', (IS_COLETOR ? 'Coletor ' : 'Celular ') + DEV.slice(0, 4));
+let NT = ls.get('vol-nome-t', 0);           // hora do nome: vale o mais recente, dado aqui ou no painel
 const PREF = Object.assign({som: true, vib: true, lado: 'B'}, ls.get('vol-pref', {}));
 let MODO = ls.get('vol-modo', IS_COLETOR ? 'leitor' : PODE_CAM ? 'camera' : 'foto');
 if (MODO === 'camera' && !PODE_CAM) MODO = 'foto';

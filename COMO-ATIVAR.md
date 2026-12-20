@@ -78,8 +78,16 @@ Como fica o trabalho:
 
 - **Vários aparelhos ao mesmo tempo:** dá para ter, por exemplo, um coletor no Lado A e outro no Lado B fazendo stage juntos. Os bips de todos entram na planilha sem se perder.
   - Cada aparelho entra pelo mesmo QR do painel (**Conectar coletor**) e já abre pronto para usar.
-  - O painel mostra quantos estão conectados no selo do alto ("Ao vivo · 2 coletores · 1 celular"). Na janela **Conectar coletor** aparece a lista: o nome, se é coletor ou celular, e em que modo está (Stage, Saída, Chegada).
+  - O selo do alto mostra só os computadores com o painel aberto: "Ao vivo · 1 computador conectado", "Ao vivo · 2 computadores conectados".
   - O máximo é **10 aparelhos conectados ao mesmo tempo**: com mais, a planilha do Google fica lenta. O 11º espera a vez; os bips dele ficam guardados no aparelho e entram sozinhos quando outro sair (coletor fechado, ou 90 s sem uso). O painel não conta nesse limite.
+- **Coletores conectados:** no painel, abra **Conectar coletor** e toque em **Coletores conectados**. Abre a lista, ao vivo:
+  - O nome e o **ID** de cada aparelho (o ID é criado sozinho no aparelho, na primeira vez; o IP não é usado), e se é coletor ou celular.
+  - O que ele está fazendo: **Stage zone**, **Expedição: saída para a vaga** ou **Chegada na vaga**, com o último bip, quantos bips fez e desde que horas está conectado.
+  - A situação: **online**; **fora da tela** (foi para outra página, outro aplicativo ou apagou a tela); ou **sem sinal** (parou de responder, por exemplo sem internet). Fechou o coletor: sai da lista na hora.
+  - **Renomear:** muda o nome no painel e o aparelho passa a se chamar assim sozinho. No coletor, o nome muda em **Ajustes**, e o painel mostra na hora. Vale sempre o nome mais recente.
+  - **Desconectar:** o painel pergunta antes. O aparelho sai do sistema e a tela dele mostra "Desconectado pelo painel". Para voltar, toque em **Conectar de novo** no aparelho.
+- **Desconectar no coletor:** em **Ajustes → Desconectar este aparelho**. Ele pergunta se tem certeza. Se o navegador deixar, a página fecha sozinha; se não, aparece "Desconectado" e é só fechar. Bip que estava na fila fica guardado e entra quando o aparelho voltar.
+- **Histórico dos aparelhos:** a aba **Aparelhos** da planilha guarda quando cada um conectou, saiu da tela, voltou, foi renomeado, desconectado ou fechou.
 - **Começar novo dia:** no painel, abra **Conectar coletor → Começar novo dia**. O dia anterior vai para as abas **Arquivo gaiolas** e **Arquivo eventos** e o mapa fica limpo.
 - **Planilha:** no painel, toque em **Baixar planilha** (no Ver tudo, na Expedição ou nas Vagas). Sai um arquivo do Excel, já formatado, com o retrato do sistema naquela hora: Resumo, Gaiolas, Rotas e Vagas. Abre também no Google Planilhas.
 - **Trocar chave:** no painel, abra **Conectar coletor → Trocar chave**.

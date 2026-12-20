@@ -24,7 +24,7 @@ function suprimir(raw, ms, step) { cool.set(coolKey('camera', raw, step), Date.n
 function setMode(m) {
   M.mode = m; ls.set('vol-mode', m); reset();
   for (const b of document.querySelectorAll('.modes button')) b.setAttribute('aria-pressed', b.dataset.mode === m);
-  if (m !== 'stage') atualizar(true);
+  atualizar(m !== 'stage'); pingT = Date.now();          // o painel vê na hora o que o aparelho passou a fazer (no Stage, só um sinal leve)
   drawLista(); agendar();
 }
 document.querySelector('.modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b && b.dataset.mode !== M.mode) { if (M.busy) return toast('Espere a planilha responder.'); setMode(b.dataset.mode); } });
@@ -94,6 +94,7 @@ function erro(msg, troca) {
 function ok() { beep('ok'); const v = $('#view'); v.classList.remove('flash'); void v.offsetWidth; v.classList.add('flash'); const old = document.querySelector('.err'); if (old) old.remove(); }
 
 function aoBipar(raw, src) {
+  if (parado) return;                                     // desconectado: nada é bipado
   raw = String(raw || '').replace(/[\r\n\t]+/g, '').trim(); if (!raw) return;
   if (!$('#rota').hidden) return;                         // digitando a rota: o bip vai para o campo da rota
   if (emCool(src, raw)) return;
@@ -150,6 +151,7 @@ async function enviar(acao, extra) {
     if (M.g !== G) return;
     M.busy = false; M.uid = null;                   // o próximo bip é outra gaiola: aceita na hora e com outro uid
     const motivo = e && e.tipo === 'limite' ? 'Já tem 10 aparelhos conectados: guardado no coletor, entra sozinho quando um aparelho sair.'
+      : e && e.tipo === 'desligado' ? 'Desconectado pelo painel: guardado no coletor, envia quando conectar de novo.'
       : e && (e.tipo === 'chave' || e.tipo === 'config') ? e.message : 'Sem conexão: guardado no coletor, envia quando a rede voltar.';
     return mostrarOk({status: 'fila', acao, msg: acao === 'stage' ? `${G.rot} → ${Z.z.label}` : G.rot, detalhe: motivo});
   }

@@ -21,7 +21,7 @@
  *   Arquivo eventos  idem, para os bips
  *   Sistema          uso interno (fica oculta); não edite
  */
-var VERSAO = '3.7';
+var VERSAO = '3.8';
 
 // Endereço do site no GitHub Pages. Serve só para escrever o link do painel na aba "Painel".
 var SITE = 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/';
@@ -683,6 +683,7 @@ function escrever(fn, d) {
       persistir(S, r);
       SpreadsheetApp.flush();                       // grava tudo antes de soltar a trava
       r.evento = S.seq;
+      contarBip(d, r);                              // o painel vê o último bip de cada aparelho
     }
     if (r) { delete r._ev; delete r._mud; if (r.cage) r.cage = gaiolaPublica(r.cage); }
     if (d && d.comEstado) r.estado = publico(S);
@@ -706,7 +707,7 @@ function eventoPublico(e) {
 
 function publico(S) {
   var aps = listaAparelhos();
-  return {seq: S.seq, dia: S.dia, versao: VERSAO, devs: aps.length, aps: aps, agora: agora(),
+  return {seq: S.seq, dia: S.dia, versao: VERSAO, devs: online(aps), aps: aps, pcs: computadores(), agora: agora(),
           cages: S.cages.filter(function (c) { return c.st !== 'del'; }).map(gaiolaPublica),
           ev: S.ev.slice(-30).map(eventoPublico)};
 }
@@ -715,36 +716,128 @@ function publico(S) {
 // Cada aparelho tem a sua entrada no cache: dois aparelhos consultando juntos não apagam um ao outro.
 function lerJson(s, padrao) { try { var v = JSON.parse(s); return v == null ? padrao : v; } catch (e) { return padrao; } }
 
-/** Marca o aparelho como conectado (coletores e celulares; o painel não conta), com o nome, o tipo e o modo em que está.
- *  Já com MAX_APARELHOS conectados, um aparelho novo recebe a recusa (motivo 'limite') até um dos outros sair:
- *  quem fica 90 s sem consultar (coletor fechado, tela apagada) libera a vaga. Os bips dele esperam na fila do aparelho. */
+// Cada aparelho tem um ID próprio, criado nele na primeira vez (o IP não é usado). A entrada "dv:ID" no cache guarda:
+//   t visto por último · c conectado desde · n nome · nt hora do nome · nr quem deu o nome ('painel' ou 'aparelho')
+//   ti coletor/celular · m modo (stage, saida, chegada) · v na tela (1) ou fora da tela (0) · f bips na fila do aparelho
+//   b bips gravados · u último bip {msg, t} · x desconectado pelo painel (o aparelho fecha na próxima consulta)
+// Situação: online (na tela, visto há menos de 90 s), fora da tela (trocou de página ou de aplicativo) ou sem sinal
+// (parou de consultar). Fechou o coletor: sai da lista na hora. Sem notícia por 30 min: sai da lista.
+// Os computadores (painéis) só são contados: entrada "pc:ID", vista há menos de 150 s.
+var ONLINE_MS = 90000, SUMIR_MS = 30 * 60000, PC_MS = 150000;
+var EU = null;                                   // nesta consulta: o nome que vale para o aparelho que consultou (vai em toda resposta)
+var CAB_A = ['Hora', 'Aparelho', 'Nome', 'Tipo', 'O que aconteceu'];
+var FMT_A = [[1, 'dd/MM HH:mm:ss'], [2, '@'], [3, '@']];
+
+/** Aba Aparelhos: quando cada coletor ou celular conectou, saiu da tela, voltou, foi renomeado ou desconectado. */
+function registrarAparelho(dev, info, oque) {
+  try { aba('Aparelhos', CAB_A, FMT_A).appendRow([new Date(), txt(dev), txt(info.n || ''), info.ti || '', oque]); } catch (e) { /* o registro não pode parar o bip */ }
+}
+function lerAparelho(c, dev) { return lerJson(c.get('dv:' + dev), null); }
+function gravarAparelho(c, dev, info) { c.put('dv:' + dev, JSON.stringify(info), 21600); }
+function situacao(a, t) { return a.v === 0 ? 'fora' : t - a.t < ONLINE_MS ? 'online' : 'sinal'; }
+function listaDe(c, chave) { var l = lerJson(c.get(chave), []); return Array.isArray(l) ? l : []; }
+function tirarDaLista(c, dev) { var l = listaDe(c, 'devs'), i = l.indexOf(dev); if (i >= 0) { l.splice(i, 1); c.put('devs', JSON.stringify(l), 21600); } c.remove('dv:' + dev); }
+
+/** Marca o aparelho que consultou: computador (painel) ou coletor/celular, com nome, tipo, modo e se está na tela.
+ *  Já com MAX_APARELHOS online, um aparelho novo recebe a recusa (motivo 'limite') até um dos outros sair.
+ *  Aparelho desconectado pelo painel recebe a recusa 'desligado' e fecha. */
 function marcar(d) {
-  if (!d || !d.dev || d.origem === 'painel') return null;
-  var c = CacheService.getScriptCache(), dev = String(d.dev).slice(0, 40), k = 'dv:' + dev, t = agora();
-  var m = c.getAll([k, 'devs']), ant = lerJson(m[k], null), lista = lerJson(m.devs, []);
-  if (!Array.isArray(lista)) lista = [];
-  if (!(ant && t - ant.t < 90000) && ativos(c, lista).filter(function (a) { return a.dev !== dev; }).length >= MAX_APARELHOS) {
+  if (!d || !d.dev) return null;
+  var c = CacheService.getScriptCache(), t = agora();
+  if (d.origem === 'painel') {                     // computador: só conta (um por navegador, mesmo com várias abas)
+    if (d.pc) { var pid = String(d.pc).slice(0, 40), pl = listaDe(c, 'pcs'), pa = lerJson(c.get('pc:' + pid), 0);
+      if (!pa || t - pa >= 20000) c.put('pc:' + pid, String(t), 21600);
+      if (pl.indexOf(pid) < 0) c.put('pcs', JSON.stringify(pl.concat([pid]).slice(-100)), 21600); }
+    return null;
+  }
+  var dev = String(d.dev).slice(0, 40), ant = lerAparelho(c, dev), lista = listaDe(c, 'devs');
+  if (ant && ant.x) {                              // o painel mandou desconectar
+    tirarDaLista(c, dev);
+    return {status: 'erro', motivo: 'desligado', msg: 'Este aparelho foi desconectado pelo painel.'};
+  }
+  var vis = String(d.vis) === '0' ? 0 : 1, vivo = ant && t - ant.t < SUMIR_MS;
+  if (vis && !(ant && ant.v !== 0 && t - ant.t < ONLINE_MS)
+      && ativos(c, lista).filter(function (a) { return a.dev !== dev && a.st === 'online'; }).length >= MAX_APARELHOS) {
     return {status: 'erro', motivo: 'limite', msg: 'Já tem ' + MAX_APARELHOS + ' aparelhos conectados, o máximo. Feche o coletor num aparelho parado e este entra sozinho.'};
   }
-  var info = {t: t, n: String(d.nome || '').slice(0, 40), o: String(d.origem || '').slice(0, 12), ti: d.tipo === 'celular' ? 'celular' : 'coletor', m: String(d.modo || '').slice(0, 10)};
-  if (!ant || t - ant.t >= 20000 || ant.m !== info.m || ant.n !== info.n || ant.ti !== info.ti) c.put(k, JSON.stringify(info), 21600);
+  var nt = Number(d.nt) || 0, nomeD = String(d.nome || '').slice(0, 30);
+  var fica = ant && (!nomeD || (ant.nt || 0) > nt);   // vale o nome mais recente (do painel ou do aparelho); pedido sem nome não apaga o nome
+  var info = {t: t, c: vivo ? ant.c : t, n: fica ? ant.n : nomeD, nt: fica ? ant.nt : nt, nr: fica ? ant.nr : 'aparelho',
+              o: String(d.origem || '').slice(0, 12), ti: d.tipo === 'celular' ? 'celular' : 'coletor', m: String(d.modo || '').slice(0, 10), v: vis,
+              f: Math.max(0, Math.min(999, Number(d.fila) || 0)), b: vivo ? ant.b || 0 : 0, u: vivo ? ant.u || null : null};
+  if (!vivo || t - ant.t >= 20000 || ['n', 'm', 'v', 'f', 'ti'].some(function (k) { return ant[k] !== info[k]; })) gravarAparelho(c, dev, info);
   if (lista.indexOf(dev) < 0) c.put('devs', JSON.stringify(lista.concat([dev]).slice(-200)), 21600);
+  if (!vivo) registrarAparelho(dev, info, 'Conectou');
+  else if (ant.v !== vis) registrarAparelho(dev, info, vis ? 'Voltou para a tela' : 'Saiu da tela');
+  if (vivo && info.n !== ant.n) registrarAparelho(dev, info, 'Renomeado no aparelho (antes: ' + ant.n + ')');
+  EU = {id: dev, n: info.n, nt: info.nt};
   return null;
 }
 
-/** Os aparelhos conectados agora (vistos nos últimos 90 s). */
+/** Os aparelhos da lista (os desconectados e os sem notícia há 30 min ficam de fora), com a situação de cada um. */
 function ativos(c, lista) {
   if (!lista.length) return [];
-  var ks = lista.map(function (x) { return 'dv:' + x; }), m = c.getAll(ks), lim = agora() - 90000, r = [];
-  ks.forEach(function (k, i) { var v = lerJson(m[k], null); if (v && v.t > lim && v.o !== 'painel') r.push({dev: lista[i], n: v.n || '', ti: v.ti || 'coletor', m: v.m || '', t: v.t}); });
+  var ks = lista.map(function (x) { return 'dv:' + x; }), m = c.getAll(ks), t = agora(), r = [];
+  ks.forEach(function (k, i) {
+    var v = lerJson(m[k], null);
+    if (v && !v.x && t - v.t < SUMIR_MS && v.o !== 'painel') r.push({dev: lista[i], n: v.n || '', ti: v.ti || 'coletor', m: v.m || '', t: v.t, c: v.c || v.t, st: situacao(v, t), f: v.f || 0, b: v.b || 0, u: v.u || null});
+  });
   return r;
 }
 
-/** Para o painel: nome, tipo (coletor ou celular) e modo (stage, saida, chegada) de cada aparelho conectado. */
+/** Para o painel: ID, nome, tipo, modo, situação, desde quando, bips, fila e o último bip de cada aparelho. */
 function listaAparelhos() {
-  var c = CacheService.getScriptCache(), lista = lerJson(c.get('devs'), []);
-  return (Array.isArray(lista) ? ativos(c, lista) : []).map(function (a) { return {n: a.n, ti: a.ti, m: a.m, t: a.t}; })
-    .sort(function (a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : 0; });
+  var c = CacheService.getScriptCache();
+  return ativos(c, listaDe(c, 'devs')).map(function (a) { return {id: a.dev, n: a.n, ti: a.ti, m: a.m, st: a.st, t: a.t, c: a.c, f: a.f, b: a.b, u: a.u}; })
+    .sort(function (a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : a.id < b.id ? -1 : 1; });
+}
+function online(aps) { return aps.filter(function (a) { return a.st === 'online'; }).length; }
+/** Quantos computadores estão com o painel aberto. */
+function computadores() {
+  var c = CacheService.getScriptCache(), l = listaDe(c, 'pcs'), t = agora(), n = 0;
+  if (!l.length) return 0;
+  var m = c.getAll(l.map(function (x) { return 'pc:' + x; }));
+  l.forEach(function (x) { var v = Number(m['pc:' + x]); if (v && t - v < PC_MS) n++; });
+  return n;
+}
+/** Depois de um bip gravado: conta o bip e guarda o último, para o painel mostrar o que o aparelho está fazendo. */
+function contarBip(d, r) {
+  if (!d || !d.dev || d.origem === 'painel' || !r || r.status !== 'ok') return;
+  var c = CacheService.getScriptCache(), dev = String(d.dev).slice(0, 40), a = lerAparelho(c, dev);
+  if (!a) return;
+  a.b = (a.b || 0) + 1; a.u = {msg: String(r.msg || '').slice(0, 80), t: agora()};
+  gravarAparelho(c, dev, a);
+}
+
+/** O aparelho avisa: saiu da tela (fora), fechou a página (sair) ou desconectou pelo botão (desconectar). Também o painel (sair). */
+function presenca(d) {
+  var c = CacheService.getScriptCache(), ev = String(d.ev || '');
+  if (d.origem === 'painel') {
+    if (ev === 'sair' && d.pc) { var pid = String(d.pc).slice(0, 40), pl = listaDe(c, 'pcs'), i = pl.indexOf(pid);
+      if (i >= 0) { pl.splice(i, 1); c.put('pcs', JSON.stringify(pl), 21600); } c.remove('pc:' + pid); }
+    return {status: 'ok'};
+  }
+  var dev = String(d.dev || '').slice(0, 40), a = dev ? lerAparelho(c, dev) : null;
+  if (!a) return {status: 'ok'};
+  if (ev === 'fora') { if (a.v !== 0) { a.v = 0; a.t = agora(); gravarAparelho(c, dev, a); registrarAparelho(dev, a, 'Saiu da tela'); } }
+  else if (ev === 'sair' || ev === 'desconectar') { tirarDaLista(c, dev); registrarAparelho(dev, a, ev === 'sair' ? 'Fechou o coletor' : 'Desconectou (no aparelho)'); }
+  return {status: 'ok'};
+}
+
+/** Painel: renomear um aparelho (o aparelho pega o nome novo na próxima consulta) ou desconectar (ele fecha). */
+function aparelhoPeloPainel(acao, d) {
+  var c = CacheService.getScriptCache(), dev = String(d.alvo || '').slice(0, 40), a = dev ? lerAparelho(c, dev) : null;
+  if (!a || a.x) return {status: 'erro', msg: 'Esse aparelho já não está conectado.', aps: listaAparelhos()};
+  if (acao === 'renomear') {
+    var nome = String(d.nome || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (!nome) return {status: 'erro', msg: 'Escreva o nome do aparelho.', aps: listaAparelhos()};
+    if (nome === a.n) return {status: 'ok', aps: listaAparelhos()};   // o mesmo nome: nada muda
+    var antigo = a.n; a.n = nome; a.nt = agora(); a.nr = 'painel';
+    gravarAparelho(c, dev, a); registrarAparelho(dev, a, 'Renomeado no painel (antes: ' + antigo + ')');
+  } else {
+    a.x = 1; gravarAparelho(c, dev, a); registrarAparelho(dev, a, 'Desconectado pelo painel');
+  }
+  return {status: 'ok', aps: listaAparelhos()};
 }
 
 // ============================================================================================================
@@ -830,11 +923,12 @@ function criarChave(trocar) {
 // Web: só JSON, nenhuma tela. GET para consultar; POST (text/plain, sem preflight) para gravar.
 // ============================================================================================================
 var LEITURAS = {estado: 1, rota: 1, gaiola: 1};
-var ESCRITAS = {stage: 1, saida: 1, chegada: 1, desfazer: 1, novoDia: 1, trocarChave: 1};
+var ESCRITAS = {stage: 1, saida: 1, chegada: 1, desfazer: 1, novoDia: 1, trocarChave: 1, presenca: 1, renomear: 1, desligar: 1};
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
-  var d = {raw: p.raw, dev: p.dev, nome: p.nome, origem: p.origem, tipo: p.tipo, modo: p.modo, desde: p.desde === undefined || p.desde === '' ? null : Number(p.desde)};
+  var d = {raw: p.raw, dev: p.dev, nome: p.nome, origem: p.origem, tipo: p.tipo, modo: p.modo, vis: p.vis, fila: p.fila, nt: p.nt, pc: p.pc,
+           desde: p.desde === undefined || p.desde === '' ? null : Number(p.desde)};
   return responder(atender(String(p.a || ''), p.k, d, 'GET'));
 }
 
@@ -857,27 +951,38 @@ function atender(acao, k, d, metodo) {
     if (!LEITURAS[acao] && !ESCRITAS[acao]) return {status: 'erro', msg: 'Ação desconhecida: ' + acao};
     if (!ok) return {status: 'erro', motivo: 'chave', msg: 'Chave inválida. Conecte este aparelho pelo QR do painel.'};
     if (ESCRITAS[acao] && metodo !== 'POST') return {status: 'erro', msg: 'Para gravar, use POST.'};
-    var cheio = marcar(d);                         // já com MAX_APARELHOS conectados, um aparelho novo espera a vez
+    if (acao === 'presenca') return presenca(d);   // saiu da tela, fechou ou desconectou: não conta como consulta
+    EU = null;
+    var cheio = marcar(d);                         // já com MAX_APARELHOS conectados, um aparelho novo espera a vez; desconectado pelo painel fecha
     if (cheio) return cheio;
-    switch (acao) {
-      case 'estado': {
-        var v = CacheService.getScriptCache().get('v');
-        if (v !== null && d.desde != null && Number(v) === Number(d.desde)) { var aps = listaAparelhos(); return {seq: Number(v), igual: true, devs: aps.length, aps: aps, agora: agora()}; }
-        return publico(carregarLeitura());
-      }
-      case 'rota': return motorRota(carregarLeitura(), d.raw);
-      case 'gaiola': return motorGaiola(carregarLeitura(), d.raw);
-      case 'stage': return escrever(function (S) { return motorStage(S, d); }, d);
-      case 'saida': return escrever(function (S) { return motorSaida(S, d); }, d);
-      case 'chegada': return escrever(function (S) { return motorChegada(S, d); }, d);
-      case 'desfazer': return escrever(function (S) { return motorDesfazer(S, d); }, d);
-      case 'novoDia': return novoDia(d);
-      default: {
-        var nova = criarChave(true);
-        return nova ? {status: 'ok', msg: 'Chave trocada', chave: nova} : {status: 'erro', msg: 'Sistema ocupado. Tente de novo.'};
-      }
-    }
+    var r = executar(acao, d);
+    if (EU && r && typeof r === 'object') r.eu = EU;   // o nome que vale para este aparelho (o painel pode ter renomeado)
+    return r;
   } catch (err) {
     return {status: 'erro', msg: 'Erro no Google: ' + (err && err.message ? err.message : err)};
+  }
+}
+
+/** Cada ação do site, já com a chave conferida e o aparelho marcado. */
+function executar(acao, d) {
+  switch (acao) {
+    case 'estado': {
+      var v = CacheService.getScriptCache().get('v');
+      var est = v !== null && d.desde != null && Number(v) === Number(d.desde) ? {seq: Number(v), igual: true} : publico(carregarLeitura());
+      if (est.igual) { var aps = listaAparelhos(); est.devs = online(aps); est.aps = aps; est.pcs = computadores(); est.agora = agora(); }
+      return est;
+    }
+    case 'rota': return motorRota(carregarLeitura(), d.raw);
+    case 'gaiola': return motorGaiola(carregarLeitura(), d.raw);
+    case 'stage': return escrever(function (S) { return motorStage(S, d); }, d);
+    case 'saida': return escrever(function (S) { return motorSaida(S, d); }, d);
+    case 'chegada': return escrever(function (S) { return motorChegada(S, d); }, d);
+    case 'desfazer': return escrever(function (S) { return motorDesfazer(S, d); }, d);
+    case 'novoDia': return novoDia(d);
+    case 'renomear': case 'desligar': return d.origem === 'painel' ? aparelhoPeloPainel(acao, d) : {status: 'erro', msg: 'Só o painel faz isso.'};
+    default: {
+      var nova = criarChave(true);
+      return nova ? {status: 'ok', msg: 'Chave trocada', chave: nova} : {status: 'erro', msg: 'Sistema ocupado. Tente de novo.'};
+    }
   }
 }

@@ -179,7 +179,12 @@ async function medir(co, pn, noPainel, acao) {
     await pg.goto(url);
     return pg;
   }
-  const fechar = async pg => { abertas.splice(abertas.findIndex(x => x[1] === pg), 1); await pg.context().close(); };
+  const fechar = async pg => {                                  // fecha a aba como a pessoa fecha (a página avisa que saiu) e depois o navegador
+    abertas.splice(abertas.findIndex(x => x[1] === pg), 1);
+    await new Promise(ok => { pg.once('close', ok); pg.close({runBeforeUnload: true}); });
+    await new Promise(ok => setTimeout(ok, 300));
+    await pg.context().close();
+  };
   let r, m, t;
 
   try {
@@ -335,12 +340,39 @@ async function medir(co, pn, noPainel, acao) {
     chk('QR do coletor leva a chave', link1 === `${s.SITE}coletor/?k=${s.chave()}`, link1);
     t = await txt(pn, '#con .ft');
     chk('conectar mostra o dia e os aparelhos', /^Dia \d\d\/\d\d\/\d{4} · 1 aparelho conectado/.test(t), t);
-    const nomeCol = await co.evaluate(() => NOME);
-    t = await pn.$$eval('#con .aps li', es => es.map(e => e.textContent));
-    chk('conectar lista os aparelhos: nome, coletor ou celular e o modo, de 10', t.length === 1 && t[0].startsWith(nomeCol) && /coletor · (Stage|Saída|Chegada)$/.test(t[0])
-      && (await texto(pn, '#con .aps h3 b')) === '1 de 10', [t, await texto(pn, '#con .aps h3 b')]);
-    chk('o selo ao vivo diz quantos coletores', await texto(pn, '#liveT') === 'Ao vivo · 1 coletor', await texto(pn, '#liveT'));
+    chk('o selo ao vivo diz só quantos computadores', await texto(pn, '#liveT') === 'Ao vivo · 1 computador conectado', await texto(pn, '#liveT'));
+    chk('"Coletores conectados": diz quantos, de 10, e começa fechado', await texto(pn, '#conApsN') === '1 de 10'
+      && await pn.evaluate(() => document.querySelector('#conAps').hidden && document.querySelector('[data-aps]').getAttribute('aria-expanded') === 'false'), await texto(pn, '#conApsN'));
     await print(pn, 'g9_conectar');
+    await pn.click('#con [data-aps]');
+    await pn.waitForSelector('#conAps li.ap');
+    const [nomeCol, devCol] = await co.evaluate(() => [NOME, DEV]);
+    const lerAps = () => pn.$$eval('#conAps li.ap', es => es.map(e => ({nome: e.querySelector('.apnome') ? e.querySelector('.apnome').textContent : '', id: e.querySelector('.apl1 small').textContent,
+      st: e.querySelector('.stt').textContent, atv: e.querySelector('.atv').textContent, ult: e.querySelector('.ult') ? e.querySelector('.ult').textContent : '', bips: e.querySelector('.apl3').textContent})));
+    const aps = await lerAps();
+    const apSrv = estadoPlanilha().aps.find(a => a.id === devCol);
+    chk('a lista abre: nome, ID, coletor, online, o que está fazendo, o último bip e quantos', aps.length === 1 && aps[0].nome === nomeCol && aps[0].id === `ID ${devCol} · coletor` && aps[0].st === 'online'
+      && aps[0].atv === 'Chegada na vaga' && apSrv.b > 1 && aps[0].ult.startsWith(`último: ${apSrv.u.msg} · `) && new RegExp(`^${apSrv.b} bips · conectado desde \\d\\d:\\d\\d$`).test(aps[0].bips), [aps, apSrv]);
+    await pn.click('#conAps [data-ren]');
+    chk('renomear abre o nome para escrever', await pn.evaluate(() => document.activeElement && document.activeElement.id === 'apNome'), null);
+    await pn.fill('#apNome', 'Coletor  Lado B ');
+    await pn.press('#apNome', 'Enter');
+    chk('renomear no painel', await esperarToast(pn, 'Renomeado: Coletor Lado B. O aparelho também passa a se chamar assim.')
+      && await esperar(pn, () => { const e = document.querySelector('#conAps .apnome'); return !!e && e.textContent === 'Coletor Lado B'; }), [await txt(pn, '#tmsg'), await lerAps()]);
+    chk('o coletor passa a se chamar assim, sozinho', await esperar(co, () => document.querySelector('#foot').textContent === 'Coletor Lado B', null, 20000), await txt(co, '#foot'));
+    const atividade = a => esperar(pn, x => { const e = document.querySelector('#conAps .atv'); return !!e && e.textContent === x; }, a);
+    await co.click('.modes [data-mode=saida]');
+    chk('trocou de modo no coletor: o painel mostra na hora', await atividade('Expedição: saída para a vaga'), await lerAps());
+    await co.click('.modes [data-mode=stage]');
+    chk('stage zone', await atividade('Stage zone'), await lerAps());
+    await co.click('.modes [data-mode=chegada]');
+    chk('e chegada de novo', await atividade('Chegada na vaga'), await lerAps());
+    await co.click('#bCfg');
+    await co.fill('#cfgNome', 'Zebra 1');
+    await co.click('#cfg [data-close]');
+    chk('renomear no coletor: o painel mostra na hora', await esperar(pn, () => { const e = document.querySelector('#conAps .apnome'); return !!e && e.textContent === 'Zebra 1'; }), await lerAps());
+    await pn.waitForTimeout(400);
+    await print(pn, 'g9b_coletores_conectados');
     await pn.keyboard.press('Escape');
 
     // ===================== 8. XPT (área em construção) com a grade intacta =====================
@@ -551,7 +583,10 @@ async function medir(co, pn, noPainel, acao) {
     // ===================== 12. celular: câmera ao vivo =====================
     const cel = await abrir('celular', 'celular', `${s.SITE}coletor/?k=${s.chave()}`, {permissions: ['camera']});
     chk('celular começa na câmera', await esperar(cel, () => !!document.querySelector('[data-modo=camera][aria-pressed=true]')));
-    chk('painel: 1 coletor e 1 celular conectados', await esperar(pn, () => document.querySelector('#liveT').textContent === 'Ao vivo · 1 coletor · 1 celular'), await texto(pn, '#liveT'));
+    await pn.click('#bLive');
+    chk('painel: 1 coletor e 1 celular conectados', await esperar(pn, () => document.querySelector('#conApsN').textContent === '2 de 10'
+      && [...document.querySelectorAll('#conAps .apl1 small')].map(e => e.textContent.split(' · ')[1]).sort().join() === 'celular,coletor'), await lerAps());
+    await pn.keyboard.press('Escape');
     await cel.waitForSelector('#rota:not([hidden])', {timeout: 30000});
     chk('a câmera leu o QR da gaiola', await txt(cel, '#rotaG .tag') === nomeG(500), await txt(cel, '#rotaG'));
     await digitarRota(cel, 'VT1');
@@ -661,7 +696,43 @@ async function medir(co, pn, noPainel, acao) {
     chk('dois coletores: 8 gaiolas, nenhuma perdida ou repetida', na5.length === 8 && new Set(na5.map(c => c.r[0])).size === 8 && new Set(na5.map(c => c.area + c.pos)).size === 8,
       na5.map(c => `${c.r[0]}@${c.area}${c.pos}`));
     chk('painel: as 8 no mapa', await esperarMapa(pn, 13), await noMapa(pn));
+    // a lista do Conectar acompanha cada coletor: saiu da tela, voltou, desconectado pelo painel, conectou de novo, desconectou nele
+    const dev2 = await co2.evaluate(() => DEV);
+    const situacaoDe = (d, x) => esperar(pn, ([d, x]) => { const b = document.querySelector(`#conAps [data-desl="${d}"]`); return x === null ? !b : !!b && b.closest('li').querySelector('.stt').textContent === x; }, [d, x], 20000);
+    await pn.click('#bLive');
+    await pn.waitForSelector(`#conAps [data-desl="${dev2}"]`);
+    chk('a lista mostra os dois coletores', (await lerAps()).length === 2, await lerAps());
+    await co2.evaluate(() => { Object.defineProperty(document, 'hidden', {value: true, configurable: true}); Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true}); document.dispatchEvent(new Event('visibilitychange')); });
+    chk('o coletor 2 saiu da tela: "fora da tela"', await situacaoDe(dev2, 'fora da tela'), await lerAps());
+    chk('e o botão conta os de fora', await texto(pn, '#conApsN') === '1 de 10 · 1 fora', await texto(pn, '#conApsN'));
+    await co2.evaluate(() => { delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); });
+    chk('voltou para a tela: online de novo', await situacaoDe(dev2, 'online'), await lerAps());
+    await pn.click(`#conAps [data-desl="${dev2}"]`);
+    chk('desconectar pergunta antes, no painel', /^Desconectar .+\? A tela dele fecha sozinha\.$/.test(await texto(pn, '#conAps .apq')), await texto(pn, '#conAps .apq'));
+    await pn.click('#conAps [data-desl-nao]');
+    chk('"Não" não desconecta', !(await pn.$('#conAps .apq')) && !!(await pn.$(`#conAps [data-desl="${dev2}"]`)), await lerAps());
+    await pn.click(`#conAps [data-desl="${dev2}"]`);
+    await pn.click('#conAps [data-desl-sim]');
+    chk('desconectado pelo painel: sai da lista na hora', await esperarToast(pn, 'desconectado: a tela dele fecha sozinha.') && await situacaoDe(dev2, null), await lerAps());
+    chk('e o coletor 2 fecha, com o aviso', await esperar(co2, () => !document.querySelector('#fim').hidden && document.querySelector('#fimT').textContent === 'Desconectado pelo painel', null, 20000), await txt(co2, '#fim'));
+    await print(co2, 'x10_desconectado_pelo_painel');
+    await co2.click('#fimB');
+    chk('"Conectar de novo": o coletor 2 volta para a lista', await conectado(co2, 15000) && await situacaoDe(dev2, 'online'), [await lerColetor(co2), await lerAps()]);
+    await co2.click('#bCfg');
+    await co2.click('#cfg [data-desc]');
+    chk('"Desconectar este aparelho" no coletor pergunta se tem certeza', (await texto(co2, '#cfgT')).startsWith('Desconectar?') && !!(await co2.$('#cfg [data-desc-sim]')), await txt(co2, '#cfg'));
+    await print(co2, 'x11_desconectar_no_coletor');
+    await co2.click('#cfg [data-desc-sim]');
+    chk('o coletor 2 fecha: Desconectado', await esperar(co2, () => !document.querySelector('#fim').hidden && document.querySelector('#fimT').textContent === 'Desconectado'), await txt(co2, '#fim'));
+    chk('e sai da lista do painel na hora', await situacaoDe(dev2, null), await lerAps());
+    await pn.keyboard.press('Escape');
     await fechar(co2);
+    // um segundo computador com o painel: o selo conta os dois; fechou, volta para um
+    const pnB = await abrir('painel 2', 'computador', `${s.SITE}?k=${s.chave()}`);
+    await pnB.waitForSelector('body.ready', {timeout: 30000});
+    chk('dois computadores com o painel aberto', await esperar(pn, () => document.querySelector('#liveT').textContent === 'Ao vivo · 2 computadores conectados'), await texto(pn, '#liveT'));
+    await fechar(pnB);
+    chk('fechou o painel no outro computador: volta para um', await esperar(pn, () => document.querySelector('#liveT').textContent === 'Ao vivo · 1 computador conectado'), await texto(pn, '#liveT'));
 
     // ===================== 18. chave inválida =====================
     const co3 = await abrir('coletor com chave errada', 'coletor', `${s.SITE}coletor/?k=00000000000000000000`);
@@ -670,7 +741,10 @@ async function medir(co, pn, noPainel, acao) {
     await co3.keyboard.type(link1, {delay: 4}); await co3.keyboard.press('Enter');
     chk('bipar o QR do painel conecta o coletor', await esperarAvisoColetor(co3, 'Coletor conectado.'), await txt(co3, '#toast'));
     chk('o aviso some depois de conectar', await conectado(co3), await lerColetor(co3));
+    const dev3 = await co3.evaluate(() => DEV);
+    chk('e entra na lista do painel', await esperar(pn, d => APS.some(a => a.id === d), dev3), await pn.evaluate(() => APS));
     await fechar(co3);
+    chk('fechou a página do coletor: sai da lista do painel', await esperar(pn, d => !APS.some(a => a.id === d), dev3), await pn.evaluate(() => APS));
 
     // ===================== 19. trocar a chave =====================
     await pn.click('#bLive');

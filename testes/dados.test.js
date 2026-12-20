@@ -1,4 +1,5 @@
-// Camada de dados: reenvio do mesmo bip (uid), estado ilegível, colunas da planilha, aparelhos conectados (no máximo 10).
+// Camada de dados: reenvio do mesmo bip (uid), estado ilegível, colunas da planilha, aparelhos conectados (no máximo 10)
+// e o rastreio de cada um (na tela, fora da tela, fechou, renomear e desconectar pelo painel), e os computadores.
 'use strict';
 const {criarGoogle, scriptLocal, clienteDe, abaDe} = require('./gas/google');
 
@@ -94,7 +95,7 @@ chk('consulta rápida também conta', api('estado', {desde: 0}).devs === 2, null
 r = api('estado', {desde: ''}); chk('desde vazio traz o estado inteiro', Array.isArray(r.cages) && !r.igual, r);
 const velho = ctx.agora; ctx.agora = () => velho() + 91000;
 api('estado', {dev: 'C3', origem: 'coletor'});
-chk('quem sumiu há 90 s sai da conta', api('estado').devs === 1, api('estado').devs);
+chk('quem sumiu há 90 s sai da conta dos online (fica como sem sinal)', api('estado').devs === 1 && api('estado').aps.filter(x => x.st === 'sinal').length === 2, api('estado').aps);
 ctx.agora = velho;
 chk('cada aparelho tem a sua entrada no cache', google.cache.has('dv:C1') && google.cache.has('dv:C2') && !google.cache.has('dv:P1'), [...google.cache.keys()]);
 
@@ -113,8 +114,54 @@ chk('quem já está conectado continua bipando', api('stage', {raw: 'VC1', zona:
 chk('a resposta rápida também traz a lista', api('estado', {desde: api('estado').seq}).aps.length === 10, null);
 const antes91 = ctx.agora; ctx.agora = () => antes91() + 91000;
 r = api('estado', {dev: 'L11', origem: 'coletor', nome: 'Aparelho 11'});
-chk('quem ficou 90 s parado libera a vaga: o 11º entra', Array.isArray(r.cages) && r.aps.length === 1 && r.aps[0].n === 'Aparelho 11', r.aps);
+chk('quem ficou 90 s parado libera a vaga: o 11º entra; os parados ficam como sem sinal', Array.isArray(r.cages) && r.devs === 1
+  && r.aps.find(x => x.id === 'L11').st === 'online' && r.aps.filter(x => x.st === 'sinal').length === 10 && r.aps.find(x => x.id === 'L1').n === 'Aparelho 01', r.aps.map(x => x.id + ':' + x.st + ':' + x.n));
 ctx.agora = antes91;
+
+// ---------- rastreio dos aparelhos: na tela, fora da tela, fechou, renomear e desconectar pelo painel; computadores ----------
+({google, ctx, api} = novo());
+const CO = {dev: 'K1', origem: 'coletor', nome: 'Coletor 1', tipo: 'coletor', modo: 'stage', nt: 1000};
+const PN = {dev: 'P9', origem: 'painel', pc: 'PC1'};
+api('estado', CO);
+api('estado', {dev: 'K2', origem: 'coletor', nome: 'Celular 2', tipo: 'celular', modo: 'chegada'});
+api('estado', PN); api('estado', {dev: 'P8', origem: 'painel', pc: 'PC1'}); api('estado', {dev: 'P7', origem: 'painel', pc: 'PC2'});
+let e1 = api('estado', PN);
+chk('dois computadores (duas abas no mesmo navegador contam um)', e1.pcs === 2, e1.pcs);
+r = api('presenca', {dev: 'K2', origem: 'coletor', ev: 'fora'});
+e1 = api('estado', PN);
+chk('saiu da tela: fica como fora da tela e sai da conta dos online', r.status === 'ok' && e1.aps.find(x => x.id === 'K2').st === 'fora' && e1.devs === 1, e1.aps);
+api('estado', {dev: 'K2', origem: 'coletor', nome: 'Celular 2', tipo: 'celular', modo: 'chegada', vis: 1});
+chk('voltou para a tela: online de novo', api('estado', PN).aps.find(x => x.id === 'K2').st === 'online', null);
+api('stage', Object.assign({raw: 'VC1', zona: RUA3B, uid: 'k1a'}, CO));
+let k1 = api('estado', PN).aps.find(x => x.id === 'K1');
+chk('o painel vê o que o aparelho faz: modo, último bip e quantos bips', k1.m === 'stage' && k1.b === 1 && k1.u.msg === 'VC1 → Rua 3 · Lado B' && k1.ti === 'coletor', k1);
+r = api('renomear', Object.assign({alvo: 'K1', nome: '  Coletor   Lado A '}, PN));
+chk('renomear pelo painel', r.status === 'ok' && r.aps.find(x => x.id === 'K1').n === 'Coletor Lado A', r);
+const eu1 = api('estado', CO).eu;
+chk('o coletor recebe o nome novo na próxima consulta', !!eu1 && eu1.n === 'Coletor Lado A' && eu1.nt > 1000, eu1);
+const euBip = api('gaiola', Object.assign({raw: 'VC2'}, CO)).eu, euStage = api('stage', Object.assign({raw: 'VC2', zona: RUA3B, uid: 'k1b'}, CO)).eu;
+chk('e também na resposta de cada bip (leitura e gravação)', !!euBip && euBip.n === 'Coletor Lado A' && !!euStage && euStage.n === 'Coletor Lado A', [euBip, euStage]);
+chk('a resposta ao painel não leva nome de aparelho', !('eu' in api('estado', PN)) && !('eu' in r), r);
+r = api('renomear', Object.assign({alvo: 'K1', nome: 'Coletor Lado A'}, PN));
+chk('renomear com o mesmo nome não muda nada', r.status === 'ok' && api('estado', CO).eu.nt === eu1.nt, null);
+api('estado', Object.assign({}, CO, {nome: 'Coletor Doca 2', nt: eu1.nt + 5}));
+chk('renomeado depois no próprio coletor: vale o mais recente', api('estado', PN).aps.find(x => x.id === 'K1').n === 'Coletor Doca 2', null);
+api('estado', Object.assign({}, CO, {nome: 'Nome velho', nt: eu1.nt - 5}));
+chk('pedido atrasado com um nome mais velho não volta o nome', api('estado', PN).aps.find(x => x.id === 'K1').n === 'Coletor Doca 2', null);
+chk('só o painel renomeia', api('renomear', Object.assign({alvo: 'K1', nome: 'X'}, CO)).status === 'erro', null);
+r = api('desligar', Object.assign({alvo: 'K2'}, PN));
+chk('desconectar pelo painel: some da lista na hora', r.status === 'ok' && !r.aps.some(x => x.id === 'K2'), r.aps);
+r = api('estado', {dev: 'K2', origem: 'coletor', nome: 'Celular 2'});
+chk('e o aparelho recebe a ordem de fechar', r.status === 'erro' && r.motivo === 'desligado', r);
+chk('aberto de novo, ele entra', Array.isArray(api('estado', {dev: 'K2', origem: 'coletor', nome: 'Celular 2'}).cages), null);
+api('presenca', {dev: 'K2', origem: 'coletor', ev: 'sair'});
+chk('fechou o coletor: some da lista na hora', !api('estado', PN).aps.some(x => x.id === 'K2'), null);
+api('presenca', {dev: 'P7', origem: 'painel', pc: 'PC2', ev: 'sair'});
+chk('fechou o painel: o computador sai da conta', api('estado', PN).pcs === 1, null);
+const regA = abaDe(google, 'Aparelhos'), linhasA = regA.getRange(2, 1, regA.getLastRow() - 1, 5).getValues().map(l => `${l[1]} ${l[4]}`);
+chk('aba Aparelhos: conectou, saiu e voltou da tela, renomeado (painel e aparelho), desconectado e fechou', ['K1 Conectou', 'K2 Saiu da tela', 'K2 Voltou para a tela', 'K1 Renomeado no painel (antes: Coletor 1)',
+  'K1 Renomeado no aparelho (antes: Coletor Lado A)', 'K2 Desconectado pelo painel', 'K2 Fechou o coletor'].every(x => linhasA.includes(x)), linhasA);
+chk('aba Aparelhos: o mesmo nome não vira linha', linhasA.filter(x => x.startsWith('K1 Renomeado')).length === 2, linhasA);
 
 console.log(falhas ? `dados: FALHAS: ${falhas}` : 'dados: tudo certo', '· verificações ok:', ok);
 process.exit(falhas ? 1 : 0);

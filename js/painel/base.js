@@ -20,6 +20,7 @@ const QR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const CURVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c2-8 8-12 15-12"/><path d="m14.5 2.5 4.5 3.5-3.5 4.5"/></svg>';
 const VAGAS_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M8.5 5v14M15.5 5v14"/><path d="M4.6 15.5h1.8M11.1 15.5h1.8M17.6 15.5h1.8" stroke-linecap="round" stroke-width="2.6"/></svg>';
+const ICO_PC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.6"/><path d="M9 20h6M12 16v4" stroke-linecap="round"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" width="22" height="22"><path d="M12 5v14M5 12h14"/></svg>';
 G.big[2] = Math.min(G.big[2], G.zone.B[0]); G.tint[2] = Math.min(G.tint[2], G.zone.B[0]);
 // No Lado A a parede da doca encosta na sombra das ruas 1 e 2, e a planta saiu sem as vagas de sombra ali (nenhuma na rua 1,

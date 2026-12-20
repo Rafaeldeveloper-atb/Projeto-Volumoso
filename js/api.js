@@ -67,7 +67,7 @@
       var r = null;
       try { r = JSON.parse(texto); } catch (e) { throw falha('fora'); }
       if (!r || typeof r !== 'object') throw falha('fora');
-      if (r.status === 'erro') throw falha(r.motivo === 'chave' ? 'chave' : r.motivo === 'limite' ? 'limite' : 'servidor', r.msg);   // limite: já tem 10 aparelhos conectados
+      if (r.status === 'erro') throw falha(r.motivo === 'chave' || r.motivo === 'limite' || r.motivo === 'desligado' ? r.motivo : 'servidor', r.msg);   // limite: já tem 10 aparelhos · desligado: o painel desconectou este aparelho
       return r;
     });
     var limite = new Promise(function (ok, nao) { setTimeout(function () { nao(falha('tempo')); }, TEMPO); });
@@ -85,6 +85,17 @@
     return Date.now().toString(36) + a;
   }
 
+  /** Aviso sem esperar resposta, que sai mesmo com a página fechando: saiu da tela, fechou, desconectou. */
+  function avisar(acao, dados) {
+    if (!url() || !chave()) return;
+    var corpo = JSON.stringify({a: acao, k: chave(), uid: null, dados: dados || {}});
+    try {
+      if (window.Request && 'keepalive' in Request.prototype) {
+        fetch(url(), {method: 'POST', body: corpo, credentials: 'omit', keepalive: true}).then(null, function () { /* sem rede: o script tira o aparelho da lista sozinho */ });
+      } else if (navigator.sendBeacon) navigator.sendBeacon(url(), corpo);            // navegador antigo (coletor)
+    } catch (e) { /* página fechando: o script tira o aparelho da lista sozinho */ }
+  }
+
   window.API = {
     TEMPO: TEMPO,
     MSG: MSG,
@@ -96,7 +107,9 @@
     novoUid: novoUid,
     /** Consulta (GET): estado, rota, ping. */
     consultar: function (acao, dados) { return chamar('GET', acao, dados); },
-    /** Gravação (POST): stage, saida, chegada, desfazer, novoDia, trocarChave. */
-    gravar: function (acao, dados, uid) { return chamar('POST', acao, dados, uid || novoUid()); }
+    /** Gravação (POST): stage, saida, chegada, desfazer, novoDia, trocarChave, renomear, desligar. */
+    gravar: function (acao, dados, uid) { return chamar('POST', acao, dados, uid || novoUid()); },
+    /** Aviso de presença (POST, sem resposta): saiu da tela, fechou a página, desconectou. */
+    avisar: avisar
   };
 })();

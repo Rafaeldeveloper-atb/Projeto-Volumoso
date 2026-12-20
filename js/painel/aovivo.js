@@ -1,17 +1,20 @@
 // Painel · ao vivo: a conversa com a planilha (sempre por js/api.js), o selo "Ao vivo" e a consulta a cada 2 s.
 // Cada bip de qualquer coletor chega aqui: a gaiola cai no lugar dela, sai para a vaga ou chega.
 'use strict';
-const INTERVALO = 2000;                    // consulta a cada 2 s; com a aba do painel escondida, para e volta ao aparecer
+const INTERVALO = 2000;                    // consulta a cada 2 s; com a aba do painel escondida, um sinal de vida por minuto
 const PANEL_ID = 'painel-' + Math.random().toString(36).slice(2, 8);
+// O computador tem um ID guardado no navegador: várias abas do painel no mesmo computador contam como um computador.
+const PC_ID = (() => { try { let v = localStorage.getItem('vol-pc'); if (!v) { v = Math.random().toString(36).slice(2, 10).toUpperCase(); localStorage.setItem('vol-pc', v); } return v; }
+  catch (_) { return 'PC' + Math.random().toString(36).slice(2, 8).toUpperCase(); } })();
 const MSG_CHAVE_PAINEL = 'Chave inválida. Abra o painel pelo link da aba Painel da planilha.';
 const LEITURAS = ['estado', 'rota'];
-let DEVS = 0, APS = [], SEM = [], DRIFT = 0, pollT = 0, pollOcupado = false, avisoPoll = '', falha = null;
+let DEVS = 0, APS = [], PCS = 0, SEM = [], DRIFT = 0, pollT = 0, pollOcupado = false, avisoPoll = '', falha = null;
 const fmtDia = d => d ? String(d).split('-').reverse().join('/') : '—';
 const ha = t => { const m = Math.max(0, Math.round((Date.now() + DRIFT - t) / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`; };
 
 // Devolve a resposta do script ({status: 'erro', msg} quando ele recusa, ex.: sistema ocupado) ou null sem conexão.
 async function api(acao, body) {
-  const dados = Object.assign({dev: PANEL_ID, nome: 'Painel', origem: 'painel'}, body || {});
+  const dados = Object.assign({dev: PANEL_ID, nome: 'Painel', origem: 'painel', pc: PC_ID}, body || {});
   try {
     const r = await (LEITURAS.includes(acao) ? API.consultar(acao, dados) : API.gravar(acao, dados));
     falha = null;
@@ -33,20 +36,19 @@ function aplicarEstado(d) {
   for (const c of vis) if (c.st === 'ok') for (const code of c.r) S.expLog.push({code, side: c.side, rua: c.rua, area: c.area, t: c.tc, vg: c.vg || 0});
   if (typeof d.devs === 'number') DEVS = d.devs;
   if (Array.isArray(d.aps)) APS = d.aps;
+  if (typeof d.pcs === 'number') PCS = d.pcs;
   atualizarExpN();
 }
 const MAX_APARELHOS = 10;                       // igual ao do script (servidor/Codigo.gs): mais que isso, o 11º espera a vez
-/** "2 coletores · 1 celular": quantos aparelhos de cada tipo estão conectados (quem consultou nos últimos 90 s). */
-function contaAparelhos() {
-  const col = APS.filter(a => a.ti !== 'celular').length, cel = APS.length - col;
-  return [col ? `${col} ${col === 1 ? 'coletor' : 'coletores'}` : '', cel ? `${cel} ${cel === 1 ? 'celular' : 'celulares'}` : ''].filter(Boolean).join(' · ');
-}
+/** Selo do alto: "Ao vivo · 2 computadores conectados" (os computadores com o painel aberto). Os coletores ficam no Conectar. */
 function setLive(on) {
   $('#bLive').classList.toggle('off', !on);
+  const pcs = PCS ? `${PCS} ${PCS === 1 ? 'computador conectado' : 'computadores conectados'}` : '';
   $('#liveT').textContent = !on ? (falha && falha.tipo === 'chave' ? 'Chave inválida' : falha && falha.tipo === 'config' ? 'Falta configurar' : 'Reconectando…')
-    : APS.length ? `Ao vivo · ${contaAparelhos()}` : DEVS ? `Ao vivo · ${DEVS} ${DEVS === 1 ? 'aparelho' : 'aparelhos'}` : 'Ao vivo';
-  $('#bLive').title = $('#liveT').textContent;              // na tela estreita só a bolinha aparece
-  if (!$('#con').hidden) desenharAparelhos();
+    : pcs ? `Ao vivo · ${pcs}` : 'Ao vivo';
+  $('#liveN').innerHTML = on && PCS ? `${ICO_PC}${PCS}` : '';                 // na tela estreita: o ícone e o número
+  $('#bLive').title = $('#liveT').textContent;
+  desenharAparelhos();
 }
 // Fim da abertura: liga a consulta e, se a primeira leitura falhou, avisa o motivo.
 function iniciarAoVivo(est) {
@@ -68,17 +70,19 @@ async function consultar() {
       avisoPoll = aviso; return;
     }
     avisoPoll = '';
-    if (d.igual) { if (typeof d.devs === 'number') DEVS = d.devs; if (Array.isArray(d.aps)) APS = d.aps; setLive(true); return; }
+    if (d.igual) { if (typeof d.devs === 'number') DEVS = d.devs; if (Array.isArray(d.aps)) APS = d.aps; if (typeof d.pcs === 'number') PCS = d.pcs; setLive(true); return; }
     if (Array.isArray(d.cages)) { aoMudar(d); setLive(true); }
   } finally { pollOcupado = false; }
 }
 // A próxima consulta sai 2 s depois do início da anterior: um bip aparece no painel em até 2 s mais o tempo da resposta.
 function agendar(espera = INTERVALO) {
   clearTimeout(pollT);
-  if (document.hidden) return;
-  pollT = setTimeout(async () => { const t0 = Date.now(); try { await consultar(); } finally { agendar(Math.max(0, INTERVALO - (Date.now() - t0))); } }, espera);
+  const oculto = document.hidden;                // aba escondida: um sinal de vida por minuto (o computador continua contado)
+  pollT = setTimeout(async () => { const t0 = Date.now(); try { await consultar(); } finally { agendar(Math.max(0, INTERVALO - (Date.now() - t0))); } }, oculto ? 60000 : espera);
 }
 document.addEventListener('visibilitychange', () => { if (booted && !document.hidden) agendar(0); });
+// Fechou o painel: o computador sai da conta na hora (indo para outra página e voltando pelo "voltar", continua).
+addEventListener('pagehide', e => { if (!e.persisted) API.avisar('presenca', {dev: PANEL_ID, origem: 'painel', pc: PC_ID, ev: 'sair'}); });
 const quem = e => e.nome || (e.origem === 'painel' ? 'painel' : 'coletor');
 function aoMudar(d) {
   const antes = S ? S.seq : 0, novos = (d.ev || []).filter(e => e.seq > antes), primeira = !S || S.seq < 0;

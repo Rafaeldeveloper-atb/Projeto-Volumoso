@@ -66,7 +66,7 @@ function camSync() { if (MODO === 'camera' && PODE_CAM && M.view === 'scan' && !
 $('#torch').onclick = async () => { const tr = stream && stream.getVideoTracks()[0]; if (!tr) return; const on = $('#torch').getAttribute('aria-pressed') !== 'true'; try { await tr.applyConstraints({advanced: [{torch: on}]}); $('#torch').setAttribute('aria-pressed', on); } catch (_) {} };
 let wake = null;
 async function manterTela() { try { if ('wakeLock' in navigator && !wake && !document.hidden) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (_) {} }
-document.addEventListener('visibilitychange', () => { if (document.hidden) camStop(); else { render(); manterTela(); if (M.mode !== 'stage') atualizar(); } agendar(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) camStop(); else { render(); manterTela(); atualizar(); } agendar(); });   // voltou: o painel vê na hora
 addEventListener('pointerdown', manterTela, {once: true});
 
 // ---------- entrada 3: foto (abre a câmera do aparelho e lê o QR da foto) ----------
