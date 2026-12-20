@@ -335,6 +335,11 @@ async function medir(co, pn, noPainel, acao) {
     chk('QR do coletor leva a chave', link1 === `${s.SITE}coletor/?k=${s.chave()}`, link1);
     t = await txt(pn, '#con .ft');
     chk('conectar mostra o dia e os aparelhos', /^Dia \d\d\/\d\d\/\d{4} · 1 aparelho conectado/.test(t), t);
+    const nomeCol = await co.evaluate(() => NOME);
+    t = await pn.$$eval('#con .aps li', es => es.map(e => e.textContent));
+    chk('conectar lista os aparelhos: nome, coletor ou celular e o modo, de 10', t.length === 1 && t[0].startsWith(nomeCol) && /coletor · (Stage|Saída|Chegada)$/.test(t[0])
+      && (await texto(pn, '#con .aps h3 b')) === '1 de 10', [t, await texto(pn, '#con .aps h3 b')]);
+    chk('o selo ao vivo diz quantos coletores', await texto(pn, '#liveT') === 'Ao vivo · 1 coletor', await texto(pn, '#liveT'));
     await print(pn, 'g9_conectar');
     await pn.keyboard.press('Escape');
 
@@ -546,6 +551,7 @@ async function medir(co, pn, noPainel, acao) {
     // ===================== 12. celular: câmera ao vivo =====================
     const cel = await abrir('celular', 'celular', `${s.SITE}coletor/?k=${s.chave()}`, {permissions: ['camera']});
     chk('celular começa na câmera', await esperar(cel, () => !!document.querySelector('[data-modo=camera][aria-pressed=true]')));
+    chk('painel: 1 coletor e 1 celular conectados', await esperar(pn, () => document.querySelector('#liveT').textContent === 'Ao vivo · 1 coletor · 1 celular'), await texto(pn, '#liveT'));
     await cel.waitForSelector('#rota:not([hidden])', {timeout: 30000});
     chk('a câmera leu o QR da gaiola', await txt(cel, '#rotaG .tag') === nomeG(500), await txt(cel, '#rotaG'));
     await digitarRota(cel, 'VT1');

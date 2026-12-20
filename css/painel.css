@@ -469,3 +469,15 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 .ain .row2{display:flex;gap:10px;width:100%}
 .ain .row2 .cta{margin:0;flex:1;font-size:19px;min-height:58px}
 .cta.lj{background:#FF7A00;color:#fff;box-shadow:inset 0 -5px 0 rgba(0,0,0,.16)}
+/* Conectar: os aparelhos conectados (no máximo 10) */
+.cx .aps{margin:2px 0 12px;padding:12px 14px;border-radius:12px;background:var(--soft)}
+.cx .aps h3{margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:800 18px/1 var(--cond)}
+.cx .aps h3 b{font:800 16px/1 var(--cond);color:var(--mute)}
+.cx .aps ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:230px;overflow:auto}
+.cx .aps li{display:flex;align-items:center;gap:10px;background:var(--paper);border-radius:9px;padding:7px 10px}
+.cx .aps .ai{width:30px;height:30px;border-radius:8px;background:var(--navy);color:#fff;display:grid;place-items:center;flex:none}
+.cx .aps .ai svg{width:18px;height:18px}
+.cx .aps li b{flex:1;min-width:0;font:800 17px/1 var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cx .aps li>span:last-child{font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}
+.cx .aps .none{margin:0;color:var(--mute);font-size:14px}
+.cx .aps .cheio{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#FFF3B8;color:#5A4E00;font-weight:700;font-size:14px}

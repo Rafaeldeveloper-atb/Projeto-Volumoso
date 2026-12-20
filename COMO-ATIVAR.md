@@ -80,6 +80,10 @@ Como fica o trabalho:
 
 ## No dia a dia
 
+- **Vários aparelhos ao mesmo tempo:** dá para ter, por exemplo, um coletor no Lado A e outro no Lado B fazendo stage juntos. Os bips de todos entram na planilha sem se perder.
+  - Cada aparelho entra pelo mesmo QR do painel (**Conectar coletor**) e já abre pronto para usar.
+  - O painel mostra quantos estão conectados no selo do alto ("Ao vivo · 2 coletores · 1 celular"). Na janela **Conectar coletor** aparece a lista: o nome, se é coletor ou celular, e em que modo está (Stage, Saída, Chegada).
+  - O máximo é **10 aparelhos conectados ao mesmo tempo**: com mais, a planilha do Google fica lenta. O 11º espera a vez; os bips dele ficam guardados no aparelho e entram sozinhos quando outro sair (coletor fechado, ou 90 s sem uso). O painel não conta nesse limite.
 - **Começar novo dia:** no painel, abra **Conectar coletor → Começar novo dia**. O dia anterior vai para as abas **Arquivo gaiolas** e **Arquivo eventos** e o mapa fica limpo.
 - **Planilha:** no painel, toque em **Baixar planilha** (no Ver tudo, na Expedição ou nas Vagas). Sai um arquivo do Excel, já formatado, com o retrato do sistema naquela hora: Resumo, Gaiolas, Rotas e Vagas. Abre também no Google Planilhas.
 - **Trocar chave:** no painel, abra **Conectar coletor → Trocar chave**.

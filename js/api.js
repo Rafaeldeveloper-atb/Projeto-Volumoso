@@ -67,7 +67,7 @@
       var r = null;
       try { r = JSON.parse(texto); } catch (e) { throw falha('fora'); }
       if (!r || typeof r !== 'object') throw falha('fora');
-      if (r.status === 'erro') throw falha(r.motivo === 'chave' ? 'chave' : 'servidor', r.msg);
+      if (r.status === 'erro') throw falha(r.motivo === 'chave' ? 'chave' : r.motivo === 'limite' ? 'limite' : 'servidor', r.msg);   // limite: já tem 10 aparelhos conectados
       return r;
     });
     var limite = new Promise(function (ok, nao) { setTimeout(function () { nao(falha('tempo')); }, TEMPO); });

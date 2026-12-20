@@ -89,6 +89,7 @@ As abas Gaiolas e Eventos ganham as colunas **QR da gaiola** e **Vaga** no fim. 
 | Planilha do Excel (Resumo, Gaiolas, Rotas e Vagas) | `retrato()` em `js/painel/planilha.js` (o que vai em cada aba); `livro()` monta o arquivo |
 | "Faltam N gaiolas" piscando (Expedição e vaga de destino) e o ritmo da piscada | `progressoDe()`, `piscar()` e `RITMO` em `js/painel/estado.js`; as cores em `.pisca` e `@keyframes pisca` de `css/painel.css` |
 | Gaiola fora do lugar (contorno laranja no mapa, no painel da rua e da rota) | `foraDoLugar()` em `js/painel/estado.js`: fora do lugar é a gaiola stageada numa rua quando a mesma rota, ou a mesma letra, já estava em outra |
+| Limite de aparelhos conectados ao mesmo tempo (hoje 10) e a lista do painel | `MAX_APARELHOS` em `servidor/Codigo.gs` (quem recusa o 11º: `marcar`) e em `js/painel/aovivo.js` (o que o painel mostra); a lista é `desenharAparelhos()` em `js/painel/conectar.js` |
 | Tela de alerta do stage (rota ou letra em outra rua, sombra com a rua ainda com vaga) | Painel: `abrirAlerta()` e `ALERTA` em `js/painel/acoes.js`. Coletor: `viewAsk()` e `ALERTA` em `js/coletor/fluxo.js`. Os textos vêm de `motorStage` (`servidor/Codigo.gs`) |
 | Vagas de sombra que faltam na planta (Lado A, ruas 1 e 2, onde encosta a parede da doca) | começo de `js/painel/base.js`: completa com a coluna de uma rua cheia do mesmo lado |
 
@@ -128,7 +129,7 @@ Para rodar um teste só, use `node motor.test.js`, `node telas/telas.test.js` e 
 |---|---|
 | `motor.test.js` | As 67 situações do motor: stage, sombra, ilhota, saída, chegada com a vaga e desfazer (que nunca põe uma gaiola em cima de outra). |
 | `chave.test.js` | Sem a chave, nada entra. "Trocar chave" desconecta os aparelhos antigos. A chave nunca aparece numa resposta. Só se grava por POST. |
-| `dados.test.js` | Reenviar o mesmo bip (mesmo uid) não duplica. Também confere o estado ilegível, as colunas da planilha e a contagem de aparelhos conectados. |
+| `dados.test.js` | Reenviar o mesmo bip (mesmo uid) não duplica. Também confere o estado ilegível, as colunas da planilha, a lista de aparelhos conectados (nome, coletor ou celular, modo) e o limite de 10. |
 | `concorrencia.test.js` | Vários coletores bipando ao mesmo tempo, em execuções separadas. Roda também sem a trava, para provar que o teste pega a perda de bips. |
 | `etiqueta.test.js` | O site lê etiquetas e QR exatamente como o script. |
 | `gaiolas.test.js` | Os 600 QR de gaiola: únicos e lidos igual no site e no script. Nenhum erro de um símbolo vira outra gaiola. Os SVG e as 600 etiquetas do PDF são desenhados em pixels e lidos de volta. Também o fluxo pelo QR no motor: rota digitada, regra da sombra, stage zone que não vira rota, QR da expedição, vaga e Desfazer. |

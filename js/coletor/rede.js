@@ -14,7 +14,8 @@ function mostrarAviso(e) {
 }
 const LEITURAS = {estado: 1, rota: 1, gaiola: 1};
 async function api(acao, body, tries = 1) {
-  const dados = Object.assign({dev: DEV, nome: NOME, origem: 'coletor'}, body || {}), uid = dados.uid;
+  // o painel mostra cada aparelho conectado: o nome, se é coletor (leitor de QR) ou celular, e o modo em que está
+  const dados = Object.assign({dev: DEV, nome: NOME, origem: 'coletor', tipo: IS_COLETOR || MODO === 'leitor' ? 'coletor' : 'celular', modo: M.mode}, body || {}), uid = dados.uid;
   delete dados.uid;
   try {
     const r = LEITURAS[acao] ? await API.consultar(acao, dados) : await API.gravar(acao, dados, uid);
@@ -23,7 +24,8 @@ async function api(acao, body, tries = 1) {
     return r;
   } catch (e) {
     setNet(false); mostrarAviso(e);
-    if (tries > 1 && e.tipo !== 'chave' && e.tipo !== 'config') { await new Promise(r => setTimeout(r, 900)); return api(acao, body, tries - 1); }
+    if (e.tipo === 'limite' && !FILA.length) $('#netT').textContent = 'esperando vaga';   // 10 aparelhos já conectados
+    if (tries > 1 && e.tipo !== 'chave' && e.tipo !== 'config' && e.tipo !== 'limite') { await new Promise(r => setTimeout(r, 900)); return api(acao, body, tries - 1); }
     throw e;
   }
 }

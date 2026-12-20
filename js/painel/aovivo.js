@@ -5,7 +5,7 @@ const INTERVALO = 2000;                    // consulta a cada 2 s; com a aba do 
 const PANEL_ID = 'painel-' + Math.random().toString(36).slice(2, 8);
 const MSG_CHAVE_PAINEL = 'Chave inválida. Abra o painel pelo link da aba Painel da planilha.';
 const LEITURAS = ['estado', 'rota'];
-let DEVS = 0, SEM = [], DRIFT = 0, pollT = 0, pollOcupado = false, avisoPoll = '', falha = null;
+let DEVS = 0, APS = [], SEM = [], DRIFT = 0, pollT = 0, pollOcupado = false, avisoPoll = '', falha = null;
 const fmtDia = d => d ? String(d).split('-').reverse().join('/') : '—';
 const ha = t => { const m = Math.max(0, Math.round((Date.now() + DRIFT - t) / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`; };
 
@@ -32,13 +32,21 @@ function aplicarEstado(d) {
   S = {cages: vis.map(c => Object.assign({}, c)), expLog: [], seq: d.seq, dia: d.dia};
   for (const c of vis) if (c.st === 'ok') for (const code of c.r) S.expLog.push({code, side: c.side, rua: c.rua, area: c.area, t: c.tc, vg: c.vg || 0});
   if (typeof d.devs === 'number') DEVS = d.devs;
+  if (Array.isArray(d.aps)) APS = d.aps;
   atualizarExpN();
+}
+const MAX_APARELHOS = 10;                       // igual ao do script (servidor/Codigo.gs): mais que isso, o 11º espera a vez
+/** "2 coletores · 1 celular": quantos aparelhos de cada tipo estão conectados (quem consultou nos últimos 90 s). */
+function contaAparelhos() {
+  const col = APS.filter(a => a.ti !== 'celular').length, cel = APS.length - col;
+  return [col ? `${col} ${col === 1 ? 'coletor' : 'coletores'}` : '', cel ? `${cel} ${cel === 1 ? 'celular' : 'celulares'}` : ''].filter(Boolean).join(' · ');
 }
 function setLive(on) {
   $('#bLive').classList.toggle('off', !on);
   $('#liveT').textContent = !on ? (falha && falha.tipo === 'chave' ? 'Chave inválida' : falha && falha.tipo === 'config' ? 'Falta configurar' : 'Reconectando…')
-    : DEVS ? `Ao vivo · ${DEVS} ${DEVS === 1 ? 'aparelho' : 'aparelhos'}` : 'Ao vivo';
+    : APS.length ? `Ao vivo · ${contaAparelhos()}` : DEVS ? `Ao vivo · ${DEVS} ${DEVS === 1 ? 'aparelho' : 'aparelhos'}` : 'Ao vivo';
   $('#bLive').title = $('#liveT').textContent;              // na tela estreita só a bolinha aparece
+  if (!$('#con').hidden) desenharAparelhos();
 }
 // Fim da abertura: liga a consulta e, se a primeira leitura falhou, avisa o motivo.
 function iniciarAoVivo(est) {
@@ -60,7 +68,7 @@ async function consultar() {
       avisoPoll = aviso; return;
     }
     avisoPoll = '';
-    if (d.igual) { if (typeof d.devs === 'number') DEVS = d.devs; setLive(true); return; }
+    if (d.igual) { if (typeof d.devs === 'number') DEVS = d.devs; if (Array.isArray(d.aps)) APS = d.aps; setLive(true); return; }
     if (Array.isArray(d.cages)) { aoMudar(d); setLive(true); }
   } finally { pollOcupado = false; }
 }

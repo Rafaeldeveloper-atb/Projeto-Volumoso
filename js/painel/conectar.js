@@ -20,7 +20,21 @@ function desenharConectar() {
   $('#conB').innerHTML = `<div class="hd"><span class="plate">Conectar</span><h2 id="conT">Coletores e celulares</h2><button type="button" class="xb" data-close aria-label="Fechar">×</button></div>
     ${url ? `<div class="qc">${qrSVG(url)}<b>Coletor e celular</b><small>o mesmo link para todos</small><code>${esc(url)}</code></div>` : `<p class="pb">${esc(pb)}</p>`}
     <ol><li>Coletor: abra o Chrome e bipe este QR na barra de endereço.</li><li>Celular: aponte a câmera para o QR.</li></ol>
+    <div class="aps" id="conAps"></div>
     <div class="ft">${rodapeConectar()}</div>`;
+  desenharAparelhos();
+}
+// Os aparelhos conectados agora (o script manda a lista a cada consulta): nome, coletor ou celular e o modo. No máximo 10.
+const ICO_COLETOR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 4h7l3 4.5V21H8z"/><path d="M11 12h4M11 15.5h4" stroke-linecap="round"/><path d="M10 4V2h5v2"/></svg>';
+const ICO_CELULAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6.5" y="2" width="11" height="20" rx="2.5"/><path d="M10.5 18.5h3" stroke-linecap="round"/></svg>';
+const MODO_TXT = {stage: 'Stage', saida: 'Saída', chegada: 'Chegada'};
+function desenharAparelhos() {
+  const b = $('#conAps'); if (!b) return;
+  const n = APS.length, item = a => `<li><span class="ai">${a.ti === 'celular' ? ICO_CELULAR : ICO_COLETOR}</span><b>${esc(a.n || (a.ti === 'celular' ? 'Celular' : 'Coletor'))}</b><span>${a.ti === 'celular' ? 'celular' : 'coletor'}${MODO_TXT[a.m] ? ' · ' + MODO_TXT[a.m] : ''}</span></li>`;
+  b.innerHTML = `<h3>Aparelhos conectados <b>${n || DEVS} de ${MAX_APARELHOS}</b></h3>${n ? `<ul>${APS.map(item).join('')}</ul>`
+    : DEVS ? `<p class="none">${DEVS} ${DEVS === 1 ? 'aparelho conectado' : 'aparelhos conectados'}. Para ver a lista, atualize o script da planilha.</p>`
+    : '<p class="none">Nenhum aparelho conectado agora. Bipe o QR acima no coletor ou aponte a câmera do celular.</p>'}${(n || DEVS) >= MAX_APARELHOS
+    ? `<p class="cheio">Limite de ${MAX_APARELHOS} aparelhos. Um aparelho novo entra sozinho quando outro sair (coletor fechado ou 90 s parado).</p>` : ''}`;
 }
 function rodapeConectar() {
   if (conPasso === 'dia') return `<span>Guardar o dia ${fmtDia(S.dia)} na planilha e limpar o mapa?</span><button type="button" class="r" data-dia="sim">Sim, novo dia</button><button type="button" data-dia="nao">Cancelar</button>`;

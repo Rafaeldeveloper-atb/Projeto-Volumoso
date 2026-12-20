@@ -149,7 +149,8 @@ async function enviar(acao, extra) {
     FILA.push({acao, body: Object.assign({dev: DEV, nome: NOME, origem: 'coletor'}, body), hid}); ls.set('vol-fila', FILA); setNet(false);
     if (M.g !== G) return;
     M.busy = false; M.uid = null;                   // o próximo bip é outra gaiola: aceita na hora e com outro uid
-    const motivo = e && (e.tipo === 'chave' || e.tipo === 'config') ? e.message : 'Sem conexão: guardado no coletor, envia quando a rede voltar.';
+    const motivo = e && e.tipo === 'limite' ? 'Já tem 10 aparelhos conectados: guardado no coletor, entra sozinho quando um aparelho sair.'
+      : e && (e.tipo === 'chave' || e.tipo === 'config') ? e.message : 'Sem conexão: guardado no coletor, envia quando a rede voltar.';
     return mostrarOk({status: 'fila', acao, msg: acao === 'stage' ? `${G.rot} → ${Z.z.label}` : G.rot, detalhe: motivo});
   }
   M.busy = false;

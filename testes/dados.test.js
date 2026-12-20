@@ -1,4 +1,4 @@
-// Camada de dados: reenvio do mesmo bip (uid), estado ilegível, colunas da planilha, aparelhos conectados.
+// Camada de dados: reenvio do mesmo bip (uid), estado ilegível, colunas da planilha, aparelhos conectados (no máximo 10).
 'use strict';
 const {criarGoogle, scriptLocal, clienteDe, abaDe} = require('./gas/google');
 
@@ -97,6 +97,24 @@ api('estado', {dev: 'C3', origem: 'coletor'});
 chk('quem sumiu há 90 s sai da conta', api('estado').devs === 1, api('estado').devs);
 ctx.agora = velho;
 chk('cada aparelho tem a sua entrada no cache', google.cache.has('dv:C1') && google.cache.has('dv:C2') && !google.cache.has('dv:P1'), [...google.cache.keys()]);
+
+// ---------- no máximo 10 aparelhos conectados (coletores e celulares; o painel não conta) ----------
+({google, ctx, api} = novo());
+for (let i = 1; i <= 10; i++) api('estado', {dev: 'L' + i, origem: 'coletor', nome: 'Aparelho ' + String(i).padStart(2, '0'), tipo: i <= 7 ? 'coletor' : 'celular', modo: i % 2 ? 'stage' : 'chegada'});
+let est10 = api('estado');
+chk('dez conectados: o painel recebe nome, tipo e modo de cada um', est10.devs === 10 && est10.aps.length === 10 && est10.aps.filter(x => x.ti === 'celular').length === 3
+  && est10.aps[0].n === 'Aparelho 01' && est10.aps[0].ti === 'coletor' && est10.aps[0].m === 'stage' && est10.aps[1].m === 'chegada', est10.aps);
+r = api('estado', {dev: 'L11', origem: 'coletor', nome: 'Aparelho 11'});
+chk('o 11º espera a vez', r.status === 'erro' && r.motivo === 'limite' && r.msg.startsWith('Já tem 10 aparelhos conectados, o máximo.'), r);
+r = api('stage', {raw: 'VC1', zona: RUA3B, dev: 'L11', origem: 'coletor', uid: 'l11'});
+chk('e não grava até entrar', r.status === 'erro' && r.motivo === 'limite' && !api('estado').cages.length, r);
+chk('o painel não conta e continua entrando', Array.isArray(api('estado', {dev: 'P1', origem: 'painel'}).cages), null);
+chk('quem já está conectado continua bipando', api('stage', {raw: 'VC1', zona: RUA3B, dev: 'L1', origem: 'coletor', uid: 'l1'}).status === 'ok', null);
+chk('a resposta rápida também traz a lista', api('estado', {desde: api('estado').seq}).aps.length === 10, null);
+const antes91 = ctx.agora; ctx.agora = () => antes91() + 91000;
+r = api('estado', {dev: 'L11', origem: 'coletor', nome: 'Aparelho 11'});
+chk('quem ficou 90 s parado libera a vaga: o 11º entra', Array.isArray(r.cages) && r.aps.length === 1 && r.aps[0].n === 'Aparelho 11', r.aps);
+ctx.agora = antes91;
 
 console.log(falhas ? `dados: FALHAS: ${falhas}` : 'dados: tudo certo', '· verificações ok:', ok);
 process.exit(falhas ? 1 : 0);

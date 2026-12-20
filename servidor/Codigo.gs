@@ -21,7 +21,7 @@
  *   Arquivo eventos  idem, para os bips
  *   Sistema          uso interno (fica oculta); não edite
  */
-var VERSAO = '3.6';
+var VERSAO = '3.7';
 
 // Endereço do site no GitHub Pages. Serve só para escrever o link do painel na aba "Painel".
 var SITE = 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/';
@@ -125,6 +125,7 @@ function rotulo(rs) {
 //   - O id é o mesmo embaralhamento em número. Se o id vier junto, tem de bater com o código.
 // O site tem um espelho em js/etiqueta.js e qr/gerar.js usa estas funções para gerar os QR. Mudou aqui, mude lá.
 // ============================================================================================================
+var MAX_APARELHOS = 10;                        // coletores e celulares ao mesmo tempo (o painel não conta): mais que isso, a planilha fica lenta
 var GAIOLAS = 600;                       // quantos QR de gaiola existem (para ter mais: aumente aqui e lá, e gere de novo)
 var VAGAS = 64;                          // vagas da expedição (os corredores ficam em js/dados.js)
 var G_ALF = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', G_MOD = 262144, G_K = 120243, G_KINV = 57723, G_C = 173809, G_ID = 1000000;
@@ -704,7 +705,8 @@ function eventoPublico(e) {
 }
 
 function publico(S) {
-  return {seq: S.seq, dia: S.dia, versao: VERSAO, devs: aparelhos(), agora: agora(),
+  var aps = listaAparelhos();
+  return {seq: S.seq, dia: S.dia, versao: VERSAO, devs: aps.length, aps: aps, agora: agora(),
           cages: S.cages.filter(function (c) { return c.st !== 'del'; }).map(gaiolaPublica),
           ev: S.ev.slice(-30).map(eventoPublico)};
 }
@@ -713,21 +715,36 @@ function publico(S) {
 // Cada aparelho tem a sua entrada no cache: dois aparelhos consultando juntos não apagam um ao outro.
 function lerJson(s, padrao) { try { var v = JSON.parse(s); return v == null ? padrao : v; } catch (e) { return padrao; } }
 
+/** Marca o aparelho como conectado (coletores e celulares; o painel não conta), com o nome, o tipo e o modo em que está.
+ *  Já com MAX_APARELHOS conectados, um aparelho novo recebe a recusa (motivo 'limite') até um dos outros sair:
+ *  quem fica 90 s sem consultar (coletor fechado, tela apagada) libera a vaga. Os bips dele esperam na fila do aparelho. */
 function marcar(d) {
-  if (!d || !d.dev || d.origem === 'painel') return;
+  if (!d || !d.dev || d.origem === 'painel') return null;
   var c = CacheService.getScriptCache(), dev = String(d.dev).slice(0, 40), k = 'dv:' + dev, t = agora();
   var m = c.getAll([k, 'devs']), ant = lerJson(m[k], null), lista = lerJson(m.devs, []);
-  if (!ant || t - ant.t >= 20000) c.put(k, JSON.stringify({t: t, n: String(d.nome || '').slice(0, 40), o: String(d.origem || '').slice(0, 12)}), 21600);
   if (!Array.isArray(lista)) lista = [];
+  if (!(ant && t - ant.t < 90000) && ativos(c, lista).filter(function (a) { return a.dev !== dev; }).length >= MAX_APARELHOS) {
+    return {status: 'erro', motivo: 'limite', msg: 'Já tem ' + MAX_APARELHOS + ' aparelhos conectados, o máximo. Feche o coletor num aparelho parado e este entra sozinho.'};
+  }
+  var info = {t: t, n: String(d.nome || '').slice(0, 40), o: String(d.origem || '').slice(0, 12), ti: d.tipo === 'celular' ? 'celular' : 'coletor', m: String(d.modo || '').slice(0, 10)};
+  if (!ant || t - ant.t >= 20000 || ant.m !== info.m || ant.n !== info.n || ant.ti !== info.ti) c.put(k, JSON.stringify(info), 21600);
   if (lista.indexOf(dev) < 0) c.put('devs', JSON.stringify(lista.concat([dev]).slice(-200)), 21600);
+  return null;
 }
 
-function aparelhos() {
-  var c = CacheService.getScriptCache(), lista = lerJson(c.get('devs'), []), lim = agora() - 90000, n = 0;
-  if (!Array.isArray(lista) || !lista.length) return 0;
-  var ks = lista.map(function (x) { return 'dv:' + x; }), m = c.getAll(ks);
-  ks.forEach(function (k) { var v = lerJson(m[k], null); if (v && v.t > lim && v.o !== 'painel') n++; });
-  return n;
+/** Os aparelhos conectados agora (vistos nos últimos 90 s). */
+function ativos(c, lista) {
+  if (!lista.length) return [];
+  var ks = lista.map(function (x) { return 'dv:' + x; }), m = c.getAll(ks), lim = agora() - 90000, r = [];
+  ks.forEach(function (k, i) { var v = lerJson(m[k], null); if (v && v.t > lim && v.o !== 'painel') r.push({dev: lista[i], n: v.n || '', ti: v.ti || 'coletor', m: v.m || '', t: v.t}); });
+  return r;
+}
+
+/** Para o painel: nome, tipo (coletor ou celular) e modo (stage, saida, chegada) de cada aparelho conectado. */
+function listaAparelhos() {
+  var c = CacheService.getScriptCache(), lista = lerJson(c.get('devs'), []);
+  return (Array.isArray(lista) ? ativos(c, lista) : []).map(function (a) { return {n: a.n, ti: a.ti, m: a.m, t: a.t}; })
+    .sort(function (a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : 0; });
 }
 
 // ============================================================================================================
@@ -817,7 +834,7 @@ var ESCRITAS = {stage: 1, saida: 1, chegada: 1, desfazer: 1, novoDia: 1, trocarC
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
-  var d = {raw: p.raw, dev: p.dev, nome: p.nome, origem: p.origem, desde: p.desde === undefined || p.desde === '' ? null : Number(p.desde)};
+  var d = {raw: p.raw, dev: p.dev, nome: p.nome, origem: p.origem, tipo: p.tipo, modo: p.modo, desde: p.desde === undefined || p.desde === '' ? null : Number(p.desde)};
   return responder(atender(String(p.a || ''), p.k, d, 'GET'));
 }
 
@@ -840,11 +857,12 @@ function atender(acao, k, d, metodo) {
     if (!LEITURAS[acao] && !ESCRITAS[acao]) return {status: 'erro', msg: 'Ação desconhecida: ' + acao};
     if (!ok) return {status: 'erro', motivo: 'chave', msg: 'Chave inválida. Conecte este aparelho pelo QR do painel.'};
     if (ESCRITAS[acao] && metodo !== 'POST') return {status: 'erro', msg: 'Para gravar, use POST.'};
-    marcar(d);
+    var cheio = marcar(d);                         // já com MAX_APARELHOS conectados, um aparelho novo espera a vez
+    if (cheio) return cheio;
     switch (acao) {
       case 'estado': {
         var v = CacheService.getScriptCache().get('v');
-        if (v !== null && d.desde != null && Number(v) === Number(d.desde)) return {seq: Number(v), igual: true, devs: aparelhos(), agora: agora()};
+        if (v !== null && d.desde != null && Number(v) === Number(d.desde)) { var aps = listaAparelhos(); return {seq: Number(v), igual: true, devs: aps.length, aps: aps, agora: agora()}; }
         return publico(carregarLeitura());
       }
       case 'rota': return motorRota(carregarLeitura(), d.raw);
