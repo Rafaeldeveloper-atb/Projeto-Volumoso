@@ -353,6 +353,10 @@ async function medir(co, pn, noPainel, acao) {
     const apSrv = estadoPlanilha().aps.find(a => a.id === devCol);
     chk('a lista abre: nome, ID, coletor, online, o que está fazendo, o último bip e quantos', aps.length === 1 && aps[0].nome === nomeCol && aps[0].id === `ID ${devCol} · coletor` && aps[0].st === 'online'
       && aps[0].atv === 'Chegada na vaga' && apSrv.b > 1 && aps[0].ult.startsWith(`último: ${apSrv.u.msg} · `) && new RegExp(`^${apSrv.b} bips · conectado desde \\d\\d:\\d\\d$`).test(aps[0].bips), [aps, apSrv]);
+    chk('script antigo (lista sem ID): só a conta e o aviso para atualizar', await pn.evaluate(() => {
+      const g = [APS, DEVS]; APS = [{n: 'Coletor', ti: 'coletor', m: 'stage', t: Date.now()}]; DEVS = 1; desenharAparelhos();
+      const r = `${document.querySelector('#conApsN').textContent} | ${document.querySelector('#conAps').textContent.trim()}`; [APS, DEVS] = g; desenharAparelhos(); return r;
+    }) === '1 de 10 | 1 aparelho conectado. Para ver a lista, atualize o script da planilha (versão 3.8).', null);
     await pn.click('#conAps [data-ren]');
     chk('renomear abre o nome para escrever', await pn.evaluate(() => document.activeElement && document.activeElement.id === 'apNome'), null);
     await pn.fill('#apNome', 'Coletor  Lado B ');

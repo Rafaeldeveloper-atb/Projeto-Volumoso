@@ -38,8 +38,9 @@ let apsAberto = false, apRen = '', apDesl = '';
 const hmDe = t => new Date(t).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
 function desenharAparelhos() {
   const n = $('#conApsN'); if (!n || $('#con').hidden) return;
-  const on = APS.filter(a => a.st === 'online').length, fora = APS.length - on;
-  n.textContent = APS.length ? `${on} de ${MAX_APARELHOS}${fora ? ` · ${fora} fora` : ''}` : DEVS ? `${DEVS} de ${MAX_APARELHOS}` : 'nenhum';
+  const lista = APS.filter(a => a.id);                     // o script antigo (até a versão 3.7) não manda o ID: aí só dá para contar
+  const on = lista.filter(a => a.st === 'online').length, fora = lista.length - on;
+  n.textContent = lista.length ? `${on} de ${MAX_APARELHOS}${fora ? ` · ${fora} fora` : ''}` : DEVS ? `${DEVS} de ${MAX_APARELHOS}` : 'nenhum';
   const b = $('#conAps'); if (!b || !apsAberto) return;
   if (apRen && document.activeElement && document.activeElement.id === 'apNome') return;   // escrevendo o nome: não redesenha por cima
   const item = a => {
@@ -54,8 +55,8 @@ function desenharAparelhos() {
       <div class="apl3">${a.b} ${a.b === 1 ? 'bip' : 'bips'} · conectado desde ${hmDe(a.c)}${a.f ? ` · <b class="fila">${a.f} na fila</b>` : ''}</div>
       <div class="apa">${acoes}</div></div></li>`;
   };
-  const h = APS.length ? `<ul>${APS.map(item).join('')}</ul>${on >= MAX_APARELHOS ? `<p class="cheio">Limite de ${MAX_APARELHOS} aparelhos online. Um aparelho novo entra sozinho quando outro sair.</p>` : ''}`
-    : DEVS ? `<p class="none">${DEVS} ${DEVS === 1 ? 'aparelho conectado' : 'aparelhos conectados'}. Para ver a lista, atualize o script da planilha.</p>`
+  const h = lista.length ? `<ul>${lista.map(item).join('')}</ul>${on >= MAX_APARELHOS ? `<p class="cheio">Limite de ${MAX_APARELHOS} aparelhos online. Um aparelho novo entra sozinho quando outro sair.</p>` : ''}`
+    : DEVS ? `<p class="none">${DEVS} ${DEVS === 1 ? 'aparelho conectado' : 'aparelhos conectados'}. Para ver a lista, atualize o script da planilha (versão 3.8).</p>`
     : '<p class="none">Nenhum coletor conectado agora. Bipe o QR acima no coletor ou aponte a câmera do celular.</p>';
   if (b.feito !== h) { b.innerHTML = h; b.feito = h; }      // só redesenha o que mudou: um botão não troca debaixo do dedo
 }
