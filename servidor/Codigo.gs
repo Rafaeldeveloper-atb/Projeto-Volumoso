@@ -86,8 +86,8 @@ function rotaEm(o) {
   if (Array.isArray(o)) { for (var i = 0; i < o.length; i++) { var r = rotaEm(o[i]); if (r) return r; } return null; }
   if (!o || typeof o !== 'object') return null;
   var ks = Object.keys(o).sort(function (a, b) {
-    var ia = CHAVES.indexOf(a.toLowerCase()), ib = CHAVES.indexOf(b.toLowerCase());
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    var pa = CHAVES.indexOf(a.toLowerCase()), pb = CHAVES.indexOf(b.toLowerCase());
+    return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
   });
   for (var j = 0; j < ks.length; j++) { var v = o[ks[j]]; if (typeof v === 'string' && ROTA_RE.test(v.trim().toUpperCase())) return v.trim().toUpperCase(); }
   for (var k = 0; k < ks.length; k++) { var r2 = rotaEm(o[ks[k]]); if (r2) return r2; }

@@ -51,7 +51,7 @@ const ESTILOS = `${XML}<styleSheet xmlns="${NS}">
 function livro(abas) {
   const textos = [], idx = new Map();
   const texto = v => { if (!idx.has(v)) { idx.set(v, textos.length); textos.push(v); } return idx.get(v); };
-  const folhas = abas.map((a, ia) => {
+  const folhas = abas.map((a, na) => {
     let maxCol = 0;
     const linhas = a.linhas.map((l, i) => {
       maxCol = Math.max(maxCol, l.length);
@@ -65,8 +65,8 @@ function livro(abas) {
     const ult = `${coluna(Math.max(0, maxCol - 1))}${Math.max(a.cab, a.linhas.length)}`;
     const fixa = a.cab ? `<pane ySplit="${a.cab}" topLeftCell="A${a.cab + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${a.cab + 1}" sqref="A${a.cab + 1}"/>` : '';
     const filtro = a.cab && a.linhas.length > a.cab ? `<autoFilter ref="A${a.cab}:${ult}"/>` : '';
-    return {xml: `${XML}<worksheet xmlns="${NS}" xmlns:r="${NSR}"><dimension ref="A1:${ult}"/><sheetViews><sheetView workbookViewId="0"${ia ? '' : ' tabSelected="1"'} zoomScale="110" zoomScaleNormal="110">${fixa}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18" customHeight="1"/><cols>${a.larguras.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${linhas}</sheetData>${filtro}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`,
-      filtro: filtro ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${ia}" hidden="1">'${a.nome}'!$A$${a.cab}:$${ult.replace(/\d+$/, '')}$${ult.replace(/^[A-Z]+/, '')}</definedName>` : ''};
+    return {xml: `${XML}<worksheet xmlns="${NS}" xmlns:r="${NSR}"><dimension ref="A1:${ult}"/><sheetViews><sheetView workbookViewId="0"${na ? '' : ' tabSelected="1"'} zoomScale="110" zoomScaleNormal="110">${fixa}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18" customHeight="1"/><cols>${a.larguras.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${linhas}</sheetData>${filtro}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`,
+      filtro: filtro ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${na}" hidden="1">'${a.nome}'!$A$${a.cab}:$${ult.replace(/\d+$/, '')}$${ult.replace(/^[A-Z]+/, '')}</definedName>` : ''};
   });
   const n = abas.length, nomes = folhas.map(f => f.filtro).join('');
   return zipar([

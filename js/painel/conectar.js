@@ -30,7 +30,7 @@ const ICO_CELULAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const MODO_TXT = {stage: 'Stage', saida: 'Saída', chegada: 'Chegada'};
 function desenharAparelhos() {
   const b = $('#conAps'); if (!b) return;
-  const n = APS.length, item = a => `<li><span class="ai">${a.ti === 'celular' ? ICO_CELULAR : ICO_COLETOR}</span><b>${esc(a.n || (a.ti === 'celular' ? 'Celular' : 'Coletor'))}</b><span>${a.ti === 'celular' ? 'celular' : 'coletor'}${MODO_TXT[a.m] ? ' · ' + MODO_TXT[a.m] : ''}</span></li>`;
+  const n = APS.length, item = a => `<li><span class="apic">${a.ti === 'celular' ? ICO_CELULAR : ICO_COLETOR}</span><b>${esc(a.n || (a.ti === 'celular' ? 'Celular' : 'Coletor'))}</b><span>${a.ti === 'celular' ? 'celular' : 'coletor'}${MODO_TXT[a.m] ? ' · ' + MODO_TXT[a.m] : ''}</span></li>`;
   b.innerHTML = `<h3>Aparelhos conectados <b>${n || DEVS} de ${MAX_APARELHOS}</b></h3>${n ? `<ul>${APS.map(item).join('')}</ul>`
     : DEVS ? `<p class="none">${DEVS} ${DEVS === 1 ? 'aparelho conectado' : 'aparelhos conectados'}. Para ver a lista, atualize o script da planilha.</p>`
     : '<p class="none">Nenhum aparelho conectado agora. Bipe o QR acima no coletor ou aponte a câmera do celular.</p>'}${(n || DEVS) >= MAX_APARELHOS

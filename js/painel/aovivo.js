@@ -59,7 +59,7 @@ async function consultar() {
   pollOcupado = true;
   try {
     const d = await api('estado', {desde: S ? S.seq : null});
-    // o painel gravou enquanto a consulta ia e voltava: essa resposta é de antes e apagaria o que ele acabou de mostrar
+    // o painel gravou enquanto a consulta estava no caminho: essa resposta é de antes e apagaria o que ele acabou de mostrar
     if (gravando || (S && d && Array.isArray(d.cages) && d.seq < S.seq)) return;
     if (!d || d.status === 'erro') {                    // sem rede: só o selo muda; chave ou erro do script: avisa uma vez
       setLive(false);

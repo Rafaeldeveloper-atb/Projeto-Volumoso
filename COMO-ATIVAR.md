@@ -22,15 +22,11 @@ Tudo grátis e sem instalar nada. O site fica no GitHub Pages, os dados ficam nu
 
 7. No GitHub, abra **Settings → Pages** do repositório e escolha:
    - Source: **Deploy from a branch**
-   - Branch: **claude/optimistic-gates-uvvy2a**
+   - Branch: **main**
    - Pasta: **/ (root)**
    
    Clique em **Save**. Em 1 ou 2 minutos o site fica em `https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/`.
-8. Nesse mesmo ramo, abra `js/config.js` e toque no lápis. Cole o URL `/exec` entre as aspas de `URL_SCRIPT: ''` e clique em **Commit changes**.
-9. Quando quiser deixar o site no ramo principal:
-   1. Abra **Pull requests → New pull request**, com base **main** e compare **claude/optimistic-gates-uvvy2a**.
-   2. Clique em **Create pull request → Merge pull request**.
-   3. Em **Settings → Pages**, troque o Branch para **main**.
+8. No ramo **main**, abra `js/config.js` e toque no lápis. Cole o URL `/exec` entre as aspas de `URL_SCRIPT: ''` e clique em **Commit changes**.
 
 ## 3. Testar a rede e os aparelhos
 
