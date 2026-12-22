@@ -5,7 +5,7 @@ const map = $('#map'), stage = $('#stage'), cg = $('#cg'), ov = $('#ov'), fx = $
 const VB = [1000, 1000 / G.aspect];
 for (const id of ['lines', 'fog', 'path', 'fly']) { const e = $('#' + id); e.setAttribute('viewBox', `0 0 ${VB[0]} ${VB[1]}`); e.setAttribute('preserveAspectRatio', 'none'); }
 for (const id of ['fm', 'fmr', 'fogr']) { const e = $('#' + id); e.setAttribute('x', 0); e.setAttribute('y', 0); e.setAttribute('width', VB[0]); e.setAttribute('height', VB[1]); }
-let fitW = 1, fitH = 1, s = 1, tx = 0, ty = 0;
+let fitW = 1, fitH = 1, s = 1, tx = 0, ty = 0, abertura = 0;          // abertura: quando a planta começou a aparecer (performance.now)
 function layout() {
   const cw = map.clientWidth, ch = map.clientHeight;
   fitW = Math.min(cw, ch * G.aspect); fitH = fitW / G.aspect;
@@ -14,15 +14,17 @@ function layout() {
 }
 function clamp() { const cw = map.clientWidth, ch = map.clientHeight, w = fitW * s, h = fitH * s;
   tx = Math.min(cw * .55, Math.max(cw * .45 - w, tx)); ty = Math.min(ch * .55, Math.max(ch * .45 - h, ty)); }
-function apply(fly, kind = 'fly') { stage.classList.remove('fly', 'glide'); if (fly && !RM) stage.classList.add(kind); stage.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; stage.style.setProperty('--inv', (1 / s).toFixed(5)); }
+function apply(fly, kind = 'fly') { stage.classList.remove('fly', 'glide', 'abre'); if (fly && !RM) stage.classList.add(kind); stage.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; stage.style.setProperty('--inv', (1 / s).toFixed(5)); }
 function insets() { const wide = innerWidth >= 900, on = panel.classList.contains('on');
   return {t: 84, r: wide && on ? 432 : 20, b: !wide && on ? panel.offsetHeight + 12 : 94, l: wide ? 76 : 16}; }
-/** Roda f quando a câmera termina de chegar (fim da transição do .stage); se ela não se mexer, depois de ms. */
+/** Roda f quando a câmera termina de chegar: o fim de um movimento do .stage que começou depois desta chamada (o fim
+ *  da etapa anterior, que pode chegar atrasado, não conta). Se ela não se mexer, depois de ms. */
 function aposCamera(f, ms) {
-  let feito = false;
-  const fim = () => { if (feito) return; feito = true; stage.removeEventListener('transitionend', ao); f(); };
-  const ao = e => { if (e.target === stage && e.propertyName === 'transform') fim(); };
-  stage.addEventListener('transitionend', ao); setTimeout(fim, ms);
+  let feito = false, saiu = false;
+  const doPalco = e => e.target === stage && e.propertyName === 'transform';
+  const ini = e => { if (doPalco(e)) saiu = true; }, ao = e => { if (saiu && doPalco(e)) fim(); };
+  const fim = () => { if (feito) return; feito = true; stage.removeEventListener('transitionrun', ini); stage.removeEventListener('transitionend', ao); f(); };
+  stage.addEventListener('transitionrun', ini); stage.addEventListener('transitionend', ao); setTimeout(fim, ms);
 }
 function enquadrar(rc, cap = 4, pf = .06, kind = 'fly') {
   const I = insets(), cw = map.clientWidth, ch = map.clientHeight, aw = Math.max(80, cw - I.l - I.r), ah = Math.max(80, ch - I.t - I.b);

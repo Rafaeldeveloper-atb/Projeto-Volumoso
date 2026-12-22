@@ -194,6 +194,16 @@ async function medir(co, pn, noPainel, acao) {
     chk('painel ao vivo', await esperar(pn, () => /^Ao vivo/.test(document.querySelector('#liveT').textContent)), await txt(pn, '#liveT'));
     chk('a chave sai da barra de endereço do painel', !pn.url().includes('k='), pn.url());
     chk('dia vazio', await noMapa(pn) === 0, await noMapa(pn));
+    // a abertura não é cortada quando a planilha responde: as placas terminam de entrar e os anéis amarelos seguem piscando
+    chk('abertura: as quatro placas entram e piscam em amarelo, mesmo com o mapa redesenhado pela planilha',
+      await esperar(pn, () => document.querySelector('#ov').classList.contains('quieto') && document.querySelectorAll('.zp').length === 4
+        && [...document.querySelectorAll('.zp')].every(z => getComputedStyle(z).animationName === 'placa')
+        && document.getAnimations().filter(a => a.animationName === 'halo' && a.playState === 'running').length === 4, null, 6000),
+      await pn.evaluate(() => document.getAnimations().map(a => a.animationName || 'js').join(' ')));
+    chk('consulta ao vivo: as placas ficam na página (a animação não recomeça), só os números mudam', await pn.evaluate(() => {
+      const antes = [...document.querySelectorAll('.zp')]; render(); const depois = [...document.querySelectorAll('.zp')];
+      return antes.length === 4 && depois.length === 4 && antes.every((z, i) => z === depois[i]); }), null);
+    chk('abertura: sem desfoque na planta', await pn.evaluate(() => getComputedStyle(document.querySelector('#stage')).filter === 'none'), null);
     await pn.waitForTimeout(2500);
     await print(pn, 'g1_painel_vazio');
 
@@ -219,6 +229,7 @@ async function medir(co, pn, noPainel, acao) {
     r = await stage(co, 'VU1', RUA4B);
     chk('VU1 na rua 4', r.dest === '→ Rua 4 · Lado B', r);
     chk('quatro gaiolas no painel', await esperarMapa(pn, 4), await noMapa(pn));
+    chk('placa do Lado B: o número rola até 4 gaiolas', await esperar(pn, () => (document.querySelector('.zp [data-k="B"]') || {}).textContent === '4'), await txt(pn, '.zp'));
 
     // ===================== 3. saída para a vaga: QR da gaiola e QR da expedição =====================
     await co.click('[data-mode=saida]');
@@ -406,6 +417,7 @@ async function medir(co, pn, noPainel, acao) {
 
     // ===================== 8. XPT (área em construção) com a grade intacta =====================
     await irPara(pn, '#xpt-b');
+    chk('XPT: o feixe de luz passa uma vez sobre o XPT', await esperar(pn, () => document.querySelectorAll('#fx .feixe').length === 1, null, 4000), null);
     await pn.waitForSelector('.panel .xr');
     const xr = await pn.evaluate(() => { const cs = getComputedStyle(document.querySelector('.panel .xr')); return {display: cs.display, colunas: cs.gridTemplateColumns.split(' ').length, linhas: document.querySelectorAll('.panel .xr').length}; });
     chk('XPT: grade de 10 colunas (o estilo da Expedição não vaza)', xr.display === 'grid' && xr.colunas === 10 && xr.linhas === 4, xr);
@@ -482,7 +494,19 @@ async function medir(co, pn, noPainel, acao) {
       regras.join() === Array(18).fill('R2').concat(['R4', 'R4'], Array(5).fill('R3')).join(), regras);
     chk('painel: os 25 bips chegam juntos num aviso só', await esperarToast(pn, `VS5 → Sombra da rua 3 · Lado B · ${nomeCo} (+24)`), await txt(pn, '#tmsg'));
     await irPara(pn, '#lado-a'); await irPara(pn, '#lado-b');
+    // o feixe de luz passa sobre o lado que abriu e as gaiolas acendem quando ele passa por elas
+    chk('Lado B: o feixe de luz passa e as gaiolas acendem', await esperar(pn, () => document.querySelectorAll('#fx .feixe').length === 1
+      && document.getAnimations().some(a => a.constructor.name === 'Animation' && a.effect && a.effect.target && a.effect.target.parentNode === document.querySelector('#cg')), null, 4000), null);
+    chk('o feixe some sozinho', await esperar(pn, () => !document.querySelector('#fx .feixe'), null, 4000), null);
+    await irPara(pn, '#lado-a'); await irPara(pn, '#lado-b');      // de novo, e sair no meio do feixe: o brilho das gaiolas sai junto
+    chk('Lado B de novo: o feixe passa e as gaiolas acendem', await esperar(pn, () => document.querySelectorAll('#fx .feixe').length === 1
+      && document.getAnimations().some(a => a.constructor.name === 'Animation'), null, 4000), null);
+    await pn.evaluate(() => { go({v: 'home'}); });
+    chk('saiu no meio do feixe: nenhuma gaiola continua acendendo no lugar novo',
+      await pn.evaluate(() => !document.querySelector('#fx .feixe') && !document.getAnimations().some(a => a.constructor.name === 'Animation')), null);
+    await irPara(pn, '#lado-b');
     await pn.click('.rr[data-r="3"]');
+    chk('rua 3: o feixe passa na rua e continua na sombra dela', await esperar(pn, () => document.querySelectorAll('#fx .feixe').length === 2, null, 4000), null);
     chk('painel: 25 gaiolas e 20 rotas na rua 3', await esperar(pn, () => document.querySelector('.panel').innerText.includes('25 gaiolas · 20 rotas')), await txt(pn, '.panel'));
     t = await txt(pn, '.panel');
     chk('painel: diagnóstico da rua', t.includes('5 rotas repetidas') && t.includes('Sombra com 5: o desenho tem 4 vagas'), t);
@@ -535,6 +559,8 @@ async function medir(co, pn, noPainel, acao) {
     await pn.click('#chegB [data-confirmar]');
     chk('VJ6: 2 de 2 na vaga 50, e o script diz que as gaiolas do volumoso estão lá', await esperarToast(pn, 'VJ6 chegou na vaga 50 · 2 de 2 · as gaiolas VJ6 do volumoso estão na vaga 50'), await txt(pn, '#tmsg'));
     chk('Expedição: a legenda não tem texto de piscada', !(await txt(pn, '#expB .xleg')).includes('piscando'), await txt(pn, '#expB .xleg'));
+    chk('Expedição: depois de redesenhar (bip ou relógio), o que falta continua piscando de verdade', await pn.evaluate(() => { redesenharFolhas();
+      const p = [...document.querySelectorAll('#expB .pisca')]; return document.querySelector('#expB').classList.contains('quieto') && p.length > 0 && p.every(e => getComputedStyle(e).animationName === 'pisca'); }), null);
     await chegou('VJ1');
     await pn.click('#chegB [data-corredor="2"]'); await pn.click('#chegB [data-vaga="50"]');
     chk('vaga com outra rota: avisa antes de confirmar', await txt(pn, '#chegB .warn') === 'A vaga 50 já tem VJ6.' && (await texto(pn, '#chegB [data-confirmar]')).startsWith('Confirmar mesmo assim'), await txt(pn, '#chegB'));
@@ -566,6 +592,8 @@ async function medir(co, pn, noPainel, acao) {
     chk('Vagas: a outra VS1 a caminho aparece na vaga 3, com o Chegou', await esperar(pn, () => /1 a caminho · Chegou/.test(document.querySelector('#vagB').innerText)), await txt(pn, '#vagB'));
     cv = await cartaoVaga(3);
     chk('vaga 3 pisca devagar: falta 1 gaiola da VS1', /\bfalta\b/.test(cv.cls) && /\bpisca\b/.test(cv.cls) && /\bf1\b/.test(cv.cls) && cv.nota === 'Falta 1 gaiola', cv);
+    chk('Vagas: depois de redesenhar, a vaga continua piscando de verdade', await pn.evaluate(() => { redesenharFolhas();
+      const c = [...document.querySelectorAll('#vagB .vc.pisca')]; return document.querySelector('#vagB').classList.contains('quieto') && c.length > 0 && c.every(e => getComputedStyle(e).animationName === 'piscaCard'); }), null);
     await pn.click('#vagB [data-corr="0"]');
     chk('corredor 1 a 15: só as vagas dele', await pn.$$eval('#vagB .vc', es => es.length) === 15, null);
     await pn.waitForTimeout(300);

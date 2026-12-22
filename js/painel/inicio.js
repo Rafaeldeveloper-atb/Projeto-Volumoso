@@ -39,10 +39,10 @@ async function boot() {
   P.style.width = '100%'; T.textContent = 'Pronto';
   const h = location.hash.slice(1);
   st = fromHash(h) || {v: 'home'}; if (st.v === 'xpt') st.intro = true;
-  layout(); s = 1.18; tx = (map.clientWidth - fitW * s) / 2; ty = (map.clientHeight - fitH * s) / 2; apply();
+  layout(); abertura = performance.now();
   $('#boot').classList.add('off'); document.body.classList.add('ready'); booted = true;
-  if (!RM) { stage.classList.add('intro'); stage.addEventListener('animationend', function f(e) { if (e.target === stage) { stage.classList.remove('intro'); stage.removeEventListener('animationend', f); } }); }
-  render(); requestAnimationFrame(() => requestAnimationFrame(camera));
+  setTimeout(() => { $('#boot').hidden = true; }, 600);         // depois de sumir, sai da página (a barrinha listrada para de rodar)
+  render(); abrirMapa();
   const est = await pedido;
   if (est && Array.isArray(est.cages) && est.seq >= S.seq) { aplicarEstado(est); render(); }   // o painel não gravou nada mais novo nesse meio tempo
   if (h === 'ver-tudo') openTudo();

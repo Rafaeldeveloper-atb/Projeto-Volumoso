@@ -1,7 +1,7 @@
 // Painel · navegação: onde o gestor está (início, lado, rua, XPT, rota, sombra), a câmera de cada lugar, o caminho no topo e o endereço (#lado-b...).
 'use strict';
 // ================= navegação =================
-let st = {v: 'home'}, firstHome = true, camT = 0;
+let st = {v: 'home'}, camT = 0, nav = 0;                    // nav: conta as mudanças de lugar (um efeito atrasado não toca no lugar errado)
 const curSide = () => st.side || (st.code && (routes().get(st.code) || {}).side) || '';
 const viewList = R => st.v === 'som' ? R.som : (R.inRua.length ? R.inRua : R.som);
 function camRect() {
@@ -19,10 +19,10 @@ function camRect() {
 }
 function camera() {
   clearTimeout(camT);
-  if (st.v === 'xpt') {                // animação própria: abre a faixa de baixo inteira e depois isola o XPT do lado
-    const own = pad(G.xpt[st.side].area, .004);
+  if (st.v === 'xpt') {                // animação própria: abre a faixa de baixo inteira, isola o XPT do lado e passa o feixe de luz
+    const own = pad(G.xpt[st.side].area, .004), n = nav;
     if (st.intro && !RM) { st.intro = false; enquadrar(union([G.xpt.B.area, G.xpt.A.area]), 3, .04, 'glide');
-      camT = setTimeout(() => { enquadrar(own, 3.2, .05, 'fly'); setTimeout(() => { sweep(own); xwave(st.side); }, 700); }, 760); }
+      camT = setTimeout(() => { enquadrar(own, 3.2, .05, 'fly'); aposCamera(() => { if (n === nav) feixe([own], 6, gaiolasDaRua(st.side, 0)); }, 900); }, 760); }
     else enquadrar(own, 3.2, .05);
     return;
   }
@@ -33,11 +33,34 @@ const hashOf = () => !$('#tudo').hidden ? 'ver-tudo' : st.v === 'home' ? '' : st
 function syncHash() { const want = hashOf(); if (location.hash.slice(1) !== want) history.replaceState(null, '', want ? '#' + want : location.pathname + location.search); }
 function go(ns) {
   if ((ns.v === 'route' || ns.v === 'som') && !routes().get(ns.code)) return;
-  const from = curSide(), wasHome = st.v === 'home';
+  const antes = st, n = ++nav;
   if (ns.v === 'xpt' && st.v !== 'xpt') ns.intro = true;
-  st = ns; setLit(); render(); syncHash();
-  requestAnimationFrame(() => requestAnimationFrame(camera));
-  if (st.v === 'side' && (wasHome || from !== st.side) && !RM) wave(st.side);
+  st = ns; setLit(); render(); syncHash(); feixe([]);           // o feixe de antes não fica sobre o lugar novo
+  requestAnimationFrame(() => requestAnimationFrame(() => { camera(); if (n === nav) passarFeixe(antes, n); }));
+}
+// O feixe de luz passa quando a câmera chega num lado ou numa rua que acabou de abrir (no XPT ele faz parte da câmera).
+// Voltar de uma rua para o lado dela, ou de uma rota para a rua dela, não repete o feixe.
+const ladoDaVista = v => v.v === 'side' || v.v === 'rua' ? v.side : (v.v === 'route' || v.v === 'som') ? (R => R && R.rua ? R.side : '')(routes().get(v.code)) : '';
+const ruaDaVista = v => v.v === 'rua' ? v.side + v.r : (v.v === 'route' || v.v === 'som') ? (R => R && R.rua ? R.side + R.rua : '')(routes().get(v.code)) : '';
+function passarFeixe(antes, n) {
+  if (RM) return;
+  let areas = null, rx = 6, quais = null;
+  if (st.v === 'side' && ladoDaVista(antes) !== st.side) { areas = [G.zone[st.side]]; rx = 12; quais = gaiolasDoLado(st.side); }
+  else if (st.v === 'rua' && ruaDaVista(antes) !== ruaDaVista(st)) { const g = G[st.side][st.r - 1];
+    areas = [pad(union([g.head, g.block]), .004), pad(g.sarea, .004)]; quais = gaiolasDaRua(st.side, st.r); }
+  if (areas) aposCamera(() => { if (n === nav) feixe(areas, rx, quais); }, 900);
+}
+/** Abertura: a planta surge um pouco maior, no mesmo ponto, e assenta devagar no enquadramento da primeira vista.
+ *  Só a opacidade e a posição animam (sem desfoque), para ficar suave até em computador fraco. */
+function abrirMapa() {
+  camera(); if (RM) return;                                     // o enquadramento da primeira vista (s, tx, ty)
+  stage.classList.add('intro');
+  const fim = [s, tx, ty], cx = map.clientWidth / 2, cy = map.clientHeight / 2, px = (cx - tx) / s, py = (cy - ty) / s;
+  s *= 1.22; tx = cx - px * s; ty = cy - py * s; apply();       // começa maior, centrado no mesmo ponto
+  void stage.offsetWidth;                                       // fixa o começo antes de pedir a transição
+  [s, tx, ty] = fim; apply(true, 'abre');
+  const n = nav;
+  aposCamera(() => { stage.classList.remove('intro'); if (n === nav && st.v === 'side') feixe([G.zone[st.side]], 12, gaiolasDoLado(st.side)); }, 2200);
 }
 function back() {
   if (st.v === 'som') go({v: 'route', code: st.code});

@@ -1,11 +1,11 @@
 // Painel · camadas do mapa: névoa com recortes, gaiolas acesas, pinos, caminho até a sombra e as áreas de toque.
 'use strict';
-let hoverZone = '', mapaDe = '';
+let hoverZone = '', mapaDe = '', zpT0 = 0, zpDl = [];        // zpT0 e zpDl: quando as placas do início entraram e o atraso de cada uma (s)
 const holeSVG = (b, rx = 6) => `<rect x="${b[0] * VB[0]}" y="${b[1] * VB[1]}" width="${(b[2] - b[0]) * VB[0]}" height="${(b[3] - b[1]) * VB[1]}" rx="${rx}" fill="#000"/>`;
 const zoneRect = k => k === 'B' || k === 'A' ? G.zone[k] : k === 'xB' ? G.xzone.B : G.xzone.A;
 function renderMap() {
   const vk = JSON.stringify([st.v, st.side, st.r, st.code]), mesmo = vk === mapaDe; mapaDe = vk;   // mesmo lugar: sem repetir as entradas
-  const holes = [], hot = new Set(); let pins = '', hs = '', path = '';
+  const holes = [], hot = new Set(); let pins = '', hs = '', path = '', ficam = false;
   hs += `<button type="button" class="zone c" data-cons="big" style="${rect(G.big)}" aria-label="Área Big"></button><button type="button" class="zone c" data-cons="tint" style="${rect(G.tint)}" aria-label="Tintas e pneus"></button>`;
   for (const sd of ['B', 'A']) G[sd].forEach((g, i) => {        // sombra com mais gaiolas do que o desenho: "+N" embaixo dela
     const n = ruaInfo(sd, i + 1).som.length - g.sslots.length;
@@ -13,11 +13,21 @@ function renderMap() {
   });
   if (st.v === 'home') {
     if (hoverZone) holes.push(zoneRect(hoverZone));
-    const dl = firstHome ? [1.45, 1.6, 1.85, 1.95] : [.45, .55, .65, .7]; firstHome = false;
-    ['B', 'A'].forEach((sd, i) => { const z = G.zone[sd], t = sideStats(sd), b0 = G[sd][0].block, b6 = G[sd][6].block;
-      hs += `<button type="button" class="zone" data-zone="${sd}" style="${rect(z)}" aria-label="Abrir o ${SIDE[sd]}"></button><div class="zp" style="left:${pct((b0[0] + b0[2]) / 2)};top:${pct((b0[1] + b6[3]) / 2)};animation-delay:${dl[i]}s"><span class="plate">${SIDE[sd]}</span><small><b data-n="${t.arm}">0</b> ${t.arm === 1 ? 'gaiola' : 'gaiolas'}</small></div>`; });
-    ['B', 'A'].forEach((sd, i) => { const z = G.xzone[sd], X = xptInfo(sd), b = G.xpt[sd].block;
-      hs += `<button type="button" class="zone" data-zone="x${sd}" style="${rect(z)}" aria-label="Abrir o XPT do ${SIDE[sd]}"></button><div class="zp x" style="left:${pct((b[0] + b[2]) / 2)};top:${pct((b[1] + b[3]) / 2)};animation-delay:${dl[i + 2]}s"><span class="plate">XPT ${sd}</span><small><b data-n="${X.all.length}">0</b> ${X.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></div>`; });
+    const conta = k => k.length === 1 ? sideStats(k).arm : xptInfo(k[1]).all.length;
+    // Mesmo lugar (a consulta ao vivo): as placas ficam na página, com a animação delas no ponto em que está; mudam só os
+    // números e os avisos por cima (sombra acima do desenho e gaiola fora do lugar).
+    ficam = mesmo && !!ov.querySelector('.zp');
+    if (ficam) { for (const b of ov.querySelectorAll('.zp [data-n]')) b.dataset.n = conta(b.dataset.k); }
+    else {
+      // As placas entram uma depois da outra (na abertura, enquanto a planta assenta) e depois piscam em amarelo, sem parar.
+      zpT0 = performance.now(); zpDl = zpT0 - abertura < 1200 ? [.75, .87, 1.05, 1.15] : [.4, .48, .6, .66];
+      const placa = (k, x, y, nome, i) => `<div class="zp${k.length > 1 ? ' x' : ''}" style="left:${pct(x)};top:${pct(y)};animation-delay:${zpDl[i]}s;--hd:${(zpDl[i] + .85).toFixed(2)}s">`
+        + `<span class="pw"><i></i><span class="plate">${nome}</span></span><small><b data-n="${conta(k)}" data-k="${k}" data-i="${i}">0</b> <span>gaiolas</span></small></div>`;
+      ['B', 'A'].forEach((sd, i) => { const b0 = G[sd][0].block, b6 = G[sd][6].block;
+        hs += `<button type="button" class="zone" data-zone="${sd}" style="${rect(G.zone[sd])}" aria-label="Abrir o ${SIDE[sd]}"></button>` + placa(sd, (b0[0] + b0[2]) / 2, (b0[1] + b6[3]) / 2, SIDE[sd], i); });
+      ['B', 'A'].forEach((sd, i) => { const b = G.xpt[sd].block;
+        hs += `<button type="button" class="zone" data-zone="x${sd}" style="${rect(G.xzone[sd])}" aria-label="Abrir o XPT do ${SIDE[sd]}"></button>` + placa('x' + sd, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, `XPT ${sd}`, i + 2); });
+    }
   } else {
     if (st.v === 'side') holes.push(G.zone[st.side]);
     for (const sd of ['B', 'A']) {
@@ -66,8 +76,41 @@ function renderMap() {
   for (const [k, e] of SPR) e.classList.toggle('hot', hot.has(k));
   $('#path').innerHTML = path;
   const pp = $('#path path'); if (pp) pp.style.setProperty('--len', Math.ceil(pp.getTotalLength()) + 2);
-  ov.classList.toggle('quieto', mesmo); ov.innerHTML = hs + pins;
-  if (mesmo) for (const b of ov.querySelectorAll('[data-n]')) b.textContent = b.dataset.n; else countUp(ov);
+  ov.classList.toggle('quieto', mesmo);
+  if (ficam) { for (const e of ov.querySelectorAll('.ovf,.anel')) e.remove(); ov.insertAdjacentHTML('beforeend', pins); }
+  else ov.innerHTML = hs + pins;
+  contarPlacas(ficam);
+}
+// Números das placas: na entrada, sobem de 0 junto com a placa; depois, quando um bip muda a conta, rolam do número que
+// está na tela até o novo, sem pular nem recomeçar.
+const contas = new Map();                // placa → {de, para, t0, ms}
+let contaPasso = 0, numeros = [];        // numeros: os números das placas que estão no mapa agora
+const valorEm = (c, t) => { const k = c.ms ? Math.max(0, Math.min(1, (t - c.t0) / c.ms)) : 1; return c.de + (c.para - c.de) * (1 - Math.pow(1 - k, 3)); };
+function mostrarNumero(b, v) {           // o número e a palavra juntos ("1 gaiola", "0 gaiolas"), também enquanto rola
+  const n = String(Math.round(v)), w = n === '1' ? 'gaiola' : 'gaiolas', p = b.nextElementSibling;
+  if (b.textContent !== n) b.textContent = n;
+  if (p && p.textContent !== w) p.textContent = w;
+}
+function contarPlacas(ficam) {
+  const ag = performance.now();
+  numeros = [...ov.querySelectorAll('.zp [data-n]')];
+  for (const b of numeros) {
+    const k = b.dataset.k, n = +b.dataset.n, c = contas.get(k);
+    if (RM) contas.set(k, {de: n, para: n, t0: 0, ms: 0});
+    else if (!ficam || !c) contas.set(k, {de: 0, para: n, t0: zpT0 + zpDl[+b.dataset.i] * 1000, ms: 900});
+    else if (c.para !== n) contas.set(k, ag < c.t0 ? {de: c.de, para: n, t0: c.t0, ms: c.ms} : {de: valorEm(c, ag), para: n, t0: ag, ms: Math.max(550, c.t0 + c.ms - ag)});
+    mostrarNumero(b, valorEm(contas.get(k), ag));
+  }
+  if (numeros.length && !contaPasso) contaPasso = requestAnimationFrame(passoConta);
+}
+function passoConta(t) {
+  contaPasso = 0; let falta = false;
+  for (const b of numeros) {
+    const c = contas.get(b.dataset.k); if (!c) continue;
+    mostrarNumero(b, valorEm(c, t));
+    if (t < c.t0 + c.ms) falta = true;
+  }
+  if (falta) contaPasso = requestAnimationFrame(passoConta);
 }
 ov.addEventListener('click', e => {
   const cz = e.target.closest('[data-cons]'); if (cz) { openCons(cz.dataset.cons); return; }

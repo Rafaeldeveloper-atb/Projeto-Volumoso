@@ -12,7 +12,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 [hidden]{display:none!important}
 .plate{display:inline-flex;align-items:center;gap:.4em;background:var(--navy);color:#fff;font:800 19px/1 var(--cond);letter-spacing:.03em;text-transform:uppercase;padding:9px 14px 13px;border-radius:6px;border:0;box-shadow:inset 0 -4px 0 var(--yel),0 6px 18px rgba(5,7,30,.35);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#boot{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 45%,var(--glow),var(--ground) 70%);display:grid;place-content:center;justify-items:center;gap:22px;color:#fff;transition:opacity .6s,visibility .6s}
+#boot{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 45%,var(--glow),var(--ground) 70%);display:grid;place-content:center;justify-items:center;gap:22px;color:#fff;transition:opacity .45s,visibility .45s}
 #boot.off{opacity:0;visibility:hidden}
 #boot .plate{font-size:42px;padding:14px 26px 21px;box-shadow:inset 0 -7px 0 var(--yel),0 18px 40px rgba(0,0,0,.35)}
 .bbar{width:min(300px,70vw);height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
@@ -21,10 +21,13 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 #boot p{margin:0;font-weight:600;opacity:.75}
 .map{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:radial-gradient(ellipse at 50% 48%,var(--glow),var(--ground) 72%)}
 .stage{position:absolute;left:0;top:0;transform-origin:0 0;--inv:1;--u:1}
-.stage.fly{transition:transform .65s cubic-bezier(.65,0,.25,1)}
+.stage.fly{transition:transform .7s cubic-bezier(.5,0,.2,1)}
 .stage.glide{transition:transform .7s cubic-bezier(.3,0,.2,1)}
-.stage.intro{animation:reveal 1.2s cubic-bezier(.2,.8,.2,1) both}
-@keyframes reveal{from{opacity:0;filter:blur(8px)}to{opacity:1;filter:none}}
+/* Abertura (abrirMapa em navegacao.js): a planta surge um pouco maior e assenta devagar no lugar.
+   Só opacidade e posição animam (nada de desfoque): o navegador faz tudo na placa de vídeo, sem engasgar. */
+.stage.abre{transition:transform 1.7s cubic-bezier(.16,1,.3,1)}
+.stage.intro{animation:surge .9s cubic-bezier(.3,.6,.4,1) both;will-change:transform,opacity}
+@keyframes surge{from{opacity:0}}
 .stage>img{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:.64%/.94%;box-shadow:0 30px 80px rgba(0,0,0,.45)}
 #cg,#ov,#fx{position:absolute;inset:0}
 #cg,#fx{pointer-events:none}
@@ -36,10 +39,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 #cg>i.hot{animation:glow 1.1s ease-in-out infinite alternate}
 @keyframes glow{from{filter:drop-shadow(0 0 1px var(--yel)) drop-shadow(0 0 4px var(--yel))}to{filter:brightness(1.1) drop-shadow(0 0 2px var(--yel)) drop-shadow(0 0 11px var(--yel))}}
 #cg>i.lit,#cg>i.peek{filter:brightness(1.12) drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px var(--yel))}
-#cg>i.wave{animation:wave .7s ease-in-out}
 #cg>i.hot.drop{animation:drop .6s cubic-bezier(.2,.9,.3,1.25) both}#cg>i.hot.lift{animation:lift .9s cubic-bezier(.5,0,.75,.3) forwards}
-#ov.quieto>*{animation:none!important}
-@keyframes wave{50%{filter:brightness(1.28)}}
+#ov.quieto>:not(.zp){animation:none!important}
 .svgl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .rline{stroke:#2D3277;stroke-opacity:.5;stroke-width:calc(1.4px*var(--u)*var(--inv));stroke-dasharray:calc(6px*var(--u)*var(--inv)) calc(5px*var(--u)*var(--inv))}
 #fog{opacity:0;transition:opacity .5s}
@@ -58,13 +59,20 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .hs.cage:hover{box-shadow:inset 0 0 0 calc(2px*var(--inv)) #fff}
 .zone{border:0;border-radius:calc(16px*var(--inv));background:transparent}
 .zone.c:hover,.zone.c:focus-visible{box-shadow:inset 0 0 0 calc(3px*var(--inv)) rgba(255,230,0,.85);background:rgba(255,230,0,.06)}
-.zp{transform:translate(-50%,-50%) scale(var(--inv));pointer-events:none;display:grid;justify-items:center;gap:9px;animation:pop .6s cubic-bezier(.2,.9,.3,1.3) both}
-@keyframes pop{from{opacity:0;transform:translate(-50%,-30%) scale(calc(var(--inv)*.8))}to{opacity:1;transform:translate(-50%,-50%) scale(var(--inv))}}
-.zp .plate{font-size:34px;padding:12px 24px 19px;transition:transform .3s;animation:halo 2.6s 2.4s ease-out infinite}
+/* Placas do início (Lado B, Lado A, XPT B, XPT A): entram suaves, uma depois da outra, e piscam em amarelo sem parar.
+   O atraso de cada uma vem de renderMap (mapa.js); a consulta ao vivo não refaz as placas, só troca os números. */
+.zp{transform:translate(-50%,-50%) scale(var(--inv));pointer-events:none;display:grid;justify-items:center;gap:9px;animation:placa .75s cubic-bezier(.2,.75,.25,1) both}
+@keyframes placa{from{opacity:0;transform:translate(-50%,-38%) scale(calc(var(--inv)*.9))}to{opacity:1;transform:translate(-50%,-50%) scale(var(--inv))}}
+.zp .plate{font-size:34px;padding:12px 24px 19px;box-shadow:inset 0 -6px 0 var(--yel),0 10px 30px rgba(5,7,30,.45);transition:transform .3s}
+/* O piscar: uma luz amarela do tamanho da placa, atrás dela, abre para fora e some. Só escala e opacidade animam (a placa
+   de vídeo faz sozinha, sem repintar a planta). --hx e --hy abrem a luz por igual dos quatro lados (o tamanho muda a conta). */
+.zp .pw{position:relative;display:inline-flex}
+.zp .pw>i{position:absolute;inset:0;z-index:-1;border-radius:6px;background:rgba(255,230,0,.62);opacity:0;--hx:1.26;--hy:1.55;animation:halo 3.2s var(--hd,2.4s) cubic-bezier(.25,.55,.35,1) infinite}
 .zp.x{gap:6px}
 .zp.x .plate{font-size:20px;padding:8px 14px 12px}
-@keyframes halo{0%{box-shadow:inset 0 -6px 0 var(--yel),0 10px 30px rgba(5,7,30,.45),0 0 0 0 rgba(255,230,0,.6)}70%,100%{box-shadow:inset 0 -6px 0 var(--yel),0 10px 30px rgba(5,7,30,.45),0 0 0 20px rgba(255,230,0,0)}}
-.zp small{background:#fff;color:#13163A;font:600 15px/1 Barlow,sans-serif;padding:7px 12px;border-radius:99px;box-shadow:0 4px 14px rgba(5,7,30,.3)}
+.zp.x .pw>i{--hx:1.32;--hy:1.6}
+@keyframes halo{0%{opacity:1;transform:none}57%,100%{opacity:0;transform:scale(var(--hx),var(--hy))}}
+.zp small{background:#fff;color:#13163A;font:600 15px/1 Barlow,sans-serif;padding:7px 12px;border-radius:99px;box-shadow:0 4px 14px rgba(5,7,30,.3);white-space:nowrap}
 .zp.x small{font-size:13px;padding:5px 9px}
 .zp small b{font:800 17px/1 var(--cond)}
 .zone:hover+.zp .plate,.zone:focus-visible+.zp .plate{transform:scale(1.07)}
@@ -78,9 +86,13 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .ovf{transform:translate(-50%,-50%) scale(var(--inv));pointer-events:none;background:var(--haz);color:var(--blk);font:800 15px/1 var(--cond);padding:5px 8px;border-radius:99px;box-shadow:0 0 0 2px var(--navy),0 4px 10px rgba(5,7,30,.4);animation:pinin .4s .4s both}
 .ring{border:calc(3px*var(--inv)) solid var(--yel);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;animation:ring 1.1s ease-out forwards}
 @keyframes ring{from{opacity:1;transform:translate(-50%,-50%) scale(.3)}to{opacity:0;transform:translate(-50%,-50%) scale(1.7)}}
-.sweep{overflow:hidden;border-radius:calc(10px*var(--inv))}
-.sweep i{position:absolute;top:0;bottom:0;left:0;width:9%;background:linear-gradient(90deg,transparent,rgba(255,230,0,.6),transparent);box-shadow:0 0 30px rgba(255,230,0,.5);animation:sweep 1.1s cubic-bezier(.5,0,.5,1) forwards}
-@keyframes sweep{from{transform:translateX(-120%)}to{transform:translateX(1150%)}}
+/* Feixe de luz (feixe() em gaiolas.js): passa uma vez sobre o XPT, o lado ou a rua que abriu; a moldura acende e apaga junto.
+   A faixa só muda de posição (transform): leve, sem repintar a planta. */
+.feixe{overflow:hidden;pointer-events:none}
+.feixe::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 calc(2px*var(--inv)) rgba(255,230,0,.9),inset 0 0 calc(30px*var(--inv)) rgba(255,214,0,.32);opacity:0;animation:moldura var(--ms) ease-in-out forwards}
+.feixe i{position:absolute;top:0;bottom:0;left:0;width:var(--bw);background:linear-gradient(90deg,rgba(255,206,0,0),rgba(255,210,0,.18) 28%,rgba(255,222,40,.62) 45%,rgba(255,243,140,.95) 50%,rgba(255,222,40,.62) 55%,rgba(255,210,0,.18) 72%,rgba(255,206,0,0));transform:translateX(var(--de)) skewX(calc(-1*var(--ang)));animation:feixe var(--ms) var(--curva) forwards}
+@keyframes feixe{from{transform:translateX(var(--de)) skewX(calc(-1*var(--ang)))}to{transform:translateX(var(--ate)) skewX(calc(-1*var(--ang)))}}
+@keyframes moldura{0%,100%{opacity:0}18%,62%{opacity:1}}
 .bar{position:fixed;z-index:10;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:14px 16px 30px;background:linear-gradient(var(--ground) 35%,transparent);pointer-events:none}
 .bar>*{pointer-events:auto}
 .bar>button{flex:none}
@@ -104,9 +116,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .haz svg{width:22px;height:22px}
 .live{border:0;height:46px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font:700 18px/1 var(--cond);display:inline-flex;align-items:center;gap:9px;white-space:nowrap}
 .live:hover{background:rgba(255,255,255,.2)}
-.live i{width:11px;height:11px;border-radius:50%;background:#37D67A;box-shadow:0 0 0 0 rgba(55,214,122,.6);animation:lping 2s infinite}
-.live.off i{background:#E5484D;animation:none}
-@keyframes lping{70%,100%{box-shadow:0 0 0 10px rgba(55,214,122,0)}}
+.live i{position:relative;width:11px;height:11px;border-radius:50%;background:#37D67A}
+.live i::after{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(55,214,122,.6);animation:lping 2s infinite}
+.live.off i{background:#E5484D}
+.live.off i::after{animation:none;opacity:0}
+@keyframes lping{0%{transform:none;opacity:1}70%,100%{transform:scale(2.8);opacity:0}}
 .bdg{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--yel);color:var(--blk);font:800 15px/24px var(--cond);text-align:center;animation:pop2 .35s cubic-bezier(.2,.9,.3,1.4)}
 @media(max-width:1100px){.live span{display:none}.live{padding:0 15px}.crumb:not(:last-child),.crumbs .sep{display:none}}
 @media(max-width:900px){.btn2 span,.haz span{display:none}.btn2{padding:0 12px}.haz{padding:0 12px}}
@@ -357,7 +371,7 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 @media(max-width:899px){body.pon #toast{bottom:calc(min(56vh,520px) + 12px)}}
 @media(min-width:900px){body.pon #toast{left:calc((100% - 432px) / 2);max-width:calc(100% - 464px)}}
 /* redesenhar o mesmo lugar (um bip, outra gaiola escolhida): sem repetir as animações de entrada */
-.quieto,.quieto *{animation:none!important}
+.quieto:not([id=ov]),.quieto:not([id=ov]) *{animation:none!important}   /* [id=ov] e não #ov: o peso fica de classe e as regras de .pisca, mais abaixo, continuam valendo */
 /* Expedição: ordenar por */
 .xtop{max-width:1240px;margin:0 auto;display:flex;align-items:center;flex-wrap:wrap;gap:0 14px}
 .xtop .grp{flex:1;min-width:240px}
