@@ -462,7 +462,7 @@ window.V3 = (() => {
     const relogio = new THREE.Clock();
     // Qualidade automática: primeiro a fluidez. Se o aparelho não acompanha, a imagem perde nitidez aos poucos, depois sai o sombreado fino, e a
     // sombra de quem anda se refaz menos vezes. Sobrando folga, a nitidez volta.
-    let l = [], soma = 0, pula = 0, bons = 0, cada = 45; const piso = V3.fraco ? 0.8 : 0.66, mudar = v => { V3.nitidez = v; ren.setPixelRatio(v); ajustar(); pula = 8; };      // cada: de quantos em quantos milissegundos a sombra se refaz
+    let l = [], soma = 0, pula = 0, bons = 0, cada = 45, feita = -1e9; const piso = V3.fraco ? 0.8 : 0.66, mudar = v => { V3.nitidez = v; ren.setPixelRatio(v); ajustar(); pula = 8; };      // cada: de quantos em quantos milissegundos a sombra se refaz
     const medirRitmo = dt => {
       if (document.hidden) { l = []; soma = 0; return; } if (pula > 0) { pula--; return; }
       l.push(dt); soma += dt; if (l.length < 13 && soma < 0.9) return; l.sort((a, b) => a - b); const meio = l.length > 6 ? l.slice(2, -2) : l, ms = meio.reduce((a, b) => a + b, 0) / meio.length * 1000; l = []; soma = 0;      // sem os extremos: um engasgo só não conta
@@ -473,7 +473,7 @@ window.V3 = (() => {
     };
     // O relógio das animações: o da página ou, com ?passo na barra de endereço, só o que V3.adiantar(segundos) mandar passar. É assim que
     // as fotos e os testes chegam a qualquer momento de uma cena, sempre do mesmo jeito e sem esperar.
-    let vez = -1e9, feita = -1e9, passou = 0, adiante = 0; V3.agora = () => (V3.cfg.passo ? 0 : performance.now()) + adiante;
+    let vez = -1e9, passou = 0, adiante = 0; V3.agora = () => (V3.cfg.passo ? 0 : performance.now()) + adiante;
     const andar = dt => { passou += dt; const agora = V3.agora(); for (const f of animacoes) f(dt, passou, agora); for (const f of finais) f(dt, passou, agora); };
     const canal = new MessageChannel(), respirar = () => new Promise(ok => { canal.port1.onmessage = ok; canal.port2.postMessage(0); });
     V3.carregando = new Set();                                                    // promessas de coisas de fora do galpão (a réplica do sistema): o ensaio espera por elas
