@@ -1,0 +1,183 @@
+// Galpão 3D do volumoso · GAIOLAS: a gaiola do desenho feita como a de verdade: base com borda zebrada, painéis de tubo
+// dobrado, arame soldado, rodízios, portão baixo na frente e a folha da rota no porta-folha. Dentro, volumes empilhados
+// como a mão põe. De perto entra a peça completa; de longe, a leve (quem escolhe é a distância da câmera).
+'use strict';
+V3.modulo('gaiolas', V3 => {
+  const {G, px, pz, M, RUAS, FILL_R, mtx, semente, ZERO, ZERO0, tela, fraco} = V3, cena = V3.cena, {w: CW, d: CD, h: CH, base: CB} = V3.GAIOLA;
+  const NMAX = 470, CXMAX = 9, SCMAX = 2, NSACO = 260, NP = fraco ? 26 : 84, LP = fraco ? 24 : 40;      // NP: quantas no lote completo; LP: até que distância
+
+  // ===================== a gaiola =====================
+  const R = 0.042, R2 = 0.027, X = CW / 2 - R - 0.02, Z = CD / 2 - R - 0.02, XF = X - 0.085, ZF = Z - 0.085, RD = 0.22, TOPO = CH - R, MEIO = CB + (CH - CB) * 0.47, Y0 = CB - 0.03, aco = '#b4bac3', aco2 = '#a3aab4';
+  function corpo(o, fino) {
+    const sg = fino ? 10 : fraco ? 4 : 5, t = (pts, r = R, cor = aco, raio = RD) => o.geo(V3.dobrado(pts, r, sg, raio, fino ? 6 : fraco ? 1 : 2, fino), cor, ZERO0);
+    o.geo(V3.laje(V3.contorno(CW - 0.02, CD - 0.02, 0.15, fino ? 6 : 1), 0.13, fino ? 0.03 : 0.012, {baixo: false}), '#1f2732', mtx(0, CB - 0.115, 0));
+    if (fino) { for (let i = -4; i <= 4; i++) o.cubo('#2a3441', i * 0.215, CB + 0.02, 0, 0.13, 0.016, CD - 0.24, {b: 0.008}); }         // chapa com frisos
+    for (const s of [-1, 1]) t([[s * X, Y0, Z], [s * X, TOPO, Z], [s * X, TOPO, -Z], [s * X, Y0, -Z]]);                                    // painéis dos lados
+    t([[-XF, Y0, -Z], [-XF, TOPO, -Z], [XF, TOPO, -Z], [XF, Y0, -Z]]); t([[-X, TOPO, Z], [X, TOPO, Z]]);                                     // fundo e travessa da frente
+    t([[-XF, CB + 0.05, Z + 0.012], [-XF, MEIO, Z + 0.012], [XF, MEIO, Z + 0.012], [XF, CB + 0.05, Z + 0.012]], R * 0.86, aco2, 0.13);         // portão baixo
+    for (const s of [-1, 1]) t([[s * X, MEIO, -Z], [s * X, MEIO, Z]], R2, aco2); t([[-XF, MEIO, -Z], [XF, MEIO, -Z]], R2, aco2);
+    if (!fino) { for (const x of [-1, 1]) for (const z of [-1, 1]) o.geo(V3.torno([[0, -0.055], [0.13, -0.055], [0.13, 0.055], [0, 0.055]], fraco ? 5 : 7), '#14161b', mtx(x * (CW / 2 - 0.24), 0.13, z * (CD / 2 - 0.22), 0, 1, 1, 1, 0, Math.PI / 2)); return; }
+    for (const s of [-1, 1]) { t([[s * X, CB + 0.07, -Z], [s * X, CB + 0.07, Z]], R2, aco2); o.cil(aco2, s * X, CB + 0.16, Z, 0.062, 0.16, {seg: 10}); o.cil(aco2, s * X, CB + 0.16, -Z, 0.062, 0.16, {seg: 10}); }   // travessa de baixo e luvas dos montantes
+    for (const s of [-1, 1]) for (const y of [CB + 0.3, MEIO - 0.22]) { o.cil('#7d848f', s * (X - 0.04), y, Z + 0.02, 0.05, 0.13, {seg: 10}); o.cubo('#8a919c', s * (X - 0.045), y, Z + 0.012, 0.11, 0.05, 0.03, {b: 0.01}); }   // dobradiças do portão
+    o.cubo('#c8261f', 0.2, MEIO + 0.052, Z + 0.02, 0.24, 0.036, 0.075, {b: 0.014}); o.cil('#6e7580', 0.09, MEIO + 0.05, Z + 0.02, 0.034, 0.075, {seg: 10});                                                                      // trava
+    for (const x of [-1, 1]) for (const z of [-1, 1]) V3.rodizio(o, x * (CW / 2 - 0.24), z * (CD / 2 - 0.22), 0.135, CB - 0.1);
+    o.cubo('#c8261f', CW / 2 - 0.24, 0.27, CD / 2 - 0.06, 0.11, 0.03, 0.12, {b: 0.01, rx: 0.35}); o.cubo('#c8261f', -(CW / 2 - 0.24), 0.27, CD / 2 - 0.06, 0.11, 0.03, 0.12, {b: 0.01, rx: 0.35});                                    // pedal do freio
+    o.laje('#e8ebef', 0, CB + (CH - CB) * 0.34, Z + 0.052, 1.02, 0.018, 0.58, {rx: Math.PI / 2, rc: 0.05, b: 0.007}); for (const s of [-1, 1]) o.cubo('#8a919c', s * 0.36, CB + (CH - CB) * 0.34 + 0.3, Z + 0.05, 0.09, 0.05, 0.05, {b: 0.012});          // porta-folha
+    arames(o);
+  }
+  const alto = (u, l, y1, r) => { const k = Math.min(u, l - u); return k >= r ? y1 : y1 - (r - Math.sqrt(Math.max(0, r * r - (r - k) * (r - k)))); };      // até onde o arame sobe: acompanha o canto dobrado
+  const PANOS = [[[-XF, -Z], [XF, -Z], TOPO, RD], [[-X, Z], [-X, -Z], TOPO, RD], [[X, -Z], [X, Z], TOPO, RD], [[-XF, Z + 0.012], [XF, Z + 0.012], MEIO, 0.13]];
+  function arames(o) {                                                // cada fio, soldado: os em pé por fora, os deitados por dentro
+    const cor = new THREE.Color('#b9bfc9'), r = 0.0078, e = ZERO0.elements;
+    const fio = (a, b) => { const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).normalize(), n = Math.abs(d.y) > 0.5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), m = d.clone().cross(n), i0 = o.pos.length / 3; for (const p of [a, b]) for (let k = 0; k < 4; k++) { const c = Math.cos(k * Math.PI / 2 + 0.6), s = Math.sin(k * Math.PI / 2 + 0.6), x = n.x * c + m.x * s, y = n.y * c + m.y * s, z = n.z * c + m.z * s; o.vert(e, p[0] + x * r, p[1] + y * r, p[2] + z * r, x, y, z, cor); } for (let k = 0; k < 4; k++) { const q = (k + 1) % 4; o.ind.push(i0 + k, i0 + 4 + k, i0 + q, i0 + q, i0 + 4 + k, i0 + 4 + q); } };
+    for (const [a, b, y1, rd] of PANOS) {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, n = Math.round(l / 0.108), nx = -dz * 0.011, nz = dx * 0.011, h = y1 - CB, q = Math.round(h / 0.21);
+      for (let i = 1; i < n; i++) { const u = i / n * l, x = a[0] + dx * u + nx, z = a[1] + dz * u + nz; fio([x, CB - 0.02, z], [x, alto(u, l, y1, rd), z]); }
+      for (let j = 1; j < q; j++) { const y = CB + j / q * h, k = Math.max(0, rd - (y1 - y)), c = k > 0 ? rd - Math.sqrt(Math.max(0, rd * rd - k * k)) : 0; fio([a[0] + dx * c - nx, y, a[1] + dz * c - nz], [b[0] - dx * c - nx, y, b[1] - dz * c - nz]); }
+    }
+  }
+  const longe = V3.geoDe(o => corpo(o, false)), perto = V3.geoDe(o => corpo(o, true));
+  const faixa = (() => {                                              // borda zebrada: uma tira só, contínua, que faz a curva nos cantos
+    const c = V3.contorno(CW + 0.045, CD + 0.045, 0.17, fraco ? 2 : 4), N = c.length, per = [0], pos = [], nor = [], uv = [], ind = []; for (let i = 1; i <= N; i++) per.push(per[i - 1] + Math.hypot(c[i % N][0] - c[i - 1][0], c[i % N][1] - c[i - 1][1]));
+    const k = Math.round(per[N] / 0.96) / per[N]; [[0.04, -0.12, -0.8], [0, -0.095, 0], [0, 0.08, 0], [0.04, 0.105, 0.8]].forEach(([d, y, ny], j) => { for (let i = 0; i <= N; i++) { const [x, z, nx, nz] = c[i % N], l = Math.hypot(1, ny); pos.push(x - nx * d, CB - 0.075 + y, z - nz * d); nor.push(nx / l, ny / l, nz / l); uv.push(per[i] * k, [0.02, 0.12, 0.88, 0.98][j]); } if (j) for (let i = 0; i < N; i++) { const a = (j - 1) * (N + 1) + i; ind.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); } });
+    return V3.malha(pos, nor, ind, uv);
+  })();
+  // de longe o arame é uma textura: vira o véu cinza do desenho
+  const arame = tela(512, 512, (g, w) => {
+    g.clearRect(0, 0, w, w); const fio = (x, y, l, a, e) => { const h = l > a, q = h ? g.createLinearGradient(0, y - e / 2, 0, y + e / 2) : g.createLinearGradient(x - e / 2, 0, x + e / 2, 0); q.addColorStop(0, 'rgba(210,214,222,.95)'); q.addColorStop(0.4, '#ffffff'); q.addColorStop(1, 'rgba(112,118,130,.95)'); g.fillStyle = q; if (h) g.fillRect(0, y - e / 2, w, e); else g.fillRect(x - e / 2, 0, e, w); };
+    for (let i = 0; i < 4; i++) fio(0, (i + 0.5) * w / 4, w, 1, 15); for (let i = 0; i < 8; i++) fio((i + 0.5) * w / 8, 0, 1, w, 15);
+  }, {repete: true});
+  const pano = (() => {
+    const pos = [], nor = [], uv = [], ind = [];
+    for (const [a, b, y1, rd] of PANOS) {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, i0 = pos.length / 3, us = [0, rd * 0.3, rd, l - rd, l - rd * 0.3, l];
+      for (const u of us) for (const y of [CB, alto(u, l, y1, rd)]) { pos.push(a[0] + dx * u, y, a[1] + dz * u); nor.push(-dz, 0.25, dx); uv.push(u / 0.864, y / 0.84); }
+      for (let i = 0; i < us.length - 1; i++) { const q = i0 + i * 2; ind.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+    }
+    return V3.malha(pos, nor, ind, uv);
+  })();
+
+  const matAco = V3.mat('#ffffff', {vertexColors: true, roughness: 0.38, metalness: 0.42, envMapIntensity: 1.05}), matPano = V3.mat('#a9afb9', {map: arame, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false, roughness: 0.42, metalness: 0.4});
+  const peca = (geo, mat, n, o = {}) => { const im = V3.instanciar(geo, mat, n, o.pele); for (let i = 0; i < n; i++) im.setMatrixAt(i, ZERO); im.castShadow = false; im.name = 'gaiola'; if (o.so) V3.silhueta(im); else cena.add(im); return im; };
+  const imE = peca(longe, matAco, NMAX), imF = peca(faixa, M.faixa, NMAX), imT = peca(pano, matPano, NMAX), imEp = peca(perto, matAco, NP); imT.renderOrder = 3;
+  const imC = peca(V3.geoCaixaLonge, M.caixaLonge, NMAX * CXMAX, {pele: true}), imCp = peca(V3.geoCaixa, M.caixa, NP * CXMAX, {pele: true}), imS = peca(V3.geoSacoLonge, M.saco, NSACO), imSp = peca(V3.geoSaco, M.saco, NP * SCMAX);
+  const peles = imC.geometry.attributes.pele, pelesP = imCp.geometry.attributes.pele;
+  // silhuetas para a sombra: tubos retos e blocos lisos
+  const solido = new THREE.MeshBasicMaterial(), sE = peca(V3.geoDe(o => {
+    const v = (a, b, e) => { const p = [0, 1, 2].map(k => (a[k] + b[k]) / 2), t = [0, 1, 2].map(k => Math.abs(b[k] - a[k]) + e); o.geo(V3.geo.cub, '#fff', mtx(...p, 0, ...t)); }, e = R * 1.7;
+    v([-X, CB - 0.05, -Z], [X, CB - 0.05, Z], 0.08); for (const x of [-X, X]) { for (const z of [-Z, Z]) v([x, CB, z], [x, TOPO - 0.1, z], e); for (const y of [TOPO, MEIO]) v([x, y, -Z], [x, y, Z], e); } for (const z of [-Z, Z]) for (const y of [TOPO, MEIO]) v([-X, y, z], [X, y, z], e);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) o.geo(V3.geo.cub, '#fff', mtx(x * (CW / 2 - 0.24), 0.16, z * (CD / 2 - 0.22), 0, 0.12, 0.3, 0.24));
+  }), solido, NMAX, {so: true}), sC = peca(V3.geo.cub, solido, NMAX * CXMAX, {so: true}), sS = peca(V3.bloco3(0.9, 0.86, 0.9, 0.3, 2), solido, NSACO, {so: true});
+  // sombra de contato debaixo da gaiola (some quando ela está no ar)
+  const texS = tela(128, 128, g => { const q = g.createRadialGradient(64, 64, 14, 64, 64, 63); q.addColorStop(0, 'rgba(8,10,18,.5)'); q.addColorStop(0.62, 'rgba(8,10,18,.28)'); q.addColorStop(1, 'rgba(8,10,18,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); });
+  const imB = peca(new THREE.PlaneGeometry(CW * 1.3, CD * 1.36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map: texS, transparent: true, depthWrite: false, toneMapped: false}), NMAX); imB.renderOrder = 1; imB.receiveShadow = false;
+  const imHit = new THREE.InstancedMesh(V3.geo.cub, new THREE.MeshBasicMaterial({visible: false}), NMAX); for (let i = 0; i < NMAX; i++) imHit.setMatrixAt(i, ZERO); imHit.frustumCulled = false; cena.add(imHit);
+  const LHIT = mtx(0, CH / 2, 0, 0, CW + 0.1, CH, CD + 0.3);
+  // folha com a rota, no porta-folha do portão: um quadro da textura para cada gaiola
+  const FC = 16, FL = Math.ceil(NMAX / FC), fw = fraco ? 96 : 192, fh = fw / 2, telaF = document.createElement('canvas'); telaF.width = FC * fw; telaF.height = FL * fh; const gF = telaF.getContext('2d');
+  const texF = new THREE.CanvasTexture(telaF); texF.encoding = THREE.sRGBEncoding; texF.anisotropy = 4;
+  const geoF = new THREE.PlaneGeometry(0.96, 0.48); { const uv = geoF.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) / FC, 1 - (1 - uv.getY(i)) / FL); }
+  const matF = V3.mat('#ffffff', {map: texF, roughness: 0.4, envMapIntensity: 0.8}); matF.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 pele;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvUv += pele.xy;'); };
+  const imP = peca(geoF, matF, NMAX, {pele: true}), LF = mtx(0, CB + (CH - CB) * 0.34, Z + 0.076); let folhaSuja = false;
+  function folha(g) {
+    const c = g.i % FC, l = Math.floor(g.i / FC), x = c * fw, y = l * fh; imP.geometry.attributes.pele.setXY(g.i, c / FC, -l / FL); imP.geometry.attributes.pele.needsUpdate = true;
+    gF.fillStyle = g.fora ? '#ffb066' : '#fdfdfb'; gF.fillRect(x, y, fw, fh); gF.fillStyle = '#1b2468'; gF.fillRect(x, y, fw, fh * 0.12);
+    gF.font = `800 ${fh * 0.66}px "Barlow Condensed", sans-serif`; gF.fillStyle = '#14172c'; gF.textAlign = 'center'; gF.textBaseline = 'middle'; gF.fillText(g.rota, x + fw * 0.5, y + fh * 0.5, fw * 0.92);
+    const q = semente(g.i * 31 + 7); for (let b = fw * 0.12; b < fw * 0.88;) { const e = (1 + Math.floor(q() * 3)) * fw / 150; gF.fillRect(x + b, y + fh * 0.82, e, fh * 0.13); b += e + (1 + Math.floor(q() * 3)) * fw / 150; } folhaSuja = true;
+  }
+
+  // ===================== o que vai dentro =====================
+  // O fundo é dividido em colunas (lado a lado e, às vezes, uma atrás da outra); cada coluna tem um volume embaixo e
+  // outros por cima, menores e um pouco virados. Entram também caixas em pé (TV), brancas, vermelhas e sacos.
+  const PLANTAS = [[0.1, [[0, 0, 1, 1]]], [0.24, [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]]], [0.24, [[0, 0, 0.34, 1], [0.34, 0, 0.33, 1], [0.67, 0, 0.33, 1]]], [0.16, [[0, 0, 0.56, 1], [0.56, 0.42, 0.44, 0.58], [0.56, 0, 0.44, 0.42]]], [0.12, [[0, 0.5, 0.5, 0.5], [0, 0, 0.5, 0.5], [0.5, 0, 0.5, 1]]], [0.14, [[0, 0, 1, 0.45], [0, 0.45, 0.52, 0.55], [0.52, 0.45, 0.48, 0.55]]]];
+  function encher(r, nivel, tipo) {
+    const cx = [], sc = [], L = CW - 0.3, F = CD - 0.34, H = CH - CB - 0.3, y0 = CB + 0.028; if (tipo === 'vazia' || tipo === 'sacos') return {cx, sc};
+    const j = k => (r() - 0.5) * k, corDe = () => { const q = r(); return q < 0.17 ? 'branca' : q < 0.22 ? 'vermelha' : 'parda'; };
+    let s = r(), pl = PLANTAS[PLANTAS.length - 1][1]; for (const [p, l] of PLANTAS) { if (s < p) { pl = l; break; } s -= p; } const vira = r() < 0.5;
+    for (let [a, b, w, d] of pl) {
+      if (vira) a = 1 - a - w; const fundo = b < 0.2 && d < 0.7, W = w * L, D = d * F, xc = -L / 2 + (a + w / 2) * L, zc = -F / 2 + (b + d / 2) * F, teto = Math.max(0.5, H * Math.min(1, nivel * (fundo ? 0.86 + r() * 0.4 : 0.55 + r() * 0.5))); let y = y0, k = 0;
+      if (sc.length < SCMAX && r() < 0.17 && w < 0.7) { const h = Math.min(teto, 0.62 + r() * 0.4); sc.push(mtx(xc, y + h / 2, zc + j(0.06), j(0.24), W - 0.03, h, D * (0.88 + r() * 0.1))); y += h * 0.93; k = 1; }
+      while (cx.length < CXMAX && teto - (y - y0) > 0.34 && k < 3) {
+        const falta = teto - (y - y0), h = k === 0 && falta > 1.15 && r() < 0.7 ? falta * (0.44 + r() * 0.2) : falta > 1.5 ? falta * 0.55 : falta, e = k ? 0.82 + r() * 0.14 : 0.955, f = k ? 0.8 + r() * 0.16 : 0.9 + r() * 0.08, dw = Math.min(W * e, W - 0.035), dd = Math.min(D * f, D - 0.03);
+        cx.push({m: mtx(xc + (k ? j(W - dw) : 0), y + h / 2, zc + j(D - dd) * 0.9, k ? j(0.13) : j(0.035), dw, h - 0.006, dd), pele: V3.pele(corDe(), r)}); y += h; k++;
+      }
+    }
+    if (sc.length < SCMAX && r() < 0.2 && cx.length) { const c = cx[Math.floor(r() * cx.length)].m.elements, t = c[13] + Math.hypot(c[4], c[5], c[6]) / 2; if (t < CH - 0.62) sc.push(mtx(c[12], t + 0.19, c[14], j(1), Math.min(0.95, Math.hypot(c[0], c[2])), 0.42, Math.min(0.9, Math.hypot(c[8], c[10])))); }   // saco jogado por cima
+    return {cx, sc};
+  }
+
+  // ===================== lista de gaiolas e desenho =====================
+  const lista = [], livres = [], sacosLivres = [], sacosEmUso = new Set(), lugares = []; for (let i = NMAX - 1; i >= 0; i--) livres.push(i); for (let i = NSACO - 1; i >= 0; i--) sacosLivres.push(i); for (let i = NP - 1; i >= 0; i--) lugares.push(i);
+  const _a = new THREE.Matrix4(); let sujo = true;
+  const vestirPerto = g => { g.cx.forEach((c, q) => pelesP.setXYZW(g.q * CXMAX + q, c.pele[0], c.pele[1], peles.getZ(g.i * CXMAX + q), peles.getW(g.i * CXMAX + q))); pelesP.needsUpdate = true; };
+  function desenhar(g) {
+    const k = g.s, Mg = k <= 0.001 ? ZERO : mtx(g.x, g.y, g.z, g.ry, k, k, k), i = g.i, p = g.q; g.m = Mg;
+    imE.setMatrixAt(i, p < 0 ? Mg : ZERO); imT.setMatrixAt(i, p < 0 ? Mg : ZERO); if (p >= 0) imEp.setMatrixAt(p, Mg); sE.setMatrixAt(i, Mg); imF.setMatrixAt(i, Mg); imP.setMatrixAt(i, g.rota ? _a.multiplyMatrices(Mg, LF) : ZERO);
+    for (let q = 0; q < CXMAX; q++) { const m = q < g.cx.length ? _a.multiplyMatrices(Mg, g.cx[q].m) : ZERO; sC.setMatrixAt(i * CXMAX + q, m); imC.setMatrixAt(i * CXMAX + q, p < 0 ? m : ZERO); if (p >= 0) imCp.setMatrixAt(p * CXMAX + q, m); }
+    g.is.forEach((k, q) => { _a.multiplyMatrices(Mg, g.sc[q]); sS.setMatrixAt(k, _a); imS.setMatrixAt(k, p < 0 ? _a : ZERO); }); if (p >= 0) for (let q = 0; q < SCMAX; q++) imSp.setMatrixAt(p * SCMAX + q, q < g.is.length ? _a.multiplyMatrices(Mg, g.sc[q]) : ZERO);
+    const b = Math.max(0, 1 - g.y / 5) * k; imB.setMatrixAt(i, b <= 0.01 ? ZERO : mtx(g.x + 0.05, 0.02, g.z - 0.03, g.ry, b, 1, b));
+    imHit.setMatrixAt(i, g.rota ? _a.multiplyMatrices(Mg, LHIT) : ZERO); sujo = true;
+  }
+  function afastar(g) { if (g.q < 0) return; const p = g.q; imEp.setMatrixAt(p, ZERO); for (let q = 0; q < CXMAX; q++) imCp.setMatrixAt(p * CXMAX + q, ZERO); for (let q = 0; q < SCMAX; q++) imSp.setMatrixAt(p * SCMAX + q, ZERO); lugares.push(p); g.q = -1; }
+  function vestir(g) { g.cx.forEach((c, q) => peles.setXY(g.i * CXMAX + q, c.pele[0], c.pele[1])); peles.needsUpdate = true; if (g.q >= 0) vestirPerto(g); }
+  function nova(o) {
+    if (!livres.length) return null;
+    const g = Object.assign({i: livres.pop(), x: 0, y: 0, z: 0, ry: 0, s: 1, nivel: 0.8}, o), sorte = semente((g.semente || g.i * 7919 + 17) % 2147483646 + 1); sorte(); sorte(); g.q = -1;
+    Object.assign(g, encher(sorte, g.nivel, g.tipo)); g.is = g.sc.map(() => sacosLivres.pop()).filter(k => k !== undefined); g.is.forEach(k => sacosEmUso.add(k)); lista[g.i] = g; vestir(g); if (g.rota) folha(g); if (g.rua) { g.rua.ocup.add(g.area + g.k); g.rua.gaiolas.push(g); } desenhar(g); V3.sombra(); return g;
+  }
+  function soltar(g) { if (g.rua && g.rua.gaiolas.includes(g)) { g.rua.ocup.delete(g.area + g.k); g.rua.gaiolas.splice(g.rua.gaiolas.indexOf(g), 1); } }
+  function apagar(g) { if (!lista[g.i]) return; soltar(g); g.s = 0; g.cx = []; desenhar(g); afastar(g); g.is.forEach(k => { sacosEmUso.delete(k); sacosLivres.push(k); }); g.is = []; if (g.eti) { cena.remove(g.eti); g.eti.material.map.dispose(); g.eti.material.dispose(); g.eti = null; } lista[g.i] = null; livres.push(g.i); V3.sombra(); }
+  function lugar(r, area, k) { const v = area === 'r' ? r.u.slots[k] : r.u.sslots[k], c = V3.chaoDaVaga(v); return {x: c.x, z: c.z, ry: 0}; }
+  function vagaLivre(r) {
+    const k = FILL_R.find(k => !r.ocup.has('r' + k)); if (k !== undefined) return ['r', k];
+    const s = r.u.sslots.findIndex((v, k) => !r.ocup.has('s' + k)); return s >= 0 ? ['s', s] : null;
+  }
+  // quem está perto da câmera usa a peça completa (com folga, para não ficar trocando na divisa)
+  function escolher() {
+    const l = []; for (const g of lista) if (g && g.s > 0.001) { const d = V3.longeDaCamera(g.x, 1.4, g.z); if (d < LP * (g.q >= 0 ? 1.12 : 1)) l.push([d, g]); else if (g.q >= 0) { afastar(g); desenhar(g); } }
+    l.sort((a, b) => a[0] - b[0]); for (const [, g] of l.slice(NP)) if (g.q >= 0) { afastar(g); desenhar(g); } for (const [, g] of l.slice(0, NP)) if (g.q < 0 && lugares.length) { g.q = lugares.pop(); vestirPerto(g); desenhar(g); }
+  }
+
+  // ---------- gaiolas que fazem parte do cenário (não têm rota): cada área põe as dela ----------
+  V3.gaiolaSolta = (x, z, o = {}) => nova(Object.assign({x, z, nivel: 0.7}, o));
+  const rG = semente(321), nv = () => 0.72 + rG() * 0.38;
+  for (const y of [1372, 1447]) for (let i = 0; i < 8; i++) nova({x: px(88 + i * 56.8), z: pz(y) - CD / 2, nivel: nv()});            // reatribuição
+  V3.reprocesso = [1386, 1443].map(x => nova({x: px(x), z: pz(1447) - CD / 2, nivel: 1}));                                                    // reprocesso
+  for (const x of [853, 910, 967, 1023]) nova({x: px(x), z: pz(145) - CD / 2, nivel: 1.1});                                          // ao lado da Área PS
+  for (const x of [1396.5, 1588.5]) nova({x: px(x), z: pz(301) - CD / 2, nivel: 0.95});                                              // bancadas
+  V3.gaiolaDeSacos = (x, z, r = rG) => {                               // prateleira no meio e sacos amarelos em cima e embaixo
+    const o = V3.obra('gaiola-sacos', M.tinta), y1 = CB + 1.02; nova({x, z, tipo: 'sacos'}); o.laje('#9da3ad', x, y1, z, CW - 0.2, 0.05, CD - 0.2, {rc: 0.06});
+    for (const [y, n] of [[CB + 0.03, 1], [y1 + 0.03, 2]]) for (let c = 0; c < n; c++) for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) V3.saco(x - 0.6 + i * 0.6 + (r() - 0.5) * 0.03, y + c * 0.42, z - 0.36 + k * 0.72 + (r() - 0.5) * 0.04, 0.6, n === 1 ? 0.62 : 0.46, 0.74, {ry: (r() - 0.5) * 0.1});
+  };
+  V3.gaiolaDeSacos(px(787), pz(163) - CD / 2);
+
+  // ---------- movimento: gaiolas que andam por um caminho e gaiolas que caem na vaga ----------
+  function caminho(pts) { const seg = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], l = Math.hypot(x1 - x0, z1 - z0); if (l > 0.01) { seg.push({x0, z0, x1, z1, l, a: tot}); tot += l; } } return {seg, tot}; }
+  function noCaminho(c, d) { const s = c.seg.find(s => d <= s.a + s.l) || c.seg[c.seg.length - 1], k = Math.min(1, Math.max(0, (d - s.a) / s.l)); return {x: s.x0 + (s.x1 - s.x0) * k, z: s.z0 + (s.z1 - s.z0) * k, dx: s.x1 - s.x0, dz: s.z1 - s.z0}; }
+  const ondas = [], geoOnda = new THREE.RingGeometry(1.2, 1.42, 56).rotateX(-Math.PI / 2);
+  function onda(x, z) { const m = new THREE.Mesh(geoOnda, new THREE.MeshBasicMaterial({color: '#FFD200', transparent: true, depthWrite: false, toneMapped: false})); m.position.set(x, 0.06, z); cena.add(m); ondas.push({m, t0: V3.agora()}); }
+  const quedas = [];
+  function cair(g) { g.y = 7; desenhar(g); quedas.push({g, t0: V3.agora()}); }
+  let conta = 0, vez = 0;
+  const TODAS = [imE, imF, imT, imP, imB, imHit, sE], usar = () => { let n = lista.length; while (n && !lista[n - 1]) n--; for (const im of TODAS) im.count = n; imC.count = sC.count = n * CXMAX; let s = 0; for (const k of sacosEmUso) if (k >= s) s = k + 1; imS.count = sS.count = s; let p = 0; for (const g of lista) if (g && g.q >= p) p = g.q + 1; imEp.count = p; imCp.count = p * CXMAX; imSp.count = p * SCMAX; };
+  V3.animar((dt, t, agora) => {
+    if (agora - vez > 220) { vez = agora; escolher(); }
+    for (let i = quedas.length - 1; i >= 0; i--) { const q = quedas[i], k = Math.min(1, (agora - q.t0) / 620), e = 1 - Math.pow(1 - k, 3); q.g.y = 7 * (1 - e); if (lista[q.g.i] === q.g) desenhar(q.g); if (k >= 1) { q.g.y = 0; if (lista[q.g.i] === q.g) { desenhar(q.g); onda(q.g.x, q.g.z); } quedas.splice(i, 1); } }
+    for (let i = ondas.length - 1; i >= 0; i--) { const o = ondas[i], k = (agora - o.t0) / 1000; if (k >= 1) { cena.remove(o.m); o.m.material.dispose(); ondas.splice(i, 1); continue; } o.m.scale.setScalar(1 + k * 1.5); o.m.material.opacity = 0.9 * (1 - k); }
+    if (sujo) {
+      for (const im of [...TODAS, imC, sC, imS, sS, imEp, imCp, imSp]) im.instanceMatrix.needsUpdate = true; sujo = false; usar();
+      if (!fraco || ++conta % 3 === 0 || !quedas.length) V3.sombra();                     // no celular a sombra acompanha a cada 3 quadros
+    }
+    if (folhaSuja) { texF.needsUpdate = true; folhaSuja = false; }
+  });
+
+  // ---------- onde o toque acerta: a gaiola e a área de cada rua ----------
+  const ruaHits = RUAS.map(r => {
+    const x0 = px(r.lado === 'B' ? 866 : 1517), x1 = px(r.lado === 'B' ? 1476 : 2124), z0 = pz(r.y - 24), z1 = pz(r.y + 104);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.3, z1 - z0), new THREE.MeshBasicMaterial({visible: false})); m.position.set((x0 + x1) / 2, 0.1, (z0 + z1) / 2); m.userData.rua = r; r.area = [x0, z0, x1, z1]; cena.add(m); return m;
+  });
+  V3.picaveis.push({objetos: [imHit, ...ruaHits], resolver: h => h.object === imHit ? lista[h.instanceId] || undefined : h.object.userData.rua});
+
+  V3.gaiolas = {CH, lista, nova, apagar, soltar, desenhar, vestir, folha, lugar, vagaLivre, caminho, noCaminho, onda, cair,
+    corredor: {B: px(813.5), A: px(2175.5)}, saida: {x: V3.CASA.X0 - 5, z: pz(1496)}};
+}, 40);

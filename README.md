@@ -15,3 +15,4 @@ Cada gaiola tem um QR só dela. Os 600 QR para imprimir (`qr/gaiolas.pdf`, 2 por
 - Site: `https://project-rafael-antonio.github.io/ProjetovolumososSSP025/`
 - Ativar e usar: [COMO-ATIVAR.md](COMO-ATIVAR.md)
 - Mudar alguma coisa: [ONDE-MEXER.md](ONDE-MEXER.md)
+- Galpão 4D, uma maquete à parte com dados de exemplo: [galpao/LEIA-ME.md](galpao/LEIA-ME.md)

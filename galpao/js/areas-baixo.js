@@ -1,0 +1,28 @@
+// Galpão 3D do volumoso · PARTE DE BAIXO: quadro de energia com a grade amarela, posto do goleiro, estação do PS e as
+// gaiolas do XPT e das áreas de sombra que fazem parte do desenho.
+'use strict';
+V3.modulo('areas-baixo', V3 => {
+  const {G, px, pz, M, semente} = V3, o = V3.obra('baixo', M.tinta), mt = V3.obra('baixo-m', M.metal);
+
+  // ---------- quadro de energia: armário de aço com duas portas, dobradiças, fecho, venezianas e os eletrodutos ----------
+  { const x = px(1543.5), z = pz(1268) - 0.55, w = 2.0, h = 4.3, d = 1.1, F = z + d / 2, y0 = 0.16; o.laje('#4c525d', x, y0 / 2, z, w + 0.14, y0, d + 0.14, {rc: 0.08, b: 0.03}); o.cubo('#a9aeb7', x, h / 2 + y0, z, w, h, d, {b: 0.07}); o.laje('#bcc1c9', x, h + y0 + 0.06, z, w + 0.16, 0.13, d + 0.18, {rc: 0.1, b: 0.045});
+    for (const s of [-1, 1]) { const X = x + s * w / 4; o.cubo('#b3b8c1', X, h / 2 + y0, F + 0.02, w / 2 - 0.07, h - 0.2, 0.06, {b: 0.022}); for (const y of [0.75, 2.2, 3.85]) o.cil('#7d838d', x + s * (w / 2 - 0.05), y, F + 0.055, 0.032, 0.2, {seg: 10}); for (let i = 0; i < 6; i++) o.cubo('#8b919b', X, 0.55 + i * 0.085, F + 0.052, 0.62, 0.05, 0.035, {b: 0.016, rx: 0.5}); }
+    o.laje('#23272f', x + 0.12, 1.9, F + 0.06, 0.14, 0.03, 0.5, {rx: Math.PI / 2, rc: 0.05, b: 0.012}); o.dobrado('#c3c8d0', [[x + 0.12, 2.04, F + 0.07], [x + 0.12, 2.04, F + 0.16], [x + 0.12, 1.76, F + 0.16]], 0.024, {raio: 0.05, seg: 8}); for (const [i, c] of [[0, '#d5342c'], [1, '#2fae62'], [2, '#f0c21c']]) o.cil(c, x - 0.62 + i * 0.16, 2.95 - 0.02, F + 0.065, 0.038, 0.04, {eixo: 'z', seg: 12, b: 0.014});
+    for (const [dx, q] of [[-0.62, 0.085], [-0.36, 0.065], [-0.14, 0.065]]) { mt.dobrado('#9aa1ab', [[x + dx, h + y0 + 0.1, z], [x + dx, h + 2.0, z], [x + dx, h + 2.0, z - 1.2]], q, {raio: 0.34, seg: 12}); for (const y of [h + 0.36, h + 1.3]) mt.cil('#7d838d', x + dx, y, z, q * 1.35, 0.1, {seg: 12}); }
+    V3.letreiro(1.76, 0.86, (g, W, H, u) => { g.fillStyle = '#101a6a'; g.fillRect(0, 0, W, H); g.fillStyle = '#f4d91f'; g.fillRect(0, H * 0.93, W, H * 0.07); V3.escrever(g, 'QUADRO DE', W / 2, H * 0.3, H * 0.27, '#fff', {cabe: W * 0.86}); V3.escrever(g, 'ENERGIA', W / 2, H * 0.62, H * 0.34, '#fff', {cabe: W * 0.86}); }, {x, y: 3.62, z: F + 0.09, nitido: 1.3}); o.laje('#0b1250', x, 3.62, F + 0.065, 1.82, 0.03, 0.92, {rx: Math.PI / 2, rc: 0.05, b: 0.01});
+    V3.letreiro(1.0, 0.89, (g, W, H, u) => { g.fillStyle = '#17191e'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(W / 2, H * 0.04); g.lineTo(W * 0.97, H * 0.95); g.lineTo(W * 0.03, H * 0.95); g.closePath(); g.fill(); g.fillStyle = '#f4c51b'; g.beginPath(); g.moveTo(W / 2, H * 0.17); g.lineTo(W * 0.86, H * 0.88); g.lineTo(W * 0.14, H * 0.88); g.closePath(); g.fill(); g.fillStyle = '#17191e'; g.beginPath(); for (const [a, b] of [[0.55, 0.32], [0.4, 0.62], [0.5, 0.62], [0.44, 0.84], [0.62, 0.54], [0.52, 0.54], [0.6, 0.32]]) g.lineTo(W * a, H * b); g.closePath(); g.fill(); }, {x: x + 0.42, y: 2.72, z: F + 0.07, nitido: 1.4});
+    const gx0 = px(1518), gx1 = px(1570), gz = pz(1288); V3.corrimao(o, [[gx0, gz], [gx1, gz]], [[gx0, gz], [px(1544), gz], [gx1, gz]], 2.3); V3.corrimao(o, [[gx1, gz], [gx1, gz - 1.7]], [[gx1, gz - 1.7]], 2.3); }
+
+  // ---------- estação do PS: pedestal de cinco rodas com coluna de altura, mesa inclinada, monitor, teclado e coletor ----------
+  { const x = px(1559), z = pz(1449) - 0.35, ry = 0.42, T = V3.torno; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.3, c = Math.cos(a), s = Math.sin(a); o.dobrado('#4d535e', [[x + c * 0.1, 0.36, z + s * 0.1], [x + c * 0.45, 0.33, z + s * 0.45], [x + c * 0.88, 0.25, z + s * 0.88]], 0.062, {raio: 0.5, seg: 12}); V3.rodizio(o, x + c * 0.9, z + s * 0.9, 0.095, 0.24, '#4d535e'); }
+    o.geo(T([[0, 0.24], [0.17, 0.24], [0.2, 0.28], [0.2, 0.44], [0.17, 0.5], [0.135, 0.54], [0.135, 1.2], [0.12, 1.23], [0, 1.23]], 26), '#4d535e', V3.mtx(x, 0, z)); mt.cil('#b3b9c3', x, 1.65, z, 0.085, 0.95, {seg: 22}); o.cil('#23272f', x, 1.24, z, 0.15, 0.08, {seg: 24}); o.cil('#c8261f', x + 0.2, 1.22, z, 0.045, 0.12, {eixo: 'x', seg: 12});
+    o.em(x, 2.12, z, ry, () => {
+      const q = {rx: 0.22}; o.cubo('#3a404a', 0, -0.07, 0, 0.6, 0.08, 0.6, {rx: 0.22, b: 0.03}); o.laje('#101a63', 0, 0, 0, 2.22, 0.1, 1.32, {rx: 0.22, rc: 0.12, b: 0.035}); o.laje('#f4f5f7', 0, 0.045, 0.01, 2.08, 0.05, 1.18, {rx: 0.22, rc: 0.07, b: 0.015}); o.laje('#23272f', -0.2, 0.05, 0.36, 0.94, 0.045, 0.36, {rx: 0.22, rc: 0.04, b: 0.015}); for (let l = 0; l < 4; l++) for (let c = 0; c < 11; c++) o.laje('#454b57', -0.6 + c * 0.079, 0.083 - (l - 1.5) * 0.0178, 0.36 + (l - 1.5) * 0.08, 0.062, 0.018, 0.062, {rx: 0.22, rc: 0.012, b: 0.005, nc: 2}); o.cubo('#23272f', 0.44, 0.045, 0.38, 0.13, 0.06, 0.2, Object.assign({b: 0.03}, q));
+      o.dobrado('#2b3039', [[-0.2, 0.12, -0.36], [-0.2, 0.5, -0.42], [-0.2, 0.62, -0.52]], 0.05, {raio: 0.15, seg: 10}); o.laje('#2b3039', -0.2, 0.13, -0.32, 0.5, 0.03, 0.34, {rx: 0.22, rc: 0.08, b: 0.012}); o.cubo('#14161b', -0.2, 0.78, -0.5, 1.32, 0.94, 0.09, {rx: -0.2, b: 0.035});
+    });
+    const c = Math.cos(ry), s = Math.sin(ry), lx = -0.2, lz = -0.449; V3.telaViva(x + lx * c + lz * s, 2.905, z - lx * s + lz * c, 1.2, 0.82, ry, -0.2); V3.coletor(x + 0.78 * c - 0.1 * s, 2.23, z - 0.78 * s - 0.1 * c, ry); }
+
+  // ---------- gaiolas do XPT (área ainda sem stage zones no sistema: aqui são cenário) e da área de sombras ----------
+  const r = semente(501), nv = () => 0.62 + r() * 0.4;
+  for (const lado of ['B', 'A']) G.xpt[lado].slots.forEach((v, i) => { if (!v) return; const c = V3.chaoDaVaga(v), linha = Math.floor(i / 10); if (linha === 3 && lado === 'B' && c.x > px(1330)) return; if (r() < 0.05) return; V3.gaiolaSolta(c.x, c.z, {nivel: nv()}); });
+}, 56);

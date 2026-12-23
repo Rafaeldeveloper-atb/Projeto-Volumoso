@@ -29,6 +29,7 @@ No endereço principal do site, celular e coletor vão direto para o coletor, le
 | `planta/` | A planta 3D em qualidade cheia (`base.webp`, `gaiolas.webp`) e a geometria (`geo.js`). Foi gerada da planta aprovada: não edite à mão. |
 | `lib/` | `jsQR.js` lê QR pela câmera e pela foto. `qrcode.js` desenha o QR do "Conectar coletor". As licenças estão junto. |
 | `fontes/` | Barlow e Barlow Condensed, servidas pelo próprio site (licença OFL). |
+| `galpao/` | O Galpão 4D: a maquete em 3D, com dados de exemplo. Não faz parte do sistema: o painel e o coletor não usam nada dela. O guia e o escopo ficam em `galpao/LEIA-ME.md`; as fotos, em `testes/foto-galpao.js`. |
 | `testes/` | Os testes (veja no fim). |
 | `testes/versao.js` | Põe a versão do conteúdo no endereço de cada arquivo das páginas (`painel.css?v=…`). Assim, logo depois de publicar, o navegador nunca mistura arquivo novo com velho. **Depois de mudar qualquer arquivo do site, rode `node testes/versao.js`** (o teste `versao.test.js` avisa se esqueceu). |
 
