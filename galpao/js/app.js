@@ -124,6 +124,10 @@ function tela(V3) {
   }
   function parar() { V3.cenas.parar('passeio'); V3.cenas.soltarCamera(); if (passeio) { passeio = null; ctl.autoRotate = false; } }
   V3.pararPasseio = parar;
+  /** O passeio está na tela, pelo botão ou pelo modo standby? Enquanto ele dura, a tela é só do galpão. */
+  V3.noPasseio = () => !!passeio || V3.descansando() || V3.cenas.tocando('passeio');
+  // Pediram outra vista com o passeio andando: ele para. No modo standby ele continua, e é para a vista nova que a câmera volta quando a pessoa mexer.
+  { const ir = V3.vistas.ir; V3.vistas.ir = (v, o) => { if (v.tipo !== 'passeio') { if (V3.descansando()) { descanso.nova = v; return Promise.resolve(false); } if (passeio) parar(); } return ir(v, o); }; }
   function passoPasseio(agora) {
     if (!passeio || V3.voando()) return; const t = Math.max(0, (agora - passeio.t) / 1000), [p, a] = naRota(t + 0.3 * (Math.exp(-t / 0.3) - 1)); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);      // sai parada e pega velocidade em menos de um segundo
   }
@@ -211,7 +215,7 @@ function tela(V3) {
       const b = botoes.find(b => b.getAttribute('aria-pressed') === 'true'); descanso = {camera: V3.vistas.guardar(), botao: b ? b.dataset.v : null}; document.body.classList.add('filme'); V3.ponte.filme(true); comecarPasseio(); return;
     }
     if (parado > 1500 && soMapa) { if (!passeio && !V3.cenas.tocando('passeio')) comecarPasseio(); return; }      // acabou uma volta: começa outra
-    const {camera, botao} = descanso; descanso = null; baixo = null; parar(); document.body.classList.remove('filme'); V3.ponte.filme(false); marcarVista(botao); ctl.enabled = false; V3.vistas.voltar(camera, VOLTA_EM).then(() => { ctl.enabled = !pe; });
+    const {camera, botao, nova} = descanso; descanso = null; baixo = null; parar(); document.body.classList.remove('filme'); V3.ponte.filme(false); marcarVista(botao); ctl.enabled = false; (nova ? V3.vistas.ir(nova, {ms: VOLTA_EM}) : V3.vistas.voltar(camera, VOLTA_EM)).then(() => { ctl.enabled = !pe; });
   }, true);
 
   // ===================== partida: a planta como no desenho, que ganha profundidade =====================

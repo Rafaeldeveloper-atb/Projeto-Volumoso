@@ -95,8 +95,8 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     const r = []; for (const q of b) for (let k = 0; k < q.n; k++) r.push(q.v + soma[r.length]); return r;
   }
   const familia = r => r.replace(/\d+$/, '');
-  /** As letras de uma rua num rótulo só: "VF ×18", "VF, VG ×20". */
-  function resumo(l) { const n = new Map(); for (const it of l) for (const f of new Set(it.g.rotas.map(familia))) n.set(f, (n.get(f) || 0) + 1); const m = [...n].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(x => x[0]); return `${m.slice(0, 2).join(', ')}${m.length > 2 ? '…' : ''} ×${l.length}`; }
+  /** As letras de uma rua num rótulo só: "VF ×18", "VF, VG ×20". Se é uma rota só, a rota: "VF4", "VF4 ×3". */
+  function resumo(l) { if (l.every(it => it.txt === l[0].txt)) return l[0].txt + (l.length > 1 ? ` ×${l.length}` : ''); const n = new Map(); for (const it of l) for (const f of new Set(it.g.rotas.map(familia))) n.set(f, (n.get(f) || 0) + 1); const m = [...n].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(x => x[0]); return `${m.slice(0, 2).join(', ')}${m.length > 2 ? '…' : ''} ×${l.length}`; }
   /** Os rótulos de um lado, vistos de frente ou do alto. Devolve o que desenhar; false: a câmera está ao longo das ruas, e isto não serve. */
   function porFileira(lado, itens, extras, dt, firme) {
     const filas = FILAS[lado], comUns = new Map(); for (const it of itens) { const f = it.fila; if (!comUns.has(f)) comUns.set(f, []); comUns.get(f).push(it); } for (const e of extras) if (!comUns.has(e.fila)) comUns.set(e.fila, []);
@@ -113,7 +113,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
       for (const r of ruas) {
         const juntos = l.filter(f => f.rua === r).flatMap(f => comUns.get(f)); if (!juntos.length) continue; const doLado = filas.filter(f => f.rua === r && f.xs.length > 5), i = filas.indexOf(filas.find(f => f.rua === r)), prox = filas.slice(i).find(f => f.rua !== r), ult = doLado[doLado.length - 1], pri = doLado[0], alto = prox ? prox.a.y - pri.a.y : (ult.a.y - pri.a.y) * 1.3;
         const txt = resumo(juntos), xc = (lado === 'B' ? pri.b.x - pri.p * 4 : pri.a.x + pri.p * 4), f = prender(Math.min((alto - 3) / LINHA, (pri.p * 8.6 - 4) / (largo(txt) + 0.34)), 6, 15), h = f * LINHA;
-        sai.push({txt, estilo: juntos[0].estilo, a: Math.max(...juntos.map(it => it.a)), x: xc, y: (alt(pri, xc) + alt(ult, xc)) / 2 + (alto * 0.12), w: f * (largo(txt) + 0.34) + 2, h, f, tipo: 'rua', id: lado + r});
+        sai.push({txt, estilo: juntos[0].estilo, a: Math.max(...juntos.map(it => it.a)), x: juntos.length > 1 ? xc : juntos[0].x, y: (alt(pri, xc) + alt(ult, xc)) / 2 + (alto * 0.12), w: f * (largo(txt) + 0.34) + 2, h, f, tipo: 'rua', id: lado + r});
       }
       for (const e of extras) { const p = ver(e.x, GH, e.fila.z + GD / 2, {}); sai.push({txt: e.txt, estilo: 'mais', a: 1, x: p.x, y: p.y, w: MENOR * (largo(e.txt) + 0.4) + 2, h: MENOR * LINHA, f: MENOR, tipo: 'mais', id: e.id}); }
       for (const f of filas) f.dy = null; return sai;
@@ -140,16 +140,19 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
 
   // ===================== o véu, a luz das gaiolas e a área acesa =====================
   // Véu: escurece tudo o que não está em foco. Cada ponto da tela é uma linha de visão; o que ela atravessa dentro das áreas em foco fica claro.
-  const NB = 32, NP = 28, veu = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: {volta: {value: new THREE.Matrix4()}, olho: {value: cam.position}, areas: {value: Array.from({length: NB}, () => new THREE.Vector4())}, velhas: {value: 0}, todas: {value: 0}, troca: {value: 1}, forca: {value: 0}, paradas: {value: Array.from({length: NP}, () => new THREE.Vector4())}, quanto: {value: new Float32Array(NP)}, quantas: {value: 0}},
+  // A gaiola que está saindo leva a luz com ela, junto com quem a empurra, até a expedição.
+  const NB = 32, NP = 28, NA = 9, veu = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: {volta: {value: new THREE.Matrix4()}, olho: {value: cam.position}, areas: {value: Array.from({length: NB}, () => new THREE.Vector4())}, velhas: {value: 0}, todas: {value: 0}, troca: {value: 1}, forca: {value: 0}, paradas: {value: Array.from({length: NP}, () => new THREE.Vector4())}, quanto: {value: new Float32Array(NP)}, quantas: {value: 0}, andam: {value: Array.from({length: NA}, () => new THREE.Vector4())}, indo: {value: 0}},
     vertexShader: 'uniform mat4 volta; uniform vec3 olho; varying vec3 raio; void main() { vec4 p = volta * vec4( position.xy, 1.0, 1.0 ); raio = p.xyz / p.w - olho; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
-    fragmentShader: `uniform vec3 olho; uniform vec4 areas[ ${NB} ]; uniform vec4 paradas[ ${NP} ]; uniform float quanto[ ${NP} ]; uniform int velhas, todas, quantas; uniform float troca, forca; varying vec3 raio;
+    fragmentShader: `uniform vec3 olho; uniform vec4 areas[ ${NB} ]; uniform vec4 paradas[ ${NP} ]; uniform float quanto[ ${NP} ]; uniform vec4 andam[ ${NA} ]; uniform int velhas, todas, quantas, indo; uniform float troca, forca; varying vec3 raio;
       float dentro( vec4 r, float alto, vec3 inv ) { vec3 u = ( vec3( r.x, 0.0, r.y ) - olho ) * inv, v = ( vec3( r.z, alto, r.w ) - olho ) * inv, e = min( u, v ), s = max( u, v ); return min( s.x, min( s.y, s.z ) ) - max( e.x, max( e.y, e.z ) ); }
+      float poca( vec4 q, vec3 d ) { vec2 o = olho.xz - q.xy; float a = dot( d.xz, d.xz ), b = dot( o, d.xz ), s = b * b - a * ( dot( o, o ) - q.z * q.z ); if ( s <= 0.0 ) return 0.0; s = sqrt( s ); float y0 = - olho.y / d.y, y1 = ( 4.4 - olho.y ) / d.y; return min( ( s - b ) / a, max( y0, y1 ) ) - max( ( - b - s ) / a, min( y0, y1 ) ); }
       void main() {
-        vec3 inv = 1.0 / ( normalize( raio ) + vec3( 0.00001 ) ); float a = 0.0, b = 0.0;
+        vec3 dir = normalize( raio ) + vec3( 0.00001 ), inv = 1.0 / dir; float a = 0.0, b = 0.0;
         for ( int i = 0; i < ${NB}; i ++ ) { if ( i >= todas ) break; float d = dentro( areas[ i ], 3.3, inv ); if ( i < velhas ) a = max( a, d ); else b = max( b, d ); }
         float claro = mix( velhas > 0 ? smoothstep( 0.0, 1.3, a ) : 1.0, todas > velhas ? smoothstep( 0.0, 1.3, b ) : 1.0, troca ), escuro = forca * ( 1.0 - claro );
         for ( int i = 0; i < ${NP}; i ++ ) { if ( i >= quantas ) break; escuro = max( escuro, quanto[ i ] * smoothstep( 0.0, 1.0, dentro( paradas[ i ], 2.4, inv ) ) ); }
+        for ( int i = 0; i < ${NA}; i ++ ) { if ( i >= indo ) break; escuro *= 1.0 - andam[ i ].w * smoothstep( 0.0, 3.0, poca( andam[ i ], dir ) ); }
         gl_FragColor = vec4( 0.031, 0.039, 0.141, escuro );
       }`, transparent: true, depthTest: false, depthWrite: false, toneMapped: false}));
   veu.frustumCulled = false; veu.renderOrder = 40; veu.visible = false; veu.name = 'veu'; cena.add(veu); const uV = veu.material.uniforms; let areasAgora = [], chaveVeu = '[]'; uV.forca.value = VEU;
@@ -206,7 +209,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   // ===================== quadro a quadro =====================
   const itens = new Map(); let mexendo = false, parada = 0, ultima = [], firmeAntes = null, inicioAntes = null, mostrou = 0, ligou = -9e9, comNomes = false, listaA = 0, sobe = 0;      // itens: gaiola → {txt, estilo, a (0 a 1), l (a luz), …}; ultima: o que está desenhado; ligou: quando as rotas foram pedidas; listaA: a força da lista do início; sobe: o caminho das placas dos lados até o alto dela
   /** Andando por dentro, no passeio e na abertura, a tela é só do galpão. */
-  const deFora = () => !V3.andandoPorDentro() && !/^(passeio|cena|dentro)$/.test(V3.vistas.atual().tipo);
+  const deFora = () => !V3.andandoPorDentro() && !V3.noPasseio() && !/^(cena|dentro)$/.test(V3.vistas.atual().tipo);
   V3.animar((dt, t, agora) => {
     cam.updateMatrixWorld(); VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); let andou = virada; for (let i = 0; i < 16; i++) if (Math.abs(antes[i] - VP.elements[i]) > 1e-6) { antes[i] = VP.elements[i]; andou = true; } if (andou) parada = agora;
     const vale = deFora(), k = calmo ? 1 : 1 - Math.exp(-dt * 11); let mudou = andou || pedidoNovo, nl = 0, luzMudou = false; virada = false;
@@ -231,7 +234,9 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     const mira = aceso && aceso.lado ? aceso : naMira, inicio = vale && !P.lado && !P.ids && P.rua === null, comLista = inicio && !P.falta && P.nomes, naZona = inicio && !P.falta && !P.nomes && mira && mira.lado ? (mira.tipo === 'xpt' || mira.rua === 0 ? 'x' : '') + mira.lado : '';
     focar(!vale ? [] : P.ids ? [area(P.lado, P.rua || 0, false), ...[...itens.values()].filter(it => it.l && P.ids.has(it.g.id)).slice(0, 14).map(({g}) => [g.x - 1.3, g.z - 1.1, g.x + 1.3, g.z + 1.1])] : P.rua !== null ? areasDaRua(P.lado, P.rua) : P.lado ? [area(P.lado), ...(P.falta ? [area(P.lado, 0)] : [])] : naZona ? [area(naZona.slice(-1), naZona.length > 1 ? 0 : undefined)] : comLista ? ['B', 'A'].flatMap(l => [area(l), ...(daRuaAgora.has(l + 0) ? [area(l, 0)] : [])]) : []);
     const forte = comLista ? VEU_LISTA : VEU; if (uV.forca.value !== forte) { uV.forca.value += (forte - uV.forca.value) * k; if (Math.abs(forte - uV.forca.value) < 0.01) uV.forca.value = forte; }
-    const temParada = sombrear(calmo ? 1 : 1 - Math.exp(-dt * 7), vale);
+    const temParada = sombrear(calmo ? 1 : 1 - Math.exp(-dt * 7), vale); let na = 0;
+    for (const it of itens.values()) { if (na >= NA || !it.a || !it.g.solta) continue; const g = it.g, q = g.quem && !g.quem.some ? g.quem : g; uV.andam.value[na++].set((it.wx + q.x) / 2, (g.z + q.z) / 2, Math.hypot(it.wx - q.x, g.z - q.z) / 2 + 2.5, it.a); }      // uma poça de luz: o centro (x e z), o raio e a força
+    uV.indo.value = na;
     if (uV.troca.value < 1) { uV.troca.value = Math.min(1, uV.troca.value + dt / 0.45); if (uV.troca.value === 1) { [...areasAgora].forEach((r, i) => uV.areas.value[i].set(...r)); uV.velhas.value = 0; uV.todas.value = areasAgora.length; } } veu.visible = uV.troca.value < 1 || areasAgora.length > 0 || temParada; if (veu.visible) uV.volta.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
     acenderAreas(vale && mira && mira.lado && !naZona && !(P.rua !== null && daRua({lado: mira.lado, n: mira.rua || 0}, P.lado, P.rua)) ? areasDaRua(mira.lado, mira.rua || 0) : vale && mira && mira.tipo === 'area' ? [mira.nome === 'big' ? BIG : TINT] : []);
     for (const m of [piso, piso2]) { const f = m.material.uniforms.forca, q = m.userData.quer ? 1 : 0; if (f.value !== q) { f.value += (q - f.value) * k; if (Math.abs(q - f.value) < 0.02) f.value = q; } m.visible = f.value > 0; }
@@ -268,9 +273,9 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
 
   // ===================== o que os outros chamam =====================
   Object.assign(V3.rotulos, {
-    /** O painel manda a cada mudança de lugar. contas: {B, A, xB, xA}, quantas gaiolas; sobras: [{lado, rua, n}], as da sombra além do desenho; paradas: [{lado, rua}], as ruas fora de uso. */
     /** Esta rua é a que está aberta no painel? Com uma rota aberta, só valem as gaiolas (g) dela. */
     aberta: (rua, g) => P.rua !== null && daRua(rua, P.lado, P.rua) && !(g && P.rota && !g.rotas.includes(P.rota)),
+    /** O painel manda a cada mudança de lugar. contas: {B, A, xB, xA}, quantas gaiolas; sobras: [{lado, rua, n}], as da sombra além do desenho; paradas: [{lado, rua}], as ruas fora de uso. */
     mostrar(o) { P = Object.assign({}, NADA, o, {rua: o.rua === undefined ? null : o.rua, ids: o.ids ? new Set(o.ids) : null, sobras: o.sobras || [], paradas: o.paradas || []}); pedidoNovo = true; if (V3.dia.cenario) V3.dia.cenario(!P.falta); },
     /** O que está debaixo da seta do mouse, como vai para V3.ponte.tocou (nada: null). */
     sobre(o) { const g = o && o.tipo === 'gaiola' ? GA.lista.find(g => g && g.id === o.id) : null; naMira = g && g.rua ? {tipo: g.rua.n ? 'rua' : 'xpt', lado: g.rua.lado, rua: g.rua.n} : o && o.tipo !== 'nada' ? o : null; },

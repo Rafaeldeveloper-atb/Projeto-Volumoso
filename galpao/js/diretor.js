@@ -16,7 +16,7 @@ V3.modulo('diretor', V3 => {
 
   // ===================== quando animar =====================
   /** Esta rua (e, com uma rota aberta, a rota desta gaiola) está aberta no painel, com o gestor olhando para ela? */
-  const aberta = (rua, g) => !V3.descansando() && V3.vistas.atual().tipo !== 'passeio' && V3.rotulos.aberta(rua, g);
+  const aberta = (rua, g) => !V3.noPasseio() && V3.rotulos.aberta(rua, g);
   function vale(g) { if (aberta(g.rua, g)) return true; const t = V3.agora(); if (t - sorteado < FOLGA || Math.random() >= SORTE) return false; sorteado = t; return true; }
 
   // ===================== quem bipa =====================
