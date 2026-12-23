@@ -16,6 +16,7 @@
 // E cada ator:
 //   await a.anda([[x, z], …])   por um caminho de curvas macias        await a.vira([x, z])     vira para um ponto
 //   await a.pose('bipar', 0.3)  troca de pose aos poucos               a.olha([x, z])           só a cabeça
+//   await a.gesto('bipar', {alvo})   um gesto inteiro                  a.mira({x, y, z})        a cabeça segue um ponto (null: solta)
 //   a.segura('coletor')         na mão, até soltar                     a.naMao('prancheta')    onde está o que ela segura
 //   await a.empurra(g, […])     empurra alguma coisa                   await a.leva(p)         leva a gaiola do turno para a expedição
 //   await a.volta()             volta andando para o posto dela        a.vaiEmbora(…)          sai sozinha enquanto a cena segue
@@ -60,7 +61,14 @@ V3.modulo('cenas', V3 => {
       return this.c.tarefa(dt => { const d = volta(para() - p.ry), k = Math.min(1, Math.abs(d) * 2); p.ry += limite(d, gira * dt * Math.max(0.25, k)); p.anda = Math.min(0.5, k * 0.5); if (Math.abs(d) > 0.01) return false; p.anda = 0; return true; });
     }
     olha(alvo, seg = 0.4) { const p = this.p, de = p.olha || 0, para = alvo ? limite(volta(Math.atan2(ponto(alvo)[0] - p.x, ponto(alvo)[1] - p.z) - p.ry), 1.1) : 0; let t = 0; return this.c.tarefa(dt => { t = Math.min(1, t + dt / seg); p.olha = de + (para - de) * t * t * (3 - 2 * t); return t >= 1; }); }
-    pose(pose, seg = 0.4) { V3.posar(this.p, pose, seg); return this.c.espera(seg); }
+    pose(pose, seg = 0.4, o) { V3.posar(this.p, pose, seg, o); return this.c.espera(seg); }
+    /** Olha para um ponto do galpão ({x, y, z}), corpo parado; null: volta a olhar para onde a pose manda. */
+    mira(alvo, seg) { V3.olhar(this.p, alvo, seg); }
+    /** Um gesto inteiro, com começo, meio e fim: ver V3.GESTOS, em cenas/poses.js. */
+    gesto(nome, o) { return V3.GESTOS[nome](this, o); }
+    /** Põe as duas mãos no tubo de cima da gaiola, do lado onde a pessoa está ('x+', 'x-', 'z+' ou 'z-'), e fica com elas ali até largar. */
+    agarra(g, lado, seg = 0.42) { V3.agarrar(this.p, g, V3.PEGAS.gaiola(lado), seg); return this.c.espera(seg); }
+    larga(seg = 0.3) { V3.largar(this.p, seg); return this.c.espera(seg); }
     segura(nome) { V3.segurar(this.p, nome); }
     solta(nome) { V3.soltar(this.p, nome); }
     empurra(coisa, pts, o = {}) {                                      // a coisa vai pelo caminho e a pessoa vai atrás dela, com as mãos na barra
