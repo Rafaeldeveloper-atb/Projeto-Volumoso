@@ -1,5 +1,5 @@
 // Galpão 3D do volumoso · PARTE DE BAIXO: quadro de energia com a grade amarela, posto do goleiro, estação do PS e as
-// gaiolas do XPT e das áreas de sombra que fazem parte do desenho.
+// gaiolas do XPT que fazem parte do desenho.
 'use strict';
 V3.modulo('areas-baixo', V3 => {
   const {G, px, pz, M, semente} = V3, o = V3.obra('baixo', M.tinta), mt = V3.obra('baixo-m', M.metal);
@@ -22,7 +22,7 @@ V3.modulo('areas-baixo', V3 => {
     });
     const c = Math.cos(ry), s = Math.sin(ry), lx = -0.2, lz = -0.449; V3.telaViva(x + lx * c + lz * s, 2.905, z - lx * s + lz * c, 1.2, 0.82, ry, -0.2); V3.coletor(x + 0.78 * c - 0.1 * s, 2.23, z - 0.78 * s - 0.1 * c, ry); }
 
-  // ---------- gaiolas do XPT (área ainda sem stage zones no sistema: aqui são cenário) e da área de sombras ----------
+  // ---------- gaiolas do XPT (área ainda sem stage zones no sistema: aqui são cenário). No modo painel, quem enche tudo é dia.js ----------
   const r = semente(501), nv = () => 0.62 + r() * 0.4;
-  for (const lado of ['B', 'A']) G.xpt[lado].slots.forEach((v, i) => { if (!v) return; const c = V3.chaoDaVaga(v), linha = Math.floor(i / 10); if (linha === 3 && lado === 'B' && c.x > px(1330)) return; if (r() < 0.05) return; V3.gaiolaSolta(c.x, c.z, {nivel: nv()}); });
+  if (!V3.cfg.painel) for (const lado of ['B', 'A']) G.xpt[lado].slots.forEach((v, i) => { if (!v) return; const c = V3.chaoDaVaga(v), linha = Math.floor(i / 10); if (linha === 3 && lado === 'B' && c.x > px(1330)) return; if (r() < 0.05) return; V3.gaiolaSolta(c.x, c.z, {nivel: nv()}); });
 }, 56);

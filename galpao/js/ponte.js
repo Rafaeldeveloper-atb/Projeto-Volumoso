@@ -1,12 +1,30 @@
-// Galpão 4D do volumoso · PONTE: a conversa com o painel do sistema, que abre o galpão num quadro (galpao/?painel). O painel manda o dia da
-// planilha; daqui voltam os toques, a tecla Esc e os avisos. Na página do galpão, sem painel, ninguém escuta: as chamadas não fazem nada.
+// Galpão 4D do volumoso · PONTE: a conversa com o painel do sistema, que abre o galpão num quadro do mesmo endereço (galpao/?painel). O painel
+// deixa um objeto na janela dele (MAPA4D, em js/painel/mapa4d.js) e chama as funções daqui. Página de outro endereço não alcança nada disto, e
+// a chave da planilha nunca passa por aqui. Na página do galpão, sem painel, as chamadas não fazem nada.
 'use strict';
-V3.ponte = {
-  tocou() {},                                                          // {tipo: 'gaiola', id} | {tipo: 'rua', lado, rua} | {tipo: 'xpt', lado} | {tipo: 'area', nome: 'big' | 'tint'} | {tipo: 'nada'}
-  tecla() {},                                                          // 'Escape': o painel decide o que fechar
-  filme() {},                                                          // o passeio começou (true) ou terminou (false)
-  saiu() {},                                                           // quem está olhando mexeu na câmera
-  caiu() {},                                                           // o galpão não montou: o motivo
-  estado() {},                                                         // {ini, agora, cages, ev}, no formato da planilha
-  retrato: () => [],                                                   // o que está na tela, gaiola por gaiola
-};
+V3.ponte = (() => {
+  let painel = null; if (V3.cfg.painel) try { painel = parent !== window && parent.MAPA4D || null; } catch (e) { painel = null; }      // dentro de outro site: sem painel
+  const avisar = f => o => { if (painel && painel[f]) painel[f](o); };
+  return {
+    versao: 1,                                                         // o painel confere: muda quando a conversa muda
+    // ---------- daqui para o painel ----------
+    tocou: avisar('tocou'),                                            // {tipo: 'gaiola', id} | {tipo: 'rua', lado, rua} | {tipo: 'xpt', lado} | {tipo: 'area', nome: 'big' | 'tint'} | {tipo: 'nada'}
+    tecla: avisar('tecla'),                                            // 'Escape': o painel decide o que fechar
+    filme: avisar('filme'),                                            // o passeio começou (true) ou terminou (false)
+    saiu: avisar('saiu'),                                              // quem está olhando mexeu na câmera
+    caiu: avisar('caiu'),                                              // o galpão não montou ou parou: o motivo
+    montou: avisar('montou'),                                          // tudo no lugar: o painel manda o dia, que já entra no primeiro quadro
+    // ---------- do painel para cá ----------
+    estado(d) { if (V3.dia.receber) V3.dia.receber(d); },              // {ini, agora, cages, ev}, no formato da planilha
+    retrato: () => (V3.dia.retrato ? V3.dia.retrato() : []),           // o que está na tela, gaiola por gaiola
+    cobrir(on) { if (V3.dia.cobrir) V3.dia.cobrir(on); },              // uma janela cheia do painel abriu ou fechou por cima
+    /** Para onde olhar: uma vista de V3.vistas ou {tipo: 'gaiolas', ids}. */
+    ver(v, o) { const p = v.tipo === 'gaiolas' && V3.dia.onde(v.ids); return V3.vistas.ir(!p ? v : p.length ? {tipo: 'pontos', pontos: p} : {tipo: 'geral'}, o); },
+    livre: () => (painel ? painel.livre() : null),                     // a parte da tela que o painel não cobre
+  };
+})();
+if (V3.cfg.painel) V3.modulo('ponte', V3 => {
+  const inteira = V3.areaLivre; V3.areaLivre = () => V3.ponte.livre() || inteira();
+  V3.ren.domElement.addEventListener('webglcontextlost', () => V3.ponte.caiu('placa'));
+  if (V3.gaiolas && V3.dia.receber && V3.vistas && V3.diretor) V3.ponte.montou(); else V3.ponte.caiu('montagem');
+}, 99);

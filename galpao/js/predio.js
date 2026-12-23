@@ -73,8 +73,8 @@ V3.modulo('predio', V3 => {
   const balizas = V3.lote('baliza', geoBaliza, V3.mat('#ffffff', {map: texB, roughness: 0.42, envMapIntensity: 0.9})), cab = V3.obra('balizas', M.lustro), cupula = V3.torno([[0.33, 2.3], [0.345, 2.31], [0.345, 2.36], [0.325, 2.45], [0.265, 2.55], [0.17, 2.62], [0.07, 2.65], [0, 2.655]], 26), sapata = V3.torno([[0.52, 0], [0.52, 0.07], [0.5, 0.085], [0.36, 0.1], [0.34, 0.2]], 26);
   V3.baliza = (x, z) => { balizas.add(mtx(x, 0, z)); cab.geo(cupula, '#f2c51d', mtx(x, 0, z)); cab.geo(sapata, '#343943', mtx(x, 0, z)); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; cab.cil('#a5acb7', x + Math.cos(a) * 0.435, 0.105, z + Math.sin(a) * 0.435, 0.036, 0.05, {seg: 6, b: 0.01}); } };
   for (const [a, b] of [[83, 116], [389.5, 116], [2024, 117], [2230.5, 117], [44, 259], [44, 503], [2278, 298], [2278, 510], [44, 1326], [2278, 1254]]) V3.baliza(px(a), pz(b));
-  // proteção baixa zebrada ao pé dos portões vermelhos
-  for (const [a, y0, y1] of [[41, 268, 492], [2281.5, 308, 498], [40, 1335, 1467], [2282, 1262, 1467]]) V3.zebra(px(a), 0.42, (pz(y0) + pz(y1)) / 2, 0.46, 0.84, pz(y1) - pz(y0));
+  // proteção baixa zebrada ao pé dos portões vermelhos (a de cima, à direita, rente à parede: as sombras das ruas 1 e 2 ficam na frente dela)
+  for (const [a, y0, y1] of [[41, 268, 492], [2286, 308, 498], [40, 1335, 1467], [2282, 1262, 1467]]) V3.zebra(px(a), 0.42, (pz(y0) + pz(y1)) / 2, 0.46, 0.84, pz(y1) - pz(y0));
 
   // ---------- paredes dos lados: trechos claros e portões vermelhos de enrolar ----------
   function lateral(pai, paiAlto, xx, giro, trechos) {                  // trechos: [y0, y1, 'parede' | 'portao' | 'vao'] no desenho

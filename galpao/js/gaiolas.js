@@ -4,10 +4,10 @@
 'use strict';
 V3.modulo('gaiolas', V3 => {
   const {G, px, pz, M, RUAS, FILL_R, mtx, semente, ZERO, ZERO0, tela, fraco} = V3, cena = V3.cena, {w: CW, d: CD, h: CH, base: CB} = V3.GAIOLA;
-  const NMAX = 470, CXMAX = 9, SCMAX = 2, NSACO = 260, NP = fraco ? 26 : 84, LP = fraco ? 24 : 40;      // NP: quantas no lote completo; LP: até que distância
+  const NMAX = 640, CXMAX = 9, SCMAX = 2, NSACO = 400, NFOLHA = 448, NP = fraco ? 26 : 84, LP = fraco ? 24 : 40;      // NFOLHA: quantas com rota; NP: quantas no lote completo; LP: até que distância
 
   // ===================== a gaiola =====================
-  const R = 0.042, R2 = 0.027, X = CW / 2 - R - 0.02, Z = CD / 2 - R - 0.02, XF = X - 0.085, ZF = Z - 0.085, RD = 0.22, TOPO = CH - R, MEIO = CB + (CH - CB) * 0.47, Y0 = CB - 0.03, aco = '#b4bac3', aco2 = '#a3aab4';
+  const R = 0.042, R2 = 0.027, X = CW / 2 - R - 0.02, Z = CD / 2 - R - 0.02, XF = X - 0.085, ZF = Z - 0.085, RD = 0.22, TOPO = CH - R, MEIO = CB + (CH - CB) * 0.47, Y0 = CB - 0.03, aco = '#b4bac3', aco2 = '#a3aab4', QR = {x: 0.55, y: 2.5};
   function corpo(o, fino) {
     const sg = fino ? 10 : fraco ? 4 : 5, t = (pts, r = R, cor = aco, raio = RD) => o.geo(V3.dobrado(pts, r, sg, raio, fino ? 6 : fraco ? 1 : 2, fino), cor, ZERO0);
     o.geo(V3.laje(V3.contorno(CW - 0.02, CD - 0.02, 0.15, fino ? 6 : 1), 0.13, fino ? 0.03 : 0.012, {baixo: false}), '#1f2732', mtx(0, CB - 0.115, 0));
@@ -23,6 +23,7 @@ V3.modulo('gaiolas', V3 => {
     for (const x of [-1, 1]) for (const z of [-1, 1]) V3.rodizio(o, x * (CW / 2 - 0.24), z * (CD / 2 - 0.22), 0.135, CB - 0.1);
     o.cubo('#c8261f', CW / 2 - 0.24, 0.27, CD / 2 - 0.06, 0.11, 0.03, 0.12, {b: 0.01, rx: 0.35}); o.cubo('#c8261f', -(CW / 2 - 0.24), 0.27, CD / 2 - 0.06, 0.11, 0.03, 0.12, {b: 0.01, rx: 0.35});                                    // pedal do freio
     o.laje('#e8ebef', 0, CB + (CH - CB) * 0.34, Z + 0.052, 1.02, 0.018, 0.58, {rx: Math.PI / 2, rc: 0.05, b: 0.007}); for (const s of [-1, 1]) o.cubo('#8a919c', s * 0.36, CB + (CH - CB) * 0.34 + 0.3, Z + 0.05, 0.09, 0.05, 0.05, {b: 0.012});          // porta-folha
+    o.laje('#e8ebef', QR.x, QR.y, Z + 0.052, 0.46, 0.018, 0.46, {rx: Math.PI / 2, rc: 0.04, b: 0.007}); for (const s of [-1, 1]) o.cubo('#8a919c', QR.x + s * 0.15, TOPO - 0.05, Z + 0.05, 0.05, 0.2, 0.03, {b: 0.009});          // plaquinha do QR, pendurada na travessa
     arames(o);
   }
   const alto = (u, l, y1, r) => { const k = Math.min(u, l - u); return k >= r ? y1 : y1 - (r - Math.sqrt(Math.max(0, r * r - (r - k) * (r - k)))); };      // até onde o arame sobe: acompanha o canto dobrado
@@ -73,18 +74,37 @@ V3.modulo('gaiolas', V3 => {
   const imB = peca(new THREE.PlaneGeometry(CW * 1.3, CD * 1.36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map: texS, transparent: true, depthWrite: false, toneMapped: false}), NMAX); imB.renderOrder = 1; imB.receiveShadow = false;
   const imHit = new THREE.InstancedMesh(V3.geo.cub, new THREE.MeshBasicMaterial({visible: false}), NMAX); for (let i = 0; i < NMAX; i++) imHit.setMatrixAt(i, ZERO); imHit.frustumCulled = false; cena.add(imHit);
   const LHIT = mtx(0, CH / 2, 0, 0, CW + 0.1, CH, CD + 0.3);
-  // folha com a rota, no porta-folha do portão: um quadro da textura para cada gaiola
-  const FC = 16, FL = Math.ceil(NMAX / FC), fw = fraco ? 96 : 192, fh = fw / 2, telaF = document.createElement('canvas'); telaF.width = FC * fw; telaF.height = FL * fh; const gF = telaF.getContext('2d');
+  // folha com a rota, no porta-folha do portão: um quadro da textura para cada gaiola com rota
+  const FC = 16, FL = Math.ceil(NFOLHA / FC), fw = fraco ? 96 : 192, fh = fw / 2, telaF = document.createElement('canvas'); telaF.width = FC * fw; telaF.height = FL * fh; const gF = telaF.getContext('2d');
   const texF = new THREE.CanvasTexture(telaF); texF.encoding = THREE.sRGBEncoding; texF.anisotropy = 4;
   const geoF = new THREE.PlaneGeometry(0.96, 0.48); { const uv = geoF.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) / FC, 1 - (1 - uv.getY(i)) / FL); }
-  const matF = V3.mat('#ffffff', {map: texF, roughness: 0.4, envMapIntensity: 0.8}); matF.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 pele;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvUv += pele.xy;'); };
-  const imP = peca(geoF, matF, NMAX, {pele: true}), LF = mtx(0, CB + (CH - CB) * 0.34, Z + 0.076); let folhaSuja = false;
+  const matF = V3.mat('#ffffff', {map: texF, roughness: 0.4, envMapIntensity: 0.8}); const porQuadro = s => { s.vertexShader = 'attribute vec4 pele;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvUv += pele.xy;'); }; matF.onBeforeCompile = porQuadro;
+  const imP = peca(geoF, matF, NMAX, {pele: true}), LF = mtx(0, CB + (CH - CB) * 0.34, Z + 0.076), quadros = [], quadrosSujos = new Set(), umQuadro = document.createElement('canvas'), gU = umQuadro.getContext('2d'); for (let i = NFOLHA - 1; i >= 0; i--) quadros.push(i); umQuadro.width = fw; umQuadro.height = fh;
   function folha(g) {
-    const c = g.i % FC, l = Math.floor(g.i / FC), x = c * fw, y = l * fh; imP.geometry.attributes.pele.setXY(g.i, c / FC, -l / FL); imP.geometry.attributes.pele.needsUpdate = true;
+    if (g.f < 0) { if (!quadros.length) return; g.f = quadros.pop(); } const c = g.f % FC, l = Math.floor(g.f / FC), x = c * fw, y = l * fh; imP.geometry.attributes.pele.setXY(g.i, c / FC, -l / FL); imP.geometry.attributes.pele.needsUpdate = true;
     gF.fillStyle = g.fora ? '#ffb066' : '#fdfdfb'; gF.fillRect(x, y, fw, fh); gF.fillStyle = '#1b2468'; gF.fillRect(x, y, fw, fh * 0.12);
     gF.font = `800 ${fh * 0.66}px "Barlow Condensed", sans-serif`; gF.fillStyle = '#14172c'; gF.textAlign = 'center'; gF.textBaseline = 'middle'; gF.fillText(g.rota, x + fw * 0.5, y + fh * 0.5, fw * 0.92);
-    const q = semente(g.i * 31 + 7); for (let b = fw * 0.12; b < fw * 0.88;) { const e = (1 + Math.floor(q() * 3)) * fw / 150; gF.fillRect(x + b, y + fh * 0.82, e, fh * 0.13); b += e + (1 + Math.floor(q() * 3)) * fw / 150; } folhaSuja = true;
+    const q = semente(g.i * 31 + 7); for (let b = fw * 0.12; b < fw * 0.88;) { const e = (1 + Math.floor(q() * 3)) * fw / 150; gF.fillRect(x + b, y + fh * 0.82, e, fh * 0.13); b += e + (1 + Math.floor(q() * 3)) * fw / 150; } quadrosSujos.add(g.f);
   }
+  const semFolha = g => { if (g.f >= 0) { quadros.push(g.f); g.f = -1; } };
+  const canto = new THREE.Vector2();
+  function mandarFolhas() {                                            // poucas: só os quadros que mudaram; muitas de uma vez (a primeira carga): a textura inteira
+    if (quadrosSujos.size > 24 || !texF.version || !V3.ren.capabilities.isWebGL2) texF.needsUpdate = true;
+    else { let falta = quadrosSujos.size; V3.ren.initTexture(texF); for (const f of quadrosSujos) { const x = f % FC * fw, y = Math.floor(f / FC) * fh; gU.drawImage(telaF, x, y, fw, fh, 0, 0, fw, fh); texF.generateMipmaps = --falta === 0; V3.ren.copyTextureToTexture(canto.set(x, telaF.height - y - fh), {image: umQuadro}, texF); } }
+    quadrosSujos.clear();
+  }
+
+  // o adesivo do QR: quatro desenhos com cara de QR de 29 módulos, que nenhum leitor entende. O código de verdade de cada gaiola está no painel
+  const texQ = tela(512, 512, (g, w) => {
+    g.fillStyle = '#fbfbf9'; g.fillRect(0, 0, w, w); g.fillStyle = '#14151a'; const r = semente(77), alvo = (x, y, a, b, t) => { const k = Math.max(Math.abs(x - a), Math.abs(y - b)); return k > t + 1 ? null : k === t || k <= t - 2; };      // alvo: os quadrados dos cantos
+    for (let q = 0; q < 4; q++) for (let y = 0; y < 29; y++) for (let x = 0; x < 29; x++) {
+      const c = [alvo(x, y, 3, 3, 3), alvo(x, y, 25, 3, 3), alvo(x, y, 3, 25, 3), Math.max(Math.abs(x - 22), Math.abs(y - 22)) < 3 ? alvo(x, y, 22, 22, 2) : null].find(v => v !== null), s = r() < 0.48;
+      if (c === undefined ? (x === 6 || y === 6 ? (x + y) % 2 === 0 : s) : c) g.fillRect(q % 2 * 256 + 12 + x * 8, (q >> 1) * 256 + 12 + y * 8, 8, 8);
+    }
+  });
+  const geoQ = new THREE.PlaneGeometry(0.42, 0.42).translate(QR.x, QR.y, Z + 0.076); { const uv = geoQ.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) / 2, uv.getY(i) / 2 + 0.5); }
+  const matQ = V3.mat('#ffffff', {map: texQ, roughness: 0.42, envMapIntensity: 0.8}); matQ.onBeforeCompile = porQuadro;
+  const imQ = peca(geoQ, matQ, NMAX, {pele: true}); imQ.name = 'adesivo do QR'; for (let i = 0; i < NMAX; i++) imQ.geometry.attributes.pele.setXY(i, i % 2 / 2, -((i >> 1) % 2) / 2);
 
   // ===================== o que vai dentro =====================
   // O fundo é dividido em colunas (lado a lado e, às vezes, uma atrás da outra); cada coluna tem um volume embaixo e
@@ -112,7 +132,7 @@ V3.modulo('gaiolas', V3 => {
   const vestirPerto = g => { g.cx.forEach((c, q) => pelesP.setXYZW(g.q * CXMAX + q, c.pele[0], c.pele[1], peles.getZ(g.i * CXMAX + q), peles.getW(g.i * CXMAX + q))); pelesP.needsUpdate = true; };
   function desenhar(g) {
     const k = g.s, x = g.x + g.dx, z = g.z + g.dz, Mg = k <= 0.001 ? ZERO : mtx(x, g.y, z, g.ry, k, k, k), i = g.i, p = g.q; g.m = Mg;
-    imE.setMatrixAt(i, p < 0 ? Mg : ZERO); imT.setMatrixAt(i, p < 0 ? Mg : ZERO); if (p >= 0) imEp.setMatrixAt(p, Mg); sE.setMatrixAt(i, Mg); imF.setMatrixAt(i, Mg); imP.setMatrixAt(i, g.rota ? _a.multiplyMatrices(Mg, LF) : ZERO);
+    imE.setMatrixAt(i, p < 0 ? Mg : ZERO); imT.setMatrixAt(i, p < 0 ? Mg : ZERO); if (p >= 0) imEp.setMatrixAt(p, Mg); sE.setMatrixAt(i, Mg); imF.setMatrixAt(i, Mg); imQ.setMatrixAt(i, Mg); imP.setMatrixAt(i, g.f >= 0 ? _a.multiplyMatrices(Mg, LF) : ZERO);
     for (let q = 0; q < CXMAX; q++) { const m = q < g.cx.length ? _a.multiplyMatrices(Mg, g.cx[q].m) : ZERO; sC.setMatrixAt(i * CXMAX + q, m); imC.setMatrixAt(i * CXMAX + q, p < 0 ? m : ZERO); if (p >= 0) imCp.setMatrixAt(p * CXMAX + q, m); }
     g.is.forEach((k, q) => { _a.multiplyMatrices(Mg, g.sc[q]); sS.setMatrixAt(k, _a); imS.setMatrixAt(k, p < 0 ? _a : ZERO); }); if (p >= 0) for (let q = 0; q < SCMAX; q++) imSp.setMatrixAt(p * SCMAX + q, q < g.is.length ? _a.multiplyMatrices(Mg, g.sc[q]) : ZERO);
     const b = Math.max(0, 1 - g.y / 5) * k; imB.setMatrixAt(i, b <= 0.01 ? ZERO : mtx(x + 0.05, 0.02, z - 0.03, g.ry, b, 1, b));
@@ -122,26 +142,29 @@ V3.modulo('gaiolas', V3 => {
   function vestir(g) { g.cx.forEach((c, q) => peles.setXY(g.i * CXMAX + q, c.pele[0], c.pele[1])); peles.needsUpdate = true; if (g.q >= 0) vestirPerto(g); }
   function nova(o) {
     if (!livres.length) return null;
-    const g = Object.assign({i: livres.pop(), x: 0, y: 0, z: 0, ry: 0, dx: 0, dz: 0, s: 1, nivel: 0.8}, o), sorte = semente((g.semente || g.i * 7919 + 17) % 2147483646 + 1); sorte(); sorte(); g.q = -1;
+    const g = Object.assign({i: livres.pop(), x: 0, y: 0, z: 0, ry: 0, dx: 0, dz: 0, s: 1, nivel: 0.8}, o), sorte = semente((g.semente || g.i * 7919 + 17) % 2147483646 + 1); sorte(); sorte(); g.q = g.f = -1;
     Object.assign(g, encher(sorte, g.nivel, g.tipo)); g.is = g.sc.map(() => sacosLivres.pop()).filter(k => k !== undefined); g.is.forEach(k => sacosEmUso.add(k)); lista[g.i] = g; vestir(g); if (g.rota) folha(g); if (g.rua) { g.rua.ocup.add(g.area + g.k); g.rua.gaiolas.push(g); } desenhar(g); V3.sombra(); return g;
   }
   function soltar(g) { if (g.rua && g.rua.gaiolas.includes(g)) { g.rua.ocup.delete(g.area + g.k); g.rua.gaiolas.splice(g.rua.gaiolas.indexOf(g), 1); } }
-  function apagar(g) { if (!lista[g.i]) return; soltar(g); g.s = 0; g.cx = []; desenhar(g); afastar(g); g.is.forEach(k => { sacosEmUso.delete(k); sacosLivres.push(k); }); g.is = []; if (g.eti) { cena.remove(g.eti); g.eti.material.map.dispose(); g.eti.material.dispose(); g.eti = null; } lista[g.i] = null; livres.push(g.i); V3.sombra(); }
+  function apagar(g) { if (lista[g.i] !== g) return; soltar(g); g.s = 0; g.cx = []; desenhar(g); afastar(g); semFolha(g); g.is.forEach(k => { sacosEmUso.delete(k); sacosLivres.push(k); }); g.is = []; if (g.eti) { cena.remove(g.eti); g.eti.material.map.dispose(); g.eti.material.dispose(); g.eti = null; } lista[g.i] = null; livres.push(g.i); V3.sombra(); }
+  /** Põe a rota numa gaiola, {id, rota: 'VX6·7', rotas: ['VX6', 'VX7'], fora}, com a folha no portão. Sem nada, ela volta a ser cenário. */
+  function rotular(g, {id, rota = '', rotas = [], fora = false} = {}) { Object.assign(g, {id, rota, rotas, fora}); if (rota) folha(g); else semFolha(g); desenhar(g); }
   /** Desloca só o desenho de uma gaiola, para outra passar; desviar(g, 0, 0) devolve. O lugar dela (g.x, g.z) não muda. */
   function desviar(g, dx, dz) { if (g.dx === dx && g.dz === dz) return; g.dx = dx; g.dz = dz; desenhar(g); }
 
   // ===================== onde cada gaiola mora =====================
   // Os lugares são os do sistema, na mesma ordem: 'r' fileira, 'i' ilhota e 's' sombra de cada rua, e 'x' XPT. O Lado A saiu do desenho sem
   // as sombras das ruas 1 e 2 (a parede da doca encosta ali): completa com as de uma rua cheia do mesmo lado, como em js/painel/base.js.
-  const SOMBRAS = {}, RECUO = 0.15; for (const lado of ['B', 'A']) {
+  const SOMBRAS = {}, XPT = V3.ruaXpt = {}; for (const lado of ['B', 'A']) {
     const cheia = G[lado].reduce((a, u) => (u.sslots.length > a.sslots.length ? u : a)); SOMBRAS[lado] = G[lado].map(u => { const dy = u.block[1] - cheia.block[1]; return u.sslots.length === cheia.sslots.length ? u.sslots : cheia.sslots.map(b => [b[0], b[1] + dy, b[2], b[3] + dy]); });
+    XPT[lado] = {lado, n: 0, ocup: new Set(), gaiolas: []};           // o XPT de cada lado, como se fosse uma rua de número 0
   }
-  /** Os lugares desenhados de uma área, na ordem do sistema (no XPT, null onde não há lugar). r: um de V3.RUAS; no XPT, {lado, n: 0}. */
+  /** Os lugares desenhados de uma área, na ordem do sistema (no XPT, null onde não há lugar). r: um de V3.RUAS; no XPT, V3.ruaXpt.B ou {lado: 'B', n: 0}. */
   const lugares = (r, area) => (!r.n || area === 'x' ? G.xpt[r.lado].slots : area === 'i' ? G[r.lado][r.n - 1].islots : area === 's' ? SOMBRAS[r.lado][r.n - 1] : G[r.lado][r.n - 1].slots);
-  /** Onde fica, no chão, o lugar k. Além do desenho (a sombra não tem limite), o último lugar da área. A ilhota se afasta da fileira de cima e a
-   *  sombra do Lado A se afasta da parede: no desenho elas encostam. */
+  /** Onde fica, no chão, o lugar k. Além do desenho (a sombra não tem limite), o último lugar da área. No desenho algumas encostam, e aqui se
+   *  afastam um pouco: a ilhota da fileira de cima, a sombra do Lado A da parede e do portão e, no XPT, as duas fileiras de baixo uma da outra. */
   function lugar(r, area, k) {
-    const l = lugares(r, area), c = V3.chaoDaVaga(l[k] || l.reduce((a, v) => v || a)); return {x: c.x - (area === 's' && r.lado === 'A' ? RECUO : 0), z: c.z + (area === 'i' ? RECUO : 0), ry: 0};
+    const l = lugares(r, area), x = !r.n || area === 'x', c = V3.chaoDaVaga(l[k] || l.reduce((a, v) => v || a)); return {x: c.x - (area === 's' && !x && r.lado === 'A' ? 0.28 : 0), z: c.z + (x ? (k >= 30 ? 0.07 : k >= 20 ? -0.07 : 0) : area === 'i' ? 0.15 : 0), ry: 0};
   }
   function vagaLivre(r) {
     const k = FILL_R.find(k => !r.ocup.has('r' + k)); if (k !== undefined) return ['r', k];
@@ -157,7 +180,7 @@ V3.modulo('gaiolas', V3 => {
   V3.gaiolaSolta = (x, z, o = {}) => nova(Object.assign({x, z, nivel: 0.7}, o));
   const rG = semente(321), nv = () => 0.72 + rG() * 0.38;
   for (const y of [1372, 1447]) for (let i = 0; i < 8; i++) nova({x: px(88 + i * 56.8), z: pz(y) - CD / 2, nivel: nv()});            // reatribuição
-  V3.reprocesso = [1386, 1443].map(x => nova({x: px(x), z: pz(1447) - CD / 2, nivel: 1}));                                                    // reprocesso
+  V3.reprocesso = [1386, 1443].map(x => nova({x: px(x), z: pz(1452.5) - CD / 2, nivel: 1}));                                                    // reprocesso
   for (const x of [853, 910, 967, 1023]) nova({x: px(x), z: pz(145) - CD / 2, nivel: 1.1});                                          // ao lado da Área PS
   for (const x of [1396.5, 1588.5]) nova({x: px(x), z: pz(301) - CD / 2, nivel: 0.95});                                              // bancadas
   V3.gaiolaDeSacos = (x, z, r = rG) => {                               // prateleira no meio e sacos amarelos em cima e embaixo
@@ -174,7 +197,7 @@ V3.modulo('gaiolas', V3 => {
   const quedas = [];
   function cair(g) { g.y = 7; desenhar(g); quedas.push({g, t0: V3.agora()}); }
   let conta = 0, vez = 0;
-  const TODAS = [imE, imF, imT, imP, imB, imHit, sE], usar = () => { let n = lista.length; while (n && !lista[n - 1]) n--; for (const im of TODAS) im.count = n; imC.count = sC.count = n * CXMAX; let s = 0; for (const k of sacosEmUso) if (k >= s) s = k + 1; imS.count = sS.count = s; let p = 0; for (const g of lista) if (g && g.q >= p) p = g.q + 1; imEp.count = p; imCp.count = p * CXMAX; imSp.count = p * SCMAX; };
+  const TODAS = [imE, imF, imT, imP, imQ, imB, imHit, sE], usar = () => { let n = lista.length; while (n && !lista[n - 1]) n--; for (const im of TODAS) im.count = n; imC.count = sC.count = n * CXMAX; let s = 0; for (const k of sacosEmUso) if (k >= s) s = k + 1; imS.count = sS.count = s; let p = 0; for (const g of lista) if (g && g.q >= p) p = g.q + 1; imEp.count = p; imCp.count = p * CXMAX; imSp.count = p * SCMAX; };
   V3.animar((dt, t, agora) => {
     if (agora - vez > 220) { vez = agora; escolher(); }
     for (let i = quedas.length - 1; i >= 0; i--) { const q = quedas[i], k = Math.min(1, (agora - q.t0) / 620), e = 1 - Math.pow(1 - k, 3); q.g.y = 7 * (1 - e); if (lista[q.g.i] === q.g) desenhar(q.g); if (k >= 1) { q.g.y = 0; if (lista[q.g.i] === q.g) { desenhar(q.g); onda(q.g.x, q.g.z); } quedas.splice(i, 1); } }
@@ -183,19 +206,24 @@ V3.modulo('gaiolas', V3 => {
       for (const im of [...TODAS, imC, sC, imS, sS, imEp, imCp, imSp]) im.instanceMatrix.needsUpdate = true; sujo = false; usar();
       if (!fraco || ++conta % 3 === 0 || !quedas.length) V3.sombra();                     // no celular a sombra acompanha a cada 3 quadros
     }
-    if (folhaSuja) { texF.needsUpdate = true; folhaSuja = false; }
-  });
+    if (quadrosSujos.size) mandarFolhas();
+  }, false, true);
 
   // ---------- onde o toque acerta: a gaiola e a área de cada rua ----------
   const ruaHits = RUAS.map(r => {
     const x0 = px(r.lado === 'B' ? 866 : 1517), x1 = px(r.lado === 'B' ? 1476 : 2124), z0 = pz(r.y - 24), z1 = pz(r.y + 104);
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.3, z1 - z0), new THREE.MeshBasicMaterial({visible: false})); m.position.set((x0 + x1) / 2, 0.1, (z0 + z1) / 2); m.userData.rua = r; r.area = [x0, z0, x1, z1]; cena.add(m); return m;
   });
-  V3.picaveis.push({objetos: [imHit, ...ruaHits], resolver: h => h.object === imHit ? lista[h.instanceId] || undefined : h.object.userData.rua});
+  if (V3.cfg.painel) {                                                 // aberto pelo painel: o toque já sai como V3.ponte.tocou espera
+    const area = (rs, toque) => { const de = i => Math.min(...rs.map(r => r[i])), ate = i => Math.max(...rs.map(r => r[i])), x0 = V3.X(de(0)), z0 = V3.Z(de(1)), x1 = V3.X(ate(2)), z1 = V3.Z(ate(3)), m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.3, z1 - z0), ruaHits[0].material); m.position.set((x0 + x1) / 2, 0.1, (z0 + z1) / 2); m.userData.toque = toque; cena.add(m); return m; };
+    for (const m of ruaHits) m.userData.toque = {tipo: 'rua', lado: m.userData.rua.lado, rua: m.userData.rua.n};
+    const areas = [area([G.big], {tipo: 'area', nome: 'big'}), area([G.tint], {tipo: 'area', nome: 'tint'})]; for (const lado of ['B', 'A']) { areas.push(area([G.xpt[lado].head, ...G.xpt[lado].slots.filter(Boolean)], {tipo: 'xpt', lado})); SOMBRAS[lado].forEach((l, i) => areas.push(area(l, {tipo: 'rua', lado, rua: i + 1}))); }
+    V3.picaveis.push({objetos: [imHit, ...ruaHits, ...areas], resolver: h => { if (h.object !== imHit) return h.object.userData.toque; const g = lista[h.instanceId]; return g && {tipo: 'gaiola', id: g.id}; }});
+  } else V3.picaveis.push({objetos: [imHit, ...ruaHits], resolver: h => h.object === imHit ? lista[h.instanceId] || undefined : h.object.userData.rua});
 
   /** Onde fica, na gaiola, o adesivo do QR dela: é para lá que o coletor aponta. */
-  V3.pontoDoQr = g => ({x: g.x + 0.55, y: 2.5, z: g.z + 0.88});
+  V3.pontoDoQr = g => ({x: g.x + QR.x, y: QR.y, z: g.z + 0.88});
 
-  V3.gaiolas = {CH, lista, nova, apagar, soltar, desenhar, desviar, vestir, folha, lugares, lugar, vagaLivre, caminho, noCaminho, onda, cair,
+  V3.gaiolas = {CH, lista, nova, apagar, soltar, desenhar, desviar, rotular, vestir, folha, lugares, lugar, vagaLivre, caminho, noCaminho, onda, cair,
     corredor: {B: px(813.5), A: px(2175.5)}, saida: {x: V3.CASA.X0 - 5, z: pz(1496)}};
 }, 40);

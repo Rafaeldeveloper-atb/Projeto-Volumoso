@@ -48,6 +48,7 @@ window.V3 = (() => {
   V3.fraco = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
   V3.calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
   V3.erros = [];
+  V3.andamento = V3.quadros = 0;                                     // quanto já montou (0 a 1) e quantos quadros já foram desenhados: por aqui o painel sabe se o galpão está vivo
 
   // ===================== a planta: ruas, vagas, ilhotas, sombra (vale para todos os módulos) =====================
   // Tamanho da gaiola (medido no desenho): 86 cm de largura, 69 cm de fundo, 1,16 m de altura.
@@ -66,7 +67,8 @@ window.V3 = (() => {
   // ===================== registro dos módulos e do quadro a quadro =====================
   const modulos = [], animacoes = [], finais = [];
   V3.modulo = (nome, fn, ordem = 50) => modulos.push({nome, fn, ordem});
-  V3.animar = (fn, fim) => (fim ? finais : animacoes).push(fn);                 // fn(dt, t, agora) a cada quadro; fim: depois de tudo já ter andado
+  // fn(dt, t, agora) a cada quadro. fim: depois de tudo já ter andado; vital: sem ela o mapa mostraria coisa errada
+  V3.animar = (fn, fim, vital) => (fim ? finais : animacoes).push({fn, vital, falhas: 0});
   V3.picaveis = [];                                                              // {objetos: [mesh], resolver(hit) → coisa clicada}
   let sombraSuja = true;
   V3.sombra = () => { sombraSuja = true; };                                      // algo que faz sombra mudou de lugar
@@ -449,10 +451,10 @@ window.V3 = (() => {
 
     const lista = modulos.sort((a, b) => a.ordem - b.ordem).filter(m => !V3.cfg.modulos || V3.cfg.modulos.includes(m.nome));
     for (let i = 0; i < lista.length; i++) {                                      // um módulo por vez, para a tela de carregamento andar
-      aoAndar(i / lista.length); await new Promise(r => setTimeout(r, 0));
+      V3.andamento = i / lista.length; aoAndar(V3.andamento); await new Promise(r => setTimeout(r, 0));
       try { lista[i].fn(V3); } catch (e) { V3.erros.push(`${lista[i].nome}: ${e.message}`); }
     }
-    fecharTudo(); aoAndar(1);
+    fecharTudo(); V3.andamento = 1; aoAndar(1);
 
     if (V3.cfg.regiao) enquadrar(V3.cfg.regiao, V3.cfg.angulo);
     const relogio = new THREE.Clock();
@@ -468,7 +470,13 @@ window.V3 = (() => {
     // O relógio das animações: o da página ou, com ?passo na barra de endereço, só o que V3.adiantar(segundos) mandar passar. É assim que
     // as fotos e os testes chegam a qualquer momento de uma cena, sempre do mesmo jeito e sem esperar.
     let vez = -1e9, passou = 0, adiante = 0; V3.agora = () => (V3.cfg.passo ? 0 : performance.now()) + adiante;
-    const andar = dt => { passou += dt; const agora = V3.agora(); for (const f of animacoes) f(dt, passou, agora); for (const f of finais) f(dt, passou, agora); };
+    // Uma animação que falha três vezes seguidas sai da fila, e o resto do galpão continua: enfeite não derruba o mapa. Uma vital derruba, e o
+    // painel mostra a planta de reserva.
+    const rodar = (a, dt, agora) => {
+      if (a.falhas > 2) return;
+      try { a.fn(dt, passou, agora); a.falhas = 0; } catch (e) { a.falhas++; console.error(e); if (V3.erros.length < 50) V3.erros.push(`animação: ${e.message}`); if (a.vital && a.falhas > 2) V3.ponte.caiu('erro'); }
+    };
+    const andar = dt => { passou += dt; const agora = V3.agora(); for (const a of animacoes) rodar(a, dt, agora); for (const a of finais) rodar(a, dt, agora); };
     const canal = new MessageChannel(), respirar = () => new Promise(ok => { canal.port1.onmessage = ok; canal.port2.postMessage(0); });
     V3.carregando = new Set();                                                    // promessas de coisas de fora do galpão (a réplica do sistema): o ensaio espera por elas
     V3.adiantar = async (seg, passo = 1 / 30) => { for (let n = Math.max(1, Math.round(seg / passo)); n > 0; n--) { while (V3.carregando.size) await Promise.all(V3.carregando); adiante += passo * 1000; andar(passo); await respirar(); } desenhar(); };
@@ -482,6 +490,7 @@ window.V3 = (() => {
       const longe = cam.position.distanceTo(ctl.target), perto = Math.min(14, Math.max(0.22, longe * 0.035)); if (Math.abs(perto - cam.near) > cam.near * 0.12) { cam.near = perto; cam.updateProjectionMatrix(); }
       cena.fog.near = 90 + longe * 1.35; cena.fog.far = 260 + longe * 2.6; cena.fog.color.copy(V3.FUNDO); if (V3.imagem && V3.imagem.ligada) cena.fog.color.convertLinearToSRGB();      // no quadro à parte a névoa entra com a cor já pronta
       if (V3.imagem && V3.imagem.ligada) V3.imagem.desenhar(); else ren.render(cena, cam);
+      V3.quadros++;
     };
     if (aoMontar) aoMontar(V3);
     if (V3.cfg.passo) V3.adiantar(0.1); else quadro();
