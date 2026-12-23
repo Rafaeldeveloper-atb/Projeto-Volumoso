@@ -44,7 +44,7 @@ const receita = () => { const t = fs.readFileSync(path.join(__dirname, '..', '..
   diz('leve: a sombra do que está parado se refaz no máximo 2 vezes por segundo', fixas / seg <= 2, {fixas, seg: Math.round(seg)});
 
   // ---------- ninguém toca há 10 minutos ----------
-  await pg.evaluate(() => { G4.fluidez.semToque(600001); }); diz('10 minutos sem toque: o passeio começa sozinho', await ate(() => G4.descansando() && document.querySelector('iframe').contentDocument.body.classList.contains('filme'), null, 4000)); diz('no passeio, as barras do painel somem', await pg.evaluate(() => { const b = document.querySelector('.bar'); return !b || getComputedStyle(b).visibility === 'hidden' || getComputedStyle(b).opacity === '0'; }));
+  await pg.evaluate(() => { G4.fluidez.semToque(600001); }); diz('10 minutos sem toque: o passeio começa sozinho', await ate(() => G4.descansando() && document.querySelector('iframe').contentDocument.body.classList.contains('filme'), null, 4000)); diz('no passeio, as barras do painel somem', await ate(() => ['.bar', '.zoom', '.panel', '.search'].every(q => { const b = document.querySelector(q); return !b || getComputedStyle(b).visibility === 'hidden'; }), null, 3000));
   await pg.mouse.move(300, 200); await pg.mouse.move(320, 210); diz('qualquer toque, no painel ou no galpão, acaba com ele e volta para a rua que estava aberta', await ate(() => !G4.descansando() && G4.vistas.atual().tipo === 'rua', null, 6000)); await abrir();
 
   // ---------- o que não anima ----------
