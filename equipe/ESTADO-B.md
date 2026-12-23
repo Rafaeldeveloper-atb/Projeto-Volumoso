@@ -14,7 +14,7 @@
 3. **Chegada na vaga:** sem animação. Só se atualiza no sistema. A cena `chegada` saiu do projeto.
 4. **Bancada e Flow:** aprovados como estão.
 5. **Área BIG e Tintas e Pneus:** só um movimento simples, em volta sem fim, porque o sistema ainda não usa essas áreas. **É da Frente A** (A9).
-6. **Em todas:** simples e bem-feito. Nada de animação complicada.
+6. **Capricho no lugar certo:** nas gaiolas do Lado A e do Lado B, animações muito bem elaboradas e muito bem arquitetadas. Nas áreas que ainda não são usadas, simples e bem-feitas. Em nenhuma área, nada mais complicado do que precisa. **Vale para as duas frentes.**
 
 Já está escrito em `equipe/PLANO-B.md` (seção 3) e em `galpao/LEIA-ME.md` (parte 2).
 

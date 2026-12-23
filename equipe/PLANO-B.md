@@ -78,7 +78,7 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2, e continua valendo.
 3. **Chegada na vaga:** sem animação nenhuma. Só se atualiza no sistema. A cena `chegada` saiu do projeto.
 4. **Bancada e Flow:** aprovados como estão. Nada de cena nova ali.
 5. **Área BIG e Tintas e Pneus** (da Frente A): só um movimento simples, em volta sem fim.
-6. **Em todas:** simples e bem-feito. Nada de animação complicada nem de gente andando à toa.
+6. **Capricho no lugar certo:** nas gaiolas do Lado A e do Lado B (stage, saída, tudo o que acontece nas ruas), as animações têm de ser muito bem elaboradas e muito bem arquitetadas. Nas áreas que ainda não são usadas, simples e bem-feitas. Em nenhuma área, nada mais complicado do que precisa.
 
 ## 4. A sua metade: o movimento e a câmera
 
