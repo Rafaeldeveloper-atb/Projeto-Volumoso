@@ -135,6 +135,9 @@ function tela(V3) {
   V3.irPara = (v, ms) => { if (v === 'passeio') { if (passeio) { parar(); marcarVista(null); } else comecarPasseio(); } else if (v === 'dentro') { if (!pe) entrar(ms === 1); } else { parar(); irPara(v, ms); } };
   botoes.forEach(b => b.addEventListener('click', () => V3.irPara(b.dataset.v)));
 
+  // A placa de vídeo pode soltar a página (computador que dormiu, driver que reiniciou). No painel, quem cuida é ele: entra a planta e o galpão volta sozinho. Aqui, recarrega.
+  if (!V3.cfg.painel) V3.ren.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); falhar('A placa de vídeo parou por um instante. Voltando…'); setTimeout(() => location.reload(), 1500); });
+
   // ===================== toque e mouse: girar, escolher rua ou gaiola =====================
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), cv = V3.ren.domElement, chao = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt = new THREE.Vector3(); let baixo = null, mouseMudou = false;
   const porTela = e => ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -176,7 +179,7 @@ function tela(V3) {
     if (T && !V3.cfg.painel) desenharTempo();
     // Os primeiros quadros são os mais pesados: é quando a placa de vídeo prepara tudo. Eles passam atrás da tela de carregamento, até o galpão correr liso.
     const firme = V3.cfg.passo ? Promise.resolve() : (async () => { const ini = performance.now(); let antes = ini, bons = 0; while (bons < 4 && antes - ini < 2200) { await new Promise(requestAnimationFrame); const t = performance.now(); bons = t - antes < 40 ? bons + 1 : 0; antes = t; } })();
-    firme.then(() => { carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700); });
+    firme.then(() => { V3.fluidez.abriu = performance.now(); carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700); });
     const pedida = NOMES.includes(V3.cfg.vista) ? V3.cfg.vista : '', v = pedida || (calmo || V3.cfg.painel ? 'geral' : 'planta');
     if (V3.travado) return; if (V3.cfg.vista === 'dentro') entrar(true); else { irPara(v, 1); if (V3.cfg.cena) ensaiar(V3.cfg.cena); else if (v === 'planta' && !pedida) firme.then(() => setTimeout(() => { if (!baixo && !V3.voando() && vista === 'planta') irPara('geral', 2600); }, 700)); }
   }

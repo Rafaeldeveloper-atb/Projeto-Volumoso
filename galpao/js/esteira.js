@@ -85,7 +85,7 @@ V3.modulo('esteira', V3 => {
   // Andando: descem pela correia; quase todos entram na carretilha de uma rua (à esquerda no Lado B, à direita no A),
   // correm até a ponta e somem no estágio; os outros seguem até o goleiro.
   const N = V3.fraco ? 26 : 38, im = V3.instanciar(V3.geoCaixa, V3.M.caixa, N, true), sacos = V3.instanciar(V3.geoSaco, V3.M.saco, N), pac = [];
-  im.castShadow = sacos.castShadow = false; V3.cena.add(im, sacos); const so = V3.fraco ? null : V3.instanciar(V3.geo.cub, new THREE.MeshBasicMaterial(), N); if (so) V3.silhueta(so);
+  im.castShadow = sacos.castShadow = false; V3.cena.add(im, sacos); V3.porLonge(sacos, V3.geoSaco, V3.geoSacoErmo, [EX, Z0, EX, Z1]); const so = V3.fraco ? null : V3.instanciar(V3.geo.cub, new THREE.MeshBasicMaterial(), N); if (so) { V3.silhueta(so); so.layers.set(1); V3.vivo(marca => { for (const p of pac) if (p.onde) marca(p.onde.x, p.onde.y, p.onde.z, 0.9); }); }
   const blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#05070d', transparent: true, opacity: V3.fraco ? 0.34 : 0.16, depthWrite: false}), N); blob.frustumCulled = false; blob.renderOrder = 2; V3.cena.add(blob);
   const VEL = 2.6, COMP = Z1 - Z0, sorte = semente(99);
   function novo(p, d) {
@@ -110,10 +110,10 @@ V3.modulo('esteira', V3 => {
     const v = V3.calmo ? 0 : VEL * V3.esteiraCentral.ritmo * dt; texCorreia.offset.y = (texCorreia.offset.y + v / 2.6) % 1;
     for (const p of pac) {
       p.d += v; let q = por(p); if (!q && p.d > 0) { novo(p, -sorte() * 2); q = null; }
-      const m = q ? mtx(q.x, q.y - p.h * (1 - q.k) / 2, q.z, q.ry, p.w * q.k, p.h * q.k, p.p * q.k) : ZR;
+      p.onde = q; const m = q ? mtx(q.x, q.y - p.h * (1 - q.k) / 2, q.z, q.ry, p.w * q.k, p.h * q.k, p.p * q.k) : ZR;
       im.setMatrixAt(p.i, p.saco ? ZR : m); sacos.setMatrixAt(p.i, p.saco ? m : ZR);
       if (so) so.setMatrixAt(p.i, m); blob.setMatrixAt(p.i, q ? mtx(q.x + 0.05, q.y - p.h / 2 + 0.012, q.z - 0.03, q.ry, p.w * 1.18 * q.k, 1, p.p * 1.18 * q.k) : ZR);
     }
-    im.instanceMatrix.needsUpdate = sacos.instanceMatrix.needsUpdate = blob.instanceMatrix.needsUpdate = true; if (so) { so.instanceMatrix.needsUpdate = true; V3.sombra(); }
+    im.instanceMatrix.needsUpdate = sacos.instanceMatrix.needsUpdate = blob.instanceMatrix.needsUpdate = true; if (so) { so.instanceMatrix.needsUpdate = true; V3.sombraViva(); }
   });
 }, 30);

@@ -45,10 +45,7 @@ window.V3 = (() => {
     passo: q.has('passo'),
     painel: q.has('painel'),
   };
-  V3.fraco = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
-  if (!V3.fraco && !V3.cfg.passo) try {                                 // computador sem placa de vídeo dedicada: os mesmos cuidados do celular
-    const g = document.createElement('canvas').getContext('webgl2') || {}, e = g.getExtension && g.getExtension('WEBGL_debug_renderer_info'), placa = e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; V3.fraco = !g.getExtension || (/intel|swiftshader|llvmpipe|basic render|mesa|radeon\(tm\) (r\d|vega \d |graphics)/i.test(placa) && !/arc/i.test(placa)); if (g.getExtension && g.getExtension('WEBGL_lose_context')) g.getExtension('WEBGL_lose_context').loseContext();
-  } catch (e) { V3.fraco = true; }
+  V3.fraco = false;                                                 // peças mais simples: quem decide é js/fluidez.js, que conhece o aparelho
   V3.calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
   V3.erros = [];
   V3.andamento = V3.quadros = 0;                                     // quanto já montou (0 a 1) e quantos quadros já foram desenhados: por aqui o painel sabe se o galpão está vivo
@@ -73,8 +70,6 @@ window.V3 = (() => {
   // fn(dt, t, agora) a cada quadro. fim: depois de tudo já ter andado; vital: sem ela o mapa mostraria coisa errada
   V3.animar = (fn, fim, vital) => (fim ? finais : animacoes).push({fn, vital, falhas: 0});
   V3.picaveis = [];                                                              // {objetos: [mesh], resolver(hit) → coisa clicada}
-  let sombraSuja = true;
-  V3.sombra = () => { sombraSuja = true; };                                      // algo que faz sombra mudou de lugar
 
   // ===================== texturas e materiais =====================
   let aniso = 1;
@@ -233,16 +228,21 @@ window.V3 = (() => {
   // const o = V3.obra('nome'); o.cubo('#cor', x, y, z, w, h, d, {ry, b: raio da quina}); o.em(x, y, z, ry, () => {...peças no lugar novo...})
   // As peças entram num mesmo objeto, com a cor em cada vértice. Fechado depois de todos os módulos.
   V3.geo = {cub: new THREE.BoxGeometry(1, 1, 1), esf: new THREE.SphereGeometry(1, 20, 14), esfLeve: new THREE.SphereGeometry(1, 10, 7)};
-  const obras = new Map(), poucos = n => V3.fraco ? Math.max(6, Math.round(n * 0.7)) : n;       // no celular, peças redondas com menos lados
+  const obras = new Map(), regioes = [], poucos = n => V3.fraco ? Math.max(6, Math.round(n * 0.7)) : n;       // no celular, peças redondas com menos lados
   class Obra {
-    constructor(nome, material, o) { this.nome = nome; this.material = material; this.sombra = o.sombra !== false; this.pai = o.pai || null; this.pos = []; this.nor = []; this.cor = []; this.ind = []; this.pilha = [new THREE.Matrix4()]; }
+    constructor(nome, material, o) { this.nome = nome; this.material = material; this.sombra = o.sombra !== false; this.pai = o.pai || null; this.pos = []; this.nor = []; this.cor = []; this.ind = []; this.partes = []; this.pilha = [new THREE.Matrix4()]; }
     get m() { return this.pilha[this.pilha.length - 1]; }
     em(x, y, z, ry, f, s = 1, rx = 0, rz = 0) { this.pilha.push(new THREE.Matrix4().multiplyMatrices(this.m, V3.mtx(x, y, z, ry, s, s, s, rx, rz))); f(); this.pilha.pop(); return this; }
     vert(e, x, y, z, nx, ny, nz, c) {                                            // um ponto já levado para o lugar dele (e = elementos da matriz)
       this.pos.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
       const a = e[0] * nx + e[4] * ny + e[8] * nz, b = e[1] * nx + e[5] * ny + e[9] * nz, d = e[2] * nx + e[6] * ny + e[10] * nz, l = Math.sqrt(a * a + b * b + d * d) || 1; this.nor.push(a / l, b / l, d / l); this.cor.push(c.r, c.g, c.b);
     }
+    parte(i0, p0) {                                                              // anota a peça que acabou de entrar: de onde a onde vai, onde fica e de que tamanho é
+      const P = this.pos, a = [1e9, 1e9, 1e9], z = [-1e9, -1e9, -1e9]; for (let i = p0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { const v = P[i + k]; if (v < a[k]) a[k] = v; if (v > z[k]) z[k] = v; }
+      this.partes.push({i0, n: this.ind.length - i0, x: (a[0] + z[0]) / 2, y: (a[1] + z[1]) / 2, z: (a[2] + z[2]) / 2, r: Math.hypot(z[0] - a[0], z[1] - a[1], z[2] - a[2]) / 2}); return this;
+    }
     geo(g, cor, local) {
+      const i0 = this.ind.length, p0 = this.pos.length;
       const M = new THREE.Matrix4().multiplyMatrices(this.m, local), N = new THREE.Matrix3().getNormalMatrix(M), p = g.attributes.position, n = g.attributes.normal, b = this.pos.length / 3;
       const c = cor && cor.isColor ? cor : new THREE.Color(cor || '#ffffff'), vc = g.attributes.color;
       for (let i = 0; i < p.count; i++) {
@@ -251,22 +251,24 @@ window.V3 = (() => {
         if (vc) this.cor.push(vc.getX(i) * c.r, vc.getY(i) * c.g, vc.getZ(i) * c.b); else this.cor.push(c.r, c.g, c.b);
       }
       if (g.index) for (let i = 0; i < g.index.count; i++) this.ind.push(b + g.index.getX(i)); else for (let i = 0; i < p.count; i++) this.ind.push(b + i);
-      return this;
+      return this.parte(i0, p0);
     }
     cubo(cor, x, y, z, w, h, d, o = {}) {                                        // bloco de quinas redondas (b: raio da quina)
+      const i0 = this.ind.length, p0 = this.pos.length;
       const r = raioDe(w, h, d, o.b), n = o.n || (r > 0.2 ? 4 : r > 0.09 ? 3 : r > 0.055 ? 2 : 1), t = molde(V3.fraco ? Math.max(1, n - 1) : n), e = new THREE.Matrix4().multiplyMatrices(this.m, V3.mtx(x, y, z, o.ry || 0, 1, 1, 1, o.rx || 0, o.rz || 0)).elements, c = cor && cor.isColor ? cor : new THREE.Color(cor), b = this.pos.length / 3, X = w / 2 - r, Y = h / 2 - r, Z = d / 2 - r, D = t.dir, C = t.canto;
       for (let i = 0; i < t.n * 3; i += 3) this.vert(e, C[i] * X + D[i] * r, C[i + 1] * Y + D[i + 1] * r, C[i + 2] * Z + D[i + 2] * r, D[i], D[i + 1], D[i + 2], c);
-      for (const i of t.ind) this.ind.push(b + i); return this;
+      for (const i of t.ind) this.ind.push(b + i); return this.parte(i0, p0);
     }
     laje(cor, x, y, z, w, h, d, o = {}) { return this.geo(V3.laje(V3.contorno(w, d, o.rc === undefined ? 0.16 : o.rc, V3.fraco ? Math.min(3, o.nc || 3) : o.nc || 5), h, o.b === undefined ? Math.min(0.045, h * 0.45) : o.b, o), cor, V3.mtx(x, y - h / 2, z, o.ry || 0, 1, 1, 1, o.rx || 0, o.rz || 0)); }   // chapa de cantos redondos, centrada
     // cilindro em pé: r é o raio de baixo e r2 a proporção do raio de cima; eixo 'x' ou 'z' deita a peça; a borda das tampas é boleada
     cil(cor, x, y, z, r, h, o = {}) {
+      const i0 = this.ind.length, p0 = this.pos.length;
       const seg = poucos(o.seg || 16), R2 = r * (o.r2 === undefined ? 1 : o.r2), k = (o.rz2 || r) / r, bo = Math.min(o.b === undefined ? 0.035 : o.b, h * 0.4, r * 0.4, R2 * 0.4), c = cor && cor.isColor ? cor : new THREE.Color(cor), b = this.pos.length / 3, H = h / 2;
       const e = new THREE.Matrix4().multiplyMatrices(this.m, V3.mtx(x, y, z, o.ry || 0, 1, 1, 1, o.eixo === 'z' ? Math.PI / 2 : o.rx || 0, o.eixo === 'x' ? Math.PI / 2 : o.rz || 0)).elements;
       for (const [ra, yy, nr, ny] of [[r - bo, -H, 0, -1], [r, -H + bo, 1, 0], [R2, H - bo, 1, 0], [R2 - bo, H, 0, 1]]) for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2, co = Math.cos(a), si = Math.sin(a); this.vert(e, co * ra, yy, si * ra * k, co * nr, ny, si * nr, c); }
       this.vert(e, 0, -H, 0, 0, -1, 0, c); this.vert(e, 0, H, 0, 0, 1, 0, c); const m0 = b + seg * 4;
       for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; for (let q = 0; q < 3; q++) { const a = b + q * seg; this.ind.push(a + i, a + seg + i, a + j, a + j, a + seg + i, a + seg + j); } this.ind.push(m0, b + i, b + j, m0 + 1, b + seg * 3 + j, b + seg * 3 + i); }
-      return this;
+      return this.parte(i0, p0);
     }
     esf(cor, x, y, z, r, o = {}) { return this.geo(o.leve ? V3.geo.esfLeve : V3.geo.esf, cor, V3.mtx(x, y, z, o.ry || 0, r, o.h || r, o.d || r)); }
     tubo(cor, a, b, r, seg = 10) {                                               // tubo reto entre dois pontos [x, y, z], com a ponta boleada
@@ -275,6 +277,18 @@ window.V3 = (() => {
       this.pilha.push(new THREE.Matrix4().multiplyMatrices(this.m, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)))); this.cil(cor, 0, 0, 0, r, l, {seg, b: r * 0.35}); this.pilha.pop(); return this;
     }
     dobrado(cor, pts, r, o = {}) { return this.geo(V3.dobrado(pts, r, poucos(o.seg || 10), o.raio === undefined ? 0.2 : o.raio, V3.fraco ? Math.min(3, o.passos || 3) : o.passos || 4), cor, V3.ZERO0); }
+    /** O mesmo que malha(), dividido por região: o que está fora da tela não se desenha e, de longe, as miudezas (parafuso, pé, tubinho) também não. */
+    malhas() {
+      const tudo = this.malha(), at = tudo.geometry.attributes, I = this.ind; if (I.length < 9000 || !this.partes.length) return [tudo];
+      const L = 34, celas = new Map(), soltas = I.length - this.partes.reduce((a, p) => a + p.n, 0); if (soltas) return [tudo];
+      for (const p of this.partes) { const k = p.r > L * 0.7 ? 'grandes' : Math.floor(p.x / L) + ',' + Math.floor(p.z / L); if (!celas.has(k)) celas.set(k, []); celas.get(k).push(p); }
+      return [...celas.values()].map(l => {
+        l.sort((a, b) => b.r - a.r); const ind = [], raios = [], ate = [], c = new THREE.Vector3(); let peso = 0, raio = 0;
+        for (const p of l) { for (let i = 0; i < p.n; i++) ind.push(I[p.i0 + i]); raios.push(p.r); ate.push(ind.length); c.x += p.x * p.n; c.y += p.y * p.n; c.z += p.z * p.n; peso += p.n; } c.multiplyScalar(1 / peso); for (const p of l) raio = Math.max(raio, Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) + p.r);
+        const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(at.position.count > 65535 ? new THREE.Uint32BufferAttribute(ind, 1) : new THREE.Uint16BufferAttribute(ind, 1)); g.boundingSphere = new THREE.Sphere(c, raio);
+        const o = new THREE.Mesh(g, this.material); o.name = tudo.name; o.castShadow = this.sombra; o.receiveShadow = true; regioes.push({o, raios, ate, c, raio, n: ate.length}); return o;
+      });
+    }
     malha() {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.cor, 3));
@@ -288,11 +302,12 @@ window.V3 = (() => {
   V3.geoDe = f => { const b = new Obra('geo', V3.M.tinta, {}); f(b); return b.malha().geometry; };   // geometria com cor nos vértices, para lotes
 
   // Lotes: a mesma peça repetida muitas vezes (InstancedMesh). V3.lote(nome, geo, material).add(matriz, cor, {pele})
-  // o.longe = a mesma peça com menos pontos: até o.lim da câmera entra a completa; mais longe, e na sombra, entra a leve.
+  // o.longe = a mesma peça com menos pontos: até o.lim da câmera entra a completa; mais longe, e na sombra, entra a leve (o.matLonge: com outro
+  // material). o.ermo = a mais simples de todas, para quando o lote inteiro está tão longe que cada peça tem poucos pontos na tela (a visão geral).
   const lotes = new Map(), niveis = []; let olho = '';
   V3.lote = (nome, geo, material, o = {}) => {
     if (lotes.has(nome)) return lotes.get(nome);
-    const l = {nome, geo, material, longe: o.longe, lim: o.lim || (V3.fraco ? 18 : 30), sombra: o.sombra !== false, ms: [], cores: [], peles: [], im: null,
+    const l = {nome, geo, material, longe: o.longe, matLonge: o.matLonge, ermo: o.ermo, lim: o.lim || (V3.fraco ? 18 : 30), sombra: o.sombra !== false, ms: [], cores: [], peles: [], im: null,
       add(m, cor, pele) { this.ms.push(m); this.cores.push(cor ? new THREE.Color(cor) : null); this.peles.push(pele); return this; }};
     lotes.set(nome, l); return l;
   };
@@ -305,21 +320,34 @@ window.V3 = (() => {
     for (const l of lotes.values()) {
       const n = l.ms.length, comPele = l.peles.some(p => p), comCor = l.cores.some(Boolean), branca = new THREE.Color('#ffffff'); if (!n) continue;
       const por = (im, k, i) => { im.setMatrixAt(k, l.ms[i]); if (comCor) im.setColorAt(k, l.cores[i] || branca); if (comPele && l.peles[i]) im.geometry.attributes.pele.setXY(k, l.peles[i][0], l.peles[i][1]); };
-      const novo = geo => { const im = V3.instanciar(geo, l.material, n, comPele); for (let i = 0; i < n; i++) por(im, i, i); im.castShadow = l.sombra && !l.longe; im.name = 'lote:' + l.nome; V3.cena.add(im); return im; };
-      l.im = novo(l.geo); if (!l.longe) continue;
-      l.leve = novo(l.longe); niveis.push({l, por, perto: new Uint8Array(n).fill(2)});
+      const novo = (geo, mat) => { const im = V3.instanciar(geo, mat || l.material, n, comPele); for (let i = 0; i < n; i++) por(im, i, i); im.castShadow = l.sombra && !l.longe; im.name = 'lote:' + l.nome; V3.cena.add(im); return im; };
+      const escalas = Math.max(...l.ms.map(m => m.getMaxScaleOnAxis())); l.geo.computeBoundingSphere(); const raio = (l.geo.boundingSphere.radius + l.geo.boundingSphere.center.length()) * escalas;
+      l.im = novo(l.geo); if (l.sombra && !l.longe && n > 5) { l.im.castShadow = false; const s = new THREE.InstancedMesh(l.geo, new THREE.MeshBasicMaterial(), n); l.ms.forEach((m, i) => s.setMatrixAt(i, m)); s.frustumCulled = false; s.name = 'sombra:' + l.nome; V3.silhueta(s); }      // a sombra tem a lista dela, sempre inteira
+      if (l.longe) l.leve = novo(l.longe, l.matLonge); if (l.ermo) { const xs = l.ms.map(m => m.elements[12]), zs = l.ms.map(m => m.elements[14]); V3.porLonge(l.leve, l.longe, l.ermo, [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]); } if (n > 5 || l.longe) niveis.push({l, por, raio, perto: new Uint8Array(n).fill(2)}); if (!l.longe) continue;
       if (l.sombra) { const s = new THREE.InstancedMesh(l.longe, new THREE.MeshBasicMaterial(), n); l.ms.forEach((m, i) => s.setMatrixAt(i, m)); s.frustumCulled = false; s.name = 'sombra:' + l.nome; V3.silhueta(s); }
     }
-    for (const b of obras.values()) if (b.ind.length) (b.pai || V3.cena).add(b.malha());
+    for (const b of obras.values()) if (b.ind.length) (b.pai || V3.cena).add(...b.malhas());
     obras.clear();
   }
 
-  function nivelar() {                                                           // quem está perto da câmera passa para a peça completa, e volta quando ela se afasta
-    const c = V3.cam, k = [c.position.x, c.position.y, c.position.z, c.fov].map(v => v.toFixed(1)).join(); if (k === olho) return; olho = k;
-    for (const {l, por, perto} of niveis) {
-      let a = 0, b = 0, mudou = false; for (let i = 0; i < perto.length; i++) { const e = l.ms[i].elements, p = V3.longeDaCamera(e[12], e[13], e[14]) < l.lim * (perto[i] === 1 ? 1.1 : 1) ? 1 : 0; if (p !== perto[i]) { perto[i] = p; mudou = true; } }
-      if (!mudou) continue; for (let i = 0; i < perto.length; i++) por(perto[i] ? l.im : l.leve, perto[i] ? a++ : b++, i);
-      for (const [im, n] of [[l.im, a], [l.leve, b]]) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+  // O que a câmera vê, com folga dos lados (o quadro seguinte já está coberto). naVista(x, y, z, raio): dá para ver alguma coisa ali?
+  const vista = new THREE.Frustum(), _p = new THREE.Matrix4(), _b = new THREE.Sphere(), _v = new THREE.Vector3(); V3.naVista = (x, y, z, r = 1) => { _b.center.set(x, y, z); _b.radius = r + 3.5; return vista.intersectsSphere(_b); };
+  V3.olhou = 0;                                                                  // muda a cada vez que a câmera saiu do lugar e a escolha foi refeita
+  /** Uma malha que troca de geometria quando a área dela inteira, [x0, z0, x1, z1], está longe: 16 pontos da tela ou menos para cada 40 cm. */
+  const trocas = []; V3.porLonge = (im, perto, longe, area) => { trocas.push({im, perto, longe, area}); };
+  V3.regioes = regioes; V3.nivelar = () => { olho = ''; nivelar(); };             // de novo, mesmo com a câmera parada
+  function nivelar() {                                                           // quem está perto da câmera passa para a peça completa, quem está longe para a leve, e quem está fora da tela não se desenha
+    const c = V3.cam, e = c.quaternion, k = [c.position.x, c.position.y, c.position.z, c.fov, e.x * 30, e.y * 30, e.z * 30, e.w * 30, c.aspect * 5].map(v => v.toFixed(1)).join() + (V3.detalhe || 1); if (k === olho) return; olho = k; V3.olhou++;
+    c.updateMatrixWorld(); _p.copy(c.projectionMatrix); for (const q of [0, 4, 8, 12]) { _p.elements[q] *= 0.8; _p.elements[q + 1] *= 0.8; } vista.setFromProjectionMatrix(_p.multiply(c.matrixWorldInverse));
+    const ermo = innerHeight * V3.nitidez * 0.09 * (V3.detalhe || 1); for (const {im, perto, longe, area: [x0, z0, x1, z1]} of trocas) { const g = V3.longeDaCamera(Math.min(x1, Math.max(x0, c.position.x)), 1, Math.min(z1, Math.max(z0, c.position.z))) > ermo ? longe : perto; if (im.geometry !== g) im.geometry = g; }
+    const menor = 1.5 * Math.tan(c.fov * Math.PI / 360) / innerHeight / (V3.detalhe || 1);      // de que tamanho é, a um passo de distância, uma peça de um ponto e meio na tela
+    for (const {o, raios, ate, c: m, raio, n} of regioes) {
+      const d = Math.max(0.1, _v.copy(m).applyMatrix4(o.matrixWorld).distanceTo(c.position) - raio) * menor; let a = 0, b = n; while (a < b) { const q = (a + b) >> 1; if (raios[q] >= d) a = q + 1; else b = q; } o.geometry.setDrawRange(0, a ? ate[a - 1] : 0);
+    }
+    for (const {l, por, perto, raio} of niveis) {
+      let a = 0, b = 0, mudou = false; for (let i = 0; i < perto.length; i++) { const e = l.ms[i].elements, p = !V3.naVista(e[12], e[13], e[14], raio) ? 3 : !l.leve || V3.longeDaCamera(e[12], e[13], e[14]) < l.lim * (perto[i] === 1 ? 1.1 : 1) * (V3.detalhe || 1) ? 1 : 0; if (p !== perto[i]) { perto[i] = p; mudou = true; } }
+      if (!mudou) continue; for (let i = 0; i < perto.length; i++) if (perto[i] !== 3) por(perto[i] ? l.im : l.leve, perto[i] ? a++ : b++, i);
+      for (const [im, n] of l.leve ? [[l.im, a], [l.leve, b]] : [[l.im, a]]) { im.count = n; im.visible = n > 0; const M = im.instanceMatrix; M.updateRange.count = n * 16; M.needsUpdate = n > 0; if (im.instanceColor) { im.instanceColor.updateRange.count = n * 3; im.instanceColor.needsUpdate = n > 0; } if (im.geometry.attributes.pele) im.geometry.attributes.pele.needsUpdate = n > 0; }
     }
   }
 
@@ -369,14 +397,21 @@ window.V3 = (() => {
   // Sombra de verdade: nítida onde o objeto encosta no chão e cada vez mais macia conforme ele se afasta (luz grande de galpão).
   function sombraMacia() {
     const K = THREE.ShaderChunk, a = K.shadowmap_pars_fragment.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = K.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )'); if (a < 0 || b < 0) return;
-    const busca = V3.fraco ? 6 : 10, filtro = V3.fraco ? 16 : 34;
+    // As dezenas do raio dizem o nível (js/fluidez.js) e o resto, quanto ela se espalha: trocar de nível não refaz nenhum programa.
+    const le = u => `unpackRGBAToDepth( ${V3.ren.capabilities.isWebGL2 ? `textureLod( shadowMap, ${u}, 0.0 )` : `texture2D( shadowMap, ${u} )`} )`, por = k => { const v = V3.fluidez.NIVEIS.map(n => n[k]); return `nv > 2.5 ? ${v[3]} : nv > 1.5 ? ${v[2]} : nv > 0.5 ? ${v[1]} : ${v[0]}`; }, mais = k => Math.max(...V3.fluidez.NIVEIS.map(n => n[k]));
     K.shadowmap_pars_fragment = K.shadowmap_pars_fragment.slice(0, a) + `#if defined( SHADOWMAP_TYPE_PCF_SOFT ) || defined( SHADOWMAP_TYPE_PCF )
-      vec2 tx = vec2( 1.0 ) / shadowMapSize; float giro = 6.2832 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ), bl = 0.0, nb = 0.0;
-      for ( int i = 0; i < ${busca}; i ++ ) { float q = sqrt( ( float( i ) + 0.5 ) / ${busca}.0 ), g = float( i ) * 2.39996 + giro; float z = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + vec2( cos( g ), sin( g ) ) * q * tx * 9.0 ) ); if ( z < shadowCoord.z ) { bl += z; nb += 1.0; } }
+      float nv = floor( shadowRadius * 0.1 ), macio = shadowRadius - nv * 10.0; int busca = ${por('busca')}, filtro = ${por('filtro')}; float fb = float( busca ), ff = float( filtro );
+      const mat2 volta = mat2( -0.7373667, 0.6754927, -0.6754927, -0.7373667 );                    // um passo do ângulo áureo: as leituras se espalham por igual, sem repetir seno e cosseno
+      vec2 tx = vec2( 1.0 ) / shadowMapSize; float vai = nv > 1.5 ? 9.0 : 3.4;      // com poucas leituras, a beira da sombra é mais curta e sempre igual: lisa, sem pontinhos
+      float giro = nv < 1.5 ? 0.6 : 6.2832 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ), bl = 0.0, nb = 0.0; vec2 dir = vec2( cos( giro ), sin( giro ) ), r = dir, k = tx * vai / sqrt( fb );
+      for ( int i = 0; i < ${mais('busca')}; i ++ ) { if ( i >= busca ) break; float z = ${le('shadowCoord.xy + r * sqrt( float( i ) + 0.5 ) * k')}; r = volta * r; if ( z < shadowCoord.z ) { bl += z; nb += 1.0; } }
       if ( nb > 0.5 ) {
-        float pen = clamp( ( shadowCoord.z - bl / nb ) * shadowRadius * 1000.0, 1.1, 11.0 ); shadow = 0.0;
-        for ( int i = 0; i < ${filtro}; i ++ ) { float q = sqrt( ( float( i ) + 0.5 ) / ${filtro}.0 ), g = float( i ) * 2.39996 + giro; shadow += texture2DCompare( shadowMap, shadowCoord.xy + vec2( cos( g ), sin( g ) ) * q * tx * pen, shadowCoord.z ); }
-        shadow /= ${filtro}.0;
+        float pen = clamp( ( shadowCoord.z - bl / nb ) * macio * 1000.0, 1.1, nv > 1.5 ? 11.0 : vai ); shadow = 0.0;
+        if ( nv > 2.5 || nb < fb - 0.5 || pen > vai ) {                          // bem no meio da sombra, nos níveis mais leves, não há o que filtrar
+          r = dir; k = tx * pen / sqrt( ff );
+          for ( int i = 0; i < ${mais('filtro')}; i ++ ) { if ( i >= filtro ) break; shadow += step( shadowCoord.z, ${le('shadowCoord.xy + r * sqrt( float( i ) + 0.5 ) * k')} ); r = volta * r; }
+          shadow /= ff;
+        }
       }
     ` + K.shadowmap_pars_fragment.slice(b);
   }
@@ -386,8 +421,9 @@ window.V3 = (() => {
     await Promise.race([Promise.all(['800 60px "Barlow Condensed"', '700 60px "Barlow Condensed"', '600 30px Barlow', '900 60px Archivo', '800 60px Archivo'].map(f => document.fonts.load(f))).catch(() => {}),
       new Promise(r => setTimeout(r, 2500))]);
     const cv = document.getElementById('cena');
-    const ren = V3.ren = new THREE.WebGLRenderer({canvas: cv, antialias: true, powerPreference: 'high-performance'});
-    const PR = Math.min(devicePixelRatio || 1, V3.fraco ? 1.75 : 2);
+    const F = V3.fluidez, direto = V3.cfg.semAO || !V3.imagem || !F.gl2, ren = V3.ren = new THREE.WebGLRenderer({canvas: cv, antialias: direto, stencil: false, powerPreference: 'high-performance'});      // desenhando num quadro à parte, é lá que as bordas são alisadas
+    F.iniciar(ren);
+    const PR = Math.min(devicePixelRatio || 1, V3.fraco ? 1.75 : 2, F.nivel < 3 ? Math.sqrt(4.2e6 / (innerWidth * innerHeight)) : 9);      // tela gigante (4K) em placa comum: até uns 4 milhões de pontos
     V3.nitidez = PR; ren.setPixelRatio(PR);
     ren.debug.checkShaderErrors = V3.cfg.passo;                                   // no ar não para para conferir cada programa da placa de vídeo: abre bem mais rápido
     ren.outputEncoding = THREE.sRGBEncoding;
@@ -409,7 +445,7 @@ window.V3 = (() => {
     ren.shadowMap.enabled = true;
     ren.shadowMap.type = THREE.PCFSoftShadowMap;
     sombraMacia();
-    { const fazer = ren.shadowMap.render; ren.shadowMap.render = (l, c, k) => { for (const o of silhuetas) o.visible = true; fazer.call(ren.shadowMap, l, c, k); for (const o of silhuetas) o.visible = false; }; }
+    F.sombra(ren, silhuetas);                                                     // a do que está parado fica guardada; só a de quem anda se refaz
     ren.shadowMap.autoUpdate = false;                                             // a sombra só é refeita quando algo muda de lugar
     aniso = Math.min(V3.fraco ? 4 : 8, ren.capabilities.getMaxAnisotropy());
     const cena = V3.cena = new THREE.Scene(), FUNDO = V3.FUNDO = new THREE.Color('#0e1132');
@@ -418,7 +454,7 @@ window.V3 = (() => {
     if (!V3.cfg.rapido) cena.environment = reflexos(ren);
     paleta();
 
-    const cam = V3.cam = new THREE.PerspectiveCamera(40, 1, 0.5, 5000);
+    const cam = V3.cam = new THREE.PerspectiveCamera(40, 1, 0.5, 5000); cam.layers.enable(1);      // camada 1: quem anda
     const ctl = V3.ctl = new THREE.OrbitControls(cam, cv);
     Object.assign(ctl, {enableDamping: true, dampingFactor: 0.08, screenSpacePanning: false, minDistance: 3, maxDistance: 1900,
       maxPolarAngle: 1.5, rotateSpeed: 0.7, zoomSpeed: 0.9, panSpeed: 0.9, autoRotateSpeed: 0.35});
@@ -458,21 +494,10 @@ window.V3 = (() => {
       V3.andamento = i / lista.length; aoAndar(V3.andamento); await new Promise(r => setTimeout(r, 0));
       try { lista[i].fn(V3); } catch (e) { V3.erros.push(`${lista[i].nome}: ${e.message}`); }
     }
-    fecharTudo(); V3.andamento = 1; aoAndar(1);
+    fecharTudo(); F.montado(); await F.aquecer(ren, cena, cam, V3.imagem && V3.imagem.ligada ? V3.imagem.alvo() : null); V3.andamento = 1; aoAndar(1);
 
     if (V3.cfg.regiao) enquadrar(V3.cfg.regiao, V3.cfg.angulo);
     const relogio = new THREE.Clock();
-    // Qualidade automática: primeiro a fluidez. Se o aparelho não acompanha, a imagem perde nitidez aos poucos, depois sai o sombreado fino, e a
-    // sombra de quem anda se refaz menos vezes. Sobrando folga, a nitidez volta.
-    let l = [], soma = 0, pula = 0, bons = 0, cada = 45, feita = -1e9; const piso = V3.fraco ? 0.8 : 0.66, mudar = v => { V3.nitidez = v; ren.setPixelRatio(v); ajustar(); pula = 8; };      // cada: de quantos em quantos milissegundos a sombra se refaz
-    const medirRitmo = dt => {
-      if (document.hidden) { l = []; soma = 0; return; } if (pula > 0) { pula--; return; }
-      l.push(dt); soma += dt; if (l.length < 13 && soma < 0.9) return; l.sort((a, b) => a - b); const meio = l.length > 6 ? l.slice(2, -2) : l, ms = meio.reduce((a, b) => a + b, 0) / meio.length * 1000; l = []; soma = 0;      // sem os extremos: um engasgo só não conta
-      cada = ms > 26 ? 170 : ms > 19 ? 90 : 45; bons = ms < 17.4 ? bons + 1 : 0;
-      if (ms > 20.5) {
-        if (V3.nitidez > 1.02) mudar(Math.max(1, V3.nitidez * Math.max(0.6, Math.sqrt(16 / ms)))); else if (V3.imagem && V3.imagem.ligada) { V3.imagem.desligar(); pula = 8; } else if (V3.nitidez > piso + 0.02) mudar(Math.max(piso, V3.nitidez * Math.max(0.75, Math.sqrt(16 / ms))));
-      } else if (bons > 14 && V3.nitidez < PR - 0.02) { bons = 0; mudar(Math.min(PR, V3.nitidez * 1.1)); }
-    };
     // O relógio das animações: o da página ou, com ?passo na barra de endereço, só o que V3.adiantar(segundos) mandar passar. É assim que
     // as fotos e os testes chegam a qualquer momento de uma cena, sempre do mesmo jeito e sem esperar.
     let vez = -1e9, passou = 0, adiante = 0; V3.agora = () => (V3.cfg.passo ? 0 : performance.now()) + adiante;
@@ -487,16 +512,14 @@ window.V3 = (() => {
     V3.carregando = new Set();                                                    // promessas de coisas de fora do galpão (a réplica do sistema): o ensaio espera por elas
     V3.adiantar = async (seg, passo = 1 / 30) => { for (let n = Math.max(1, Math.round(seg / passo)); n > 0; n--) { while (V3.carregando.size) await Promise.all(V3.carregando); adiante += passo * 1000; andar(passo); await respirar(); } desenhar(); };
     const quadro = () => {
-      requestAnimationFrame(quadro); const bruto = relogio.getDelta(); if (!V3.cfg.rapido && !V3.travado) medirRitmo(bruto);
-      for (let t = Math.min(0.25, bruto), k = Math.max(1, Math.ceil(t / 0.05)), i = 0; i < k; i++) andar(t / k);      // aparelho lento: mais passos por quadro, para ninguém andar em câmera lenta
-      desenhar();
+      requestAnimationFrame(quadro); const agora = performance.now(); if (!F.vez(agora)) return; const bruto = relogio.getDelta();
+      F.passar(agora, bruto, () => { for (let t = Math.min(0.25, bruto), k = Math.max(1, Math.ceil(t / 0.05)), i = 0; i < k; i++) andar(t / k); }, desenhar);      // aparelho lento: mais passos por quadro, para ninguém andar em câmera lenta
     };
     const desenhar = () => {
-      const agora = V3.agora(); if (agora - vez > 180) { vez = agora; nivelar(); }
-      if (sombraSuja && (V3.cfg.passo || agora - feita > cada)) { ren.shadowMap.needsUpdate = true; sombraSuja = false; feita = agora; }
+      const agora = V3.agora(); if (V3.cfg.passo || agora - vez > 60) { vez = agora; nivelar(); } F.horaDaSombra(agora);
       const longe = cam.position.distanceTo(ctl.target), perto = Math.min(14, Math.max(0.22, longe * 0.035)); if (Math.abs(perto - cam.near) > cam.near * 0.12) { cam.near = perto; cam.updateProjectionMatrix(); }
       cena.fog.near = 90 + longe * 1.35; cena.fog.far = 260 + longe * 2.6; cena.fog.color.copy(V3.FUNDO); if (V3.imagem && V3.imagem.ligada) cena.fog.color.convertLinearToSRGB();      // no quadro à parte a névoa entra com a cor já pronta
-      if (V3.imagem && V3.imagem.ligada) V3.imagem.desenhar(); else ren.render(cena, cam);
+      if (V3.imagem && V3.imagem.ligada) V3.imagem.desenhar(); else { ren.render(cena, cam); F.contar(); }
       V3.quadros++;
     };
     if (aoMontar) aoMontar(V3);

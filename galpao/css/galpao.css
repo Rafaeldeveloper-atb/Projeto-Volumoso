@@ -92,6 +92,12 @@ h1{margin:0;font:800 28px/1.05 var(--cond)}
 .comtela .topo,.comtela .baixo,.comtela .aviso{opacity:0;visibility:hidden;pointer-events:none}
 .fechar{display:none;position:fixed;left:16px;top:16px;min-height:48px;padding:0 22px;border:0;border-radius:14px;background:#fff;color:var(--navy);font:800 20px/1 var(--cond);box-shadow:0 10px 30px rgba(5,7,30,.35);cursor:pointer}
 .comtela .fechar{display:block}.semui .fechar{display:none}
+/* o medidor (Shift + M): uma caixa grande e clara, para fotografar a tela */
+.medidor{position:fixed;z-index:60;left:14px;top:14px;width:min(400px,calc(100% - 28px));padding:16px 18px 14px;border-radius:16px;background:#fff;color:var(--ink);font:600 16px/1.35 Barlow,sans-serif;box-shadow:0 16px 40px rgba(5,7,30,.45);pointer-events:none}
+.medidor b{display:block;font:800 46px/1 var(--cond);letter-spacing:.01em}.medidor b.bom{color:#0b7a3b}.medidor b.meio{color:#9a5b00}.medidor b.ruim{color:#b3131c}
+.medidor strong{display:block;margin-top:2px;font:800 24px/1.1 var(--cond)}.medidor p{margin:4px 0 10px;color:var(--mute)}
+.medidor dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;padding-top:10px;border-top:2px solid var(--soft)}.medidor dt{color:var(--mute)}.medidor dd{margin:0;overflow-wrap:anywhere}
+.medidor i{display:block;margin-top:10px;font-style:normal;color:var(--navy)}
 @media (max-width:760px){.fechar{left:10px;top:10px;min-height:44px;padding:0 14px;font-size:17px}}
 .semui .topo,.semui .baixo,.semui .aviso,.semui .info,.semui .joy{display:none!important}
 @media (min-width:1180px){

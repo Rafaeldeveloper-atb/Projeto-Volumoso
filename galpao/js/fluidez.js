@@ -1,0 +1,188 @@
+// Galpão 4D do volumoso · FLUIDEZ: quanto capricho cabe neste computador, sem ninguém escolher nada.
+//   Primeira vez    a placa de vídeo faz uma prova curta e já começa no nível certo. O aparelho fica lembrado: da outra vez abre direto nele.
+//   Mexendo         a câmera andando, uma cena ou um bip: 60 quadros por segundo. Se a placa não acompanha, a imagem fica um pouco menos nítida.
+//   Parado          a câmera parou: a nitidez volta inteira, com 30 quadros por segundo. Ninguém tocando há 5 minutos: 20.
+//   Coberto         uma janela do painel por cima do mapa: 5 por segundo, só para não parar.
+//   Sombra          a do que está parado fica guardada pronta; só a de quem anda se refaz, por cima.
+//   Medidor         Shift + M, ou medidor no fim do endereço: como o galpão está correndo aqui, numa caixa para fotografar.
+// Trocar de nível não refaz nenhum programa da placa de vídeo nem nenhum quadro: não dá tranco.
+'use strict';
+{
+const V3 = window.V3, CHAVE = 'galpao4d.aparelho', PROVA = 1;                      // PROVA: muda quando a prova ou os níveis mudam, e aí cada aparelho é medido de novo
+const NIVEIS = [                                                       // busca e filtro: as leituras da sombra macia por ponto; fino: o sombreado dos cantos; longe: até onde vai a peça detalhada; cada: de quantos em quantos ms a sombra de quem anda se refaz
+  {nome: 'mínimo', busca: 4, filtro: 7, fino: false, longe: 0.6, cada: 90},
+  {nome: 'leve', busca: 6, filtro: 13, fino: false, longe: 0.8, cada: 60},
+  {nome: 'bom', busca: 8, filtro: 22, fino: true, longe: 1, cada: 30},
+  {nome: 'cheio', busca: 10, filtro: 34, fino: true, longe: 1, cada: 0}];
+const PISO = [0.5, 0.6, 0.66, 0.75], FORTE = [1.6, 4.5, 12];           // PISO: a menor nitidez de cada nível; FORTE: quantos bilhões de leituras por segundo pedem os níveis 1, 2 e 3, numa tela de 1920 x 1080
+const q = new URLSearchParams(location.search), ler = f => { try { return f(); } catch (e) { return null; } };
+// nos ensaios e nas fotos, sempre o mesmo nível. Para ver um deles: nivel=0 a 3 e nitidez=0.5 a 1 no endereço
+const fixo = q.has('nivel') ? Math.max(0, Math.min(3, Number(q.get('nivel')) || 0)) : V3.cfg.passo || V3.cfg.rapido ? 3 : -1, fixa = Math.max(0.4, Math.min(1, Number(q.get('nitidez')) || 1));
+const F = V3.fluidez = {NIVEIS, nivel: 3, nitidez: 1, placa: '', forca: 0, gpu: 0, cpu: 0, ritmo: 'mexendo', coberto: false, refez: {fixa: 0, viva: 0}};
+
+// ===================== que aparelho é este =====================
+const guardado = fixo < 0 ? ler(() => JSON.parse(localStorage.getItem(CHAVE))) : null, toque = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
+let lembrado = guardado && guardado.prova === PROVA && guardado.nivel >= 0 && guardado.nivel <= 3 ? guardado : null;
+const nomeDaPlaca = gl => { const e = gl.getExtension('WEBGL_debug_renderer_info'); return String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || ''); };
+// fraco: peças mais simples e texturas menores, decidido antes de montar. Celular, e computador sem placa de vídeo dedicada; já medido, vale a medida
+F.gl2 = true; V3.fraco = toque;
+if (!V3.cfg.passo) {
+  if (lembrado) V3.fraco = toque || lembrado.nivel < 2;
+  else try { const g = document.createElement('canvas').getContext('webgl2'), placa = g ? nomeDaPlaca(g) : ''; F.gl2 = !!g; V3.fraco = toque || !g || (/intel|swiftshader|llvmpipe|basic render|mesa|radeon\(tm\) (r\d|vega \d |graphics)/i.test(placa) && !/arc/i.test(placa)); if (g && g.getExtension('WEBGL_lose_context')) g.getExtension('WEBGL_lose_context').loseContext(); } catch (e) { V3.fraco = true; }
+}
+
+/** A prova: quantos bilhões de leituras por segundo a placa faz num desenho parecido com o da sombra. Leva uns dois décimos de segundo, só na primeira vez. */
+function provar(ren) {
+  const L = 384, N = 40, dados = new Uint8Array(256 * 256 * 4); for (let i = 0, s = 7; i < dados.length; i++) { s = s * 16807 % 2147483647; dados[i] = s & 255; }
+  const tx = new THREE.DataTexture(dados, 256, 256); tx.needsUpdate = true; const alvo = new THREE.WebGLRenderTarget(L, L, {depthBuffer: false}), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const mat = new THREE.ShaderMaterial({uniforms: {t: {value: tx}}, depthTest: false, depthWrite: false, vertexShader: 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: `uniform sampler2D t;
+    void main() { vec2 u = gl_FragCoord.xy / ${L}.0; float s = 0.0, giro = 6.28 * fract( 52.98 * fract( dot( gl_FragCoord.xy, vec2( 0.0671, 0.00584 ) ) ) ); for ( int i = 0; i < ${N}; i ++ ) { float q = sqrt( ( float( i ) + 0.5 ) / ${N}.0 ), g = float( i ) * 2.4 + giro; s += step( dot( texture2D( t, u + vec2( cos( g ), sin( g ) ) * q * 0.04 ), vec4( 0.25 ) ), 0.5 ); } gl_FragColor = vec4( s / ${N}.0 ); }`});
+  const cena = new THREE.Scene(), olho = new THREE.Camera(), px = new Uint8Array(4), m = new THREE.Mesh(g, mat); m.frustumCulled = false; cena.add(m);
+  const roda = n => { const t = performance.now(); ren.setRenderTarget(alvo); for (let i = 0; i < n; i++) ren.render(cena, olho); ren.readRenderTargetPixels(alvo, 0, 0, 1, 1, px); return performance.now() - t; };
+  try { roda(1); let n = 1, ms = roda(1); const ate = performance.now() + 90; while (ms < 16 && n < 512 && performance.now() < ate) { n = Math.min(512, Math.max(n * 2, Math.round(n * 18 / Math.max(ms, 0.3)))); ms = roda(n); } return n * L * L * N / Math.max(ms, 0.05) / 1e6; }
+  catch (e) { return 0; } finally { ren.setRenderTarget(null); for (const o of [tx, alvo, g, mat]) o.dispose(); }
+}
+const pedido = () => innerWidth * innerHeight * Math.pow(Math.min(devicePixelRatio || 1, V3.fraco ? 1.75 : 2), 2) / 2073600;      // o tamanho desta tela, em telas de 1920 x 1080
+
+// ===================== a sombra guardada =====================
+// Duas camadas: 1 = o que está parado, desenhado uma vez e guardado; 2 = quem anda. A cada passo de quem anda, os pedaços do mapa de sombras
+// por onde ele passou voltam a ser os guardados, e ele é desenhado por cima. Quem anda diz onde está: V3.vivo(marca => marca(x, y, z, raio)).
+const GRADE = 32, vivos = [], usados = new Uint8Array(GRADE * GRADE), luz = new THREE.Vector4(); let fixaSuja = true, vivaSuja = true, fezFixa = -1e9, fezViva = -1e9, limpou = 0, refazer = true, guarda = null;
+V3.sombra = () => { fixaSuja = vivaSuja = true; };                               // algo parado, que faz sombra, mudou de lugar
+V3.sombraViva = () => { vivaSuja = true; };                                      // só quem está em V3.vivo ou V3.viva andou
+V3.vivo = f => { vivos.push(f); };
+/** Um objeto que anda e faz sombra: a dele se refaz sozinha, sem mexer na das outras. raio: a maior distância do meio dele até a ponta. */
+V3.viva = (o, raio) => { o.traverse(m => m.layers.set(1)); vivos.push(marca => { let v = o; while (v && v !== V3.cena && v.visible) v = v.parent; if (v === V3.cena) { luz.setFromMatrixPosition(o.matrixWorld); marca(luz.x, luz.y, luz.z, raio); } }); return o; };
+
+F.sombra = (ren, silhuetas) => {
+  const sm = ren.shadowMap, fazer = sm.render, gl = ren.getContext(), st = ren.state, quadroDe = rt => ren.properties.get(rt).__webglFramebuffer, p = new THREE.Vector4();
+  const copiar = (de, para, blocos) => {                               // blocos: [x0, y0, x1, y1] em pontos do mapa
+    st.setScissorTest(false); st.bindFramebuffer(gl.READ_FRAMEBUFFER, quadroDe(de)); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, quadroDe(para)); for (const [a, b, c, d] of blocos) gl.blitFramebuffer(a, b, c, d, a, b, c, d, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); st.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  };
+  const marcar = (s, x, y, z, r) => {
+    p.set(x, y, z, 1).applyMatrix4(s.matrix); const c = s.camera, a = r / (c.right - c.left), b = r / (c.top - c.bottom), i1 = Math.min(GRADE - 1, Math.floor((p.x + a) * GRADE)), k1 = Math.min(GRADE - 1, Math.floor((p.y + b) * GRADE));
+    for (let k = Math.max(0, Math.floor((p.y - b) * GRADE)); k <= k1; k++) for (let i = Math.max(0, Math.floor((p.x - a) * GRADE)); i <= i1; i++) usados[k * GRADE + i] = 1;
+  };
+  sm.render = (luzes, cena, cam) => {
+    if (!sm.needsUpdate || !luzes.length) return;
+    const camadas = cam.layers.mask, s = luzes[0].shadow, desenha = () => { sm.needsUpdate = true; fazer.call(sm, luzes, cena, cam); }; for (const o of silhuetas) o.visible = true;
+    if (!ren.capabilities.isWebGL2) { cam.layers.mask = 3; desenha(); }
+    else {
+      const T = s.mapSize.x, tudo = [[0, 0, T, T]], b = T / GRADE;
+      if (refazer || !guarda) {
+        const faixas = V3.regioes.map(r => { const f = r.o.geometry.drawRange.count; r.o.geometry.setDrawRange(0, Infinity); return f; });      // a sombra guardada tem tudo, até o que de longe não se desenha
+        cam.layers.mask = 1; desenha(); V3.regioes.forEach((r, i) => r.o.geometry.setDrawRange(0, faixas[i])); if (!guarda) { guarda = new THREE.WebGLRenderTarget(T, T, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter}); const antes = ren.getRenderTarget(); ren.setRenderTarget(guarda); ren.setRenderTarget(antes); } copiar(s.map, guarda, tudo); refazer = false; F.refez.fixa++;
+      } else if (performance.now() - limpou > 9000) { limpou = performance.now(); copiar(guarda, s.map, tudo); }      // de tempos em tempos, tudo de novo: nenhum risco de sombra esquecida
+      else { const l = []; for (let k = 0; k < GRADE; k++) for (let i = 0; i < GRADE; i++) if (usados[k * GRADE + i]) { const a = i; while (i < GRADE && usados[k * GRADE + i]) i++; l.push([a * b, k * b, i * b, (k + 1) * b]); } if (l.length) copiar(guarda, s.map, l); }
+      usados.fill(0); for (const f of vivos) f((x, y, z, r) => marcar(s, x, y, z, r));
+      const limpar = ren.clear; ren.clear = () => {}; cam.layers.mask = 2; try { desenha(); } finally { ren.clear = limpar; } F.refez.viva++;
+    }
+    cam.layers.mask = camadas; for (const o of silhuetas) o.visible = false;
+  };
+};
+/** Está na hora de refazer a sombra? No ensaio, sempre que algo mudou; no ar, no ritmo do nível. */
+const horaDaSombra = agora => {
+  const fixa = fixaSuja && (V3.cfg.passo || agora - fezFixa > (F.nivel > 1 ? 45 : 120)), viva = vivaSuja && (V3.cfg.passo || agora - fezViva >= NIVEIS[F.nivel].cada - 3); if (!fixa && !viva) return;
+  if (fixa) { refazer = true; fixaSuja = false; fezFixa = agora; } vivaSuja = false; fezViva = agora; V3.ren.shadowMap.needsUpdate = true;
+};
+
+// ===================== o ritmo: quando desenhar, e com que nitidez =====================
+let acordado = 0, tocado = 0, ultimo = 0, camera = '', mexeuCamera = -1e9, menorTique = 16.7, tiqueAntes = 0, conta = [], soma = 0, ms = 0, bons = 0, espera = 0, apertado = 0, folgado = 0, teto = 3, tetoAte = 0, desde = 0, salvo = '';
+const escala = {mexendo: 1, parado: 1};
+/** Alguma coisa vai se mexer: o galpão corre a 60 quadros por segundo pelos próximos segundos. */
+F.acordar = (seg = 1.2) => { acordado = Math.max(acordado, performance.now() + seg * 1000); };
+const tocou = () => { tocado = performance.now(); F.acordar(1.5); };
+const emCena = () => !!(V3.cenas && V3.cenas.ocupado && V3.cenas.ocupado()) || !!(V3.voando && V3.voando()) || !!(V3.andandoPorDentro && V3.andandoPorDentro());
+function qualRitmo(agora) { return F.coberto ? 'coberto' : agora < acordado || agora - mexeuCamera < 260 || emCena() ? 'mexendo' : agora - tocado < 300000 ? 'parado' : 'descanso'; }
+const QUADROS = F.QUADROS = {mexendo: 60, parado: 30, descanso: 20, coberto: 5};
+/** Desenha agora ou deixa este tique passar? */
+F.vez = agora => {
+  const tique = agora - tiqueAntes; tiqueAntes = agora; if (tique > 3 && tique < 40) menorTique += (Math.min(tique, menorTique * 1.02) - menorTique) * 0.05;
+  if (V3.cfg.passo || V3.cfg.rapido) return true; const r = qualRitmo(agora); if (r !== F.ritmo) { F.ritmo = r; conta = []; soma = 0; } if (agora - ultimo < 1000 / QUADROS[r] - Math.max(3, menorTique * 0.45)) return false; ultimo = agora; return true;
+};
+
+// Quanto a placa de vídeo leva em cada quadro, medido por ela mesma quando o navegador deixa.
+let gl = null, relogio = null, livres = [], indo = [], aberta = null;
+const medir = {
+  abre() { if (!relogio || aberta || indo.length > 3 || (F.quadro % 3 && ms < 50)) return; aberta = livres.pop() || gl.createQuery(); gl.beginQuery(relogio.TIME_ELAPSED_EXT, aberta); },
+  fecha() { if (!aberta) return; gl.endQuery(relogio.TIME_ELAPSED_EXT); indo.push(aberta); aberta = null; },
+  colhe() {
+    if (!indo.length) return; const torto = gl.getParameter(relogio.GPU_DISJOINT_EXT); while (indo.length && gl.getQueryParameter(indo[0], gl.QUERY_RESULT_AVAILABLE)) { const x = indo.shift(), v = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; livres.push(x); if (!torto && v > 0.05 && v < 4000) F.gpu = F.gpu ? F.gpu + (v - F.gpu) * 0.25 : v; }
+  },
+};
+const mudarNivel = F.mudar = n => { n = Math.max(0, Math.min(3, n)); if (n === F.nivel) return; F.nivel = n; F.gpu = 0; apertado = folgado = bons = 0; aplicar(); };
+function aplicar() {
+  const n = NIVEIS[F.nivel]; V3.detalhe = n.longe; if (V3.sol) V3.sol.shadow.radius = (V3.fraco ? 0.17 : 0.34) + F.nivel * 10; if (V3.imagem) V3.imagem.fino = n.fino; if (V3.imagem && fixo >= 0) V3.imagem.esc = fixa;      // a sombra lê o nível nas dezenas do raio: nenhum programa se refaz
+}
+function guardar(agora) {                                                        // firme há 10 segundos no mesmo nível: fica lembrado
+  const k = JSON.stringify({prova: PROVA, placa: F.placa, nivel: F.nivel, forca: Math.round(F.forca * 10) / 10, mexendo: +escala.mexendo.toFixed(2), parado: +escala.parado.toFixed(2)}); if (k !== salvo) { salvo = k; desde = agora; return; }
+  if (desde && agora - desde > 10000) { desde = 0; ler(() => localStorage.setItem(CHAVE, k)); }
+}
+/** Ajusta a nitidez ao que a placa aguenta. Se nem no piso dá, desce um nível; se sobra muito, sobe. Uma tentativa de subir que não deu só se repete em 10 minutos. */
+function ajustar(agora, dt) {
+  const r = F.ritmo === 'mexendo' ? 'mexendo' : 'parado', alvo = Math.max(menorTique, 1000 / QUADROS[F.ritmo]), piso = PISO[F.nivel], por = v => { escala[r] = Math.max(piso, Math.min(1, v)); F.gpu = 0; espera = agora; };
+  if (F.ritmo === 'coberto' || dt > 3 || document.hidden) { conta = []; soma = 0; return; }
+  conta.push(dt * 1000); soma += dt; if (conta.length < 18 && (soma < 1 || conta.length < 3)) return; if (relogio && !F.gpu && agora - espera < 4000) return;      // mudou há pouco: espera a placa medir de novo
+  const l = conta.sort((a, b) => a - b), n = l.length, meio = n > 8 ? l.slice(2, -3) : n > 3 ? l.slice(0, -1) : l; conta = []; soma = 0; ms = meio.reduce((a, b) => a + b, 0) / meio.length;      // sem os extremos: um engasgo só não conta
+  const cabe = alvo * 0.74, sabe = relogio && F.gpu > 0, lento = ms > alvo * 1.22 + 1, peso = sabe ? F.gpu : lento ? ms : 0, e = escala[r], jsPesa = lento && sabe && F.gpu < cabe * 0.7;      // jsPesa: quem atrasa não é a placa de vídeo, e menos nitidez não resolve
+  if (!jsPesa && (sabe ? peso > alvo * 0.9 || (lento && peso > cabe) : lento)) {
+    bons = folgado = 0; if (e > piso + 0.01) por(e * Math.min(0.95, Math.sqrt(cabe / peso)));
+    else if ((apertado += peso > alvo * 2 ? 2 : 1) > 3 && F.nivel > 0) { teto = F.nivel - 1; tetoAte = agora + 600000; mudarNivel(teto); por(Math.max(e, 0.7)); }
+    if (!sabe && F.subiu && agora - F.subiu < 9000) { tetoAte = agora + 600000; F.subiu = 0; }      // subiu e engasgou: fica como estava
+  } else {
+    apertado = 0; if (sabe && peso < cabe * 0.72 && e < 1) por(e * Math.min(1.14, Math.sqrt(cabe / peso))); else if (!sabe && !lento && e < 1 && ++bons > 16 && agora > tetoAte) { bons = 0; por(e + 0.1); F.subiu = agora; }
+    if (r === 'mexendo') { folgado = e > 0.99 && !lento && (!sabe || peso < cabe * 0.42) ? folgado + 1 : 0; if (folgado > (sabe ? 24 : 90) && F.nivel < 3 && (F.nivel < teto || agora > tetoAte)) { teto = 3; mudarNivel(F.nivel + 1); } }
+  }
+  guardar(agora);
+}
+F.quadro = 0;
+/** Um quadro inteiro: anda, ajusta e desenha. O núcleo chama a cada tique em que é a vez. */
+F.passar = (agora, dt, andar, desenhar) => {
+  F.quadro++; const t0 = performance.now(), c = V3.cam; andar();
+  const k = [c.position.x, c.position.y, c.position.z, c.quaternion.x * 9, c.quaternion.y * 9, c.quaternion.z * 9, c.fov].map(v => v.toFixed(3)).join(); if (k !== camera) { camera = k; mexeuCamera = agora; }
+  if (fixo < 0) ajustar(agora, dt);
+  const quer = fixo >= 0 ? fixa : agora - mexeuCamera < 260 || F.ritmo === 'mexendo' ? escala.mexendo : escala.parado; F.nitidez = quer; if (V3.imagem) V3.imagem.esc = quer;
+  medir.abre(); desenhar(); medir.fecha(); medir.colhe(); const js = performance.now() - t0; F.cpu += (js - F.cpu) * 0.06; if (medidor) medidor.conta(agora, dt);
+};
+F.horaDaSombra = horaDaSombra;
+
+// ===================== a partida =====================
+F.iniciar = ren => {
+  gl = ren.getContext(); F.placa = nomeDaPlaca(gl); relogio = V3.cfg.passo || !ren.capabilities.isWebGL2 ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  if (lembrado && lembrado.placa !== F.placa) lembrado = null;                   // outra placa de vídeo: mede de novo
+  if (fixo >= 0) F.nivel = fixo;
+  else if (lembrado) { F.nivel = lembrado.nivel; F.forca = lembrado.forca; for (const k of ['mexendo', 'parado']) escala[k] = Math.min(1, Math.max(PISO[F.nivel], lembrado[k] || 1)); }
+  else if (ren.capabilities.isWebGL2) { F.forca = provar(ren); const f = F.forca / pedido(); F.nivel = FORTE.filter(v => f >= v).length; if (V3.fraco) F.nivel = Math.min(2, F.nivel); if (toque) F.nivel = Math.min(1, F.nivel); if (F.nivel < 2) escala.mexendo = Math.max(PISO[F.nivel], Math.min(1, Math.sqrt(f / FORTE[0]) * (F.nivel ? 0.6 : 0.9))); }
+  else F.nivel = 1;
+  for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) addEventListener(e, tocou, {passive: true, capture: true}); tocou();
+  if (q.has('medidor') || (V3.cfg.painel && ler(() => new URLSearchParams(parent.location.search).has('medidor')))) F.medidor(true);
+  const tecla = e => { if (e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && e.code === 'KeyM' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) F.medidor(); }; addEventListener('keydown', tecla);
+  if (V3.cfg.painel) ler(() => { parent.addEventListener('keydown', tecla); addEventListener('pagehide', () => ler(() => parent.removeEventListener('keydown', tecla))); });      // no painel, quem está com o teclado é a página de fora
+};
+F.montado = () => { aplicar(); if (V3.imagem && V3.imagem.ligada) V3.imagem.preparar(); V3.cena.traverse(o => { if (o.name === 'chao') o.renderOrder = 4; });      // o chão por último: o que está debaixo das gaiolas nem chega a ser pintado
+  if (V3.dia && V3.dia.cobrir) { const cobrir = V3.dia.cobrir; V3.dia.cobrir = on => { F.coberto = !!on; if (!on) tocou(); cobrir.call(V3.dia, on); }; } };
+/** Prepara todos os programas da placa de vídeo de uma vez, em paralelo, antes do primeiro quadro. Sem isto, eles se preparam um por um, com a tela parada. */
+F.aquecer = async (ren, cena, cam, alvo) => {
+  const g = ren.getContext(), e = g.getExtension('KHR_parallel_shader_compile'); if (V3.cfg.passo || !e) return; const antes = ren.getRenderTarget(), DEPOIS = {}, ver = g.getProgramParameter;
+  // o three.js pergunta pelas variáveis de cada programa assim que manda fazer, e a resposta só vem com ele pronto: aqui a pergunta fica para depois
+  g.getProgramParameter = (p, n) => { if (n === g.ACTIVE_UNIFORMS) throw DEPOIS; return ver.call(g, p, n); }; cena.traverse = f => THREE.Object3D.prototype.traverse.call(cena, o => { try { f(o); } catch (x) { if (x !== DEPOIS) throw x; } });
+  try { ren.setRenderTarget(alvo || null); ren.compile(cena, cam); } catch (x) { /* fica para o primeiro quadro, como sempre foi */ } finally { delete g.getProgramParameter; delete cena.traverse; ren.setRenderTarget(antes); }
+  const ate = performance.now() + 9000; for (;;) { if (ren.info.programs.every(p => !p.program || g.getProgramParameter(p.program, e.COMPLETION_STATUS_KHR)) || performance.now() > ate) return; await new Promise(ok => setTimeout(ok, 16)); }
+};
+
+// ===================== o medidor =====================
+const desenhou = F.desenhou = {pecas: 0, tri: 0};
+F.contar = () => { const r = V3.ren.info.render; desenhou.pecas = r.calls; desenhou.tri = r.triangles; };      // logo depois de desenhar o galpão
+let medidor = null;
+F.medidor = on => {
+  if (medidor ? on === true : on === false) return; if (medidor) { medidor.caixa.remove(); medidor = null; return; }
+  const caixa = document.createElement('aside'); caixa.className = 'medidor'; caixa.setAttribute('aria-label', 'Medidor'); document.body.append(caixa); let l = [], vez = 0; const nasceu = performance.now();
+  medidor = {caixa, conta(agora, dt) {
+    if (dt < 1) l.push([agora, dt * 1000]); while (l.length && agora - l[0][0] > 10000) l.shift(); if (agora - vez < 500 || l.length < 5) return; vez = agora; const {x0, y0} = V3.areaLivre(); caixa.style.left = x0 + 14 + 'px'; caixa.style.top = y0 + 14 + 'px';
+    const d = l.map(x => x[1]).sort((a, b) => a - b), meio = d[d.length >> 1], fps = Math.round(1000 / (d.reduce((a, b) => a + b, 0) / d.length)), pior = d[Math.floor(d.length * 0.99)], tranco = d.filter(v => v > Math.max(50, meio * 2.2)).length, alvo = Math.min(QUADROS[F.ritmo], 1000 / menorTique);
+    const nota = F.ritmo === 'coberto' ? ['', 'COBERTO'] : fps > alvo * 0.9 && tranco < 3 ? ['bom', 'LISO'] : fps > alvo * 0.7 ? ['meio', 'QUASE LISO'] : ['ruim', 'PESADO'], n = v => (v < 10 ? v.toFixed(1) : Math.round(v)).toString().replace('.', ','), min = Math.floor((agora - nasceu) / 60000), pct = v => Math.round(v * 100) + '%';
+    caixa.innerHTML = `<b class="${nota[0]}">${nota[1]}</b><strong>${fps} quadros por segundo</strong><p>${{mexendo: 'Mexendo', parado: 'Parado (30 bastam)', descanso: 'Descanso (20 bastam)', coberto: 'Com uma janela por cima'}[F.ritmo]} · pior ${n(pior)} ms · ${tranco} ${tranco === 1 ? 'tranco' : 'trancos'} em 10 s</p>
+      <dl><dt>Nível</dt><dd>${F.nivel + 1} de 4 (${NIVEIS[F.nivel].nome})</dd><dt>Nitidez</dt><dd>${pct(escala.mexendo)} mexendo · ${pct(escala.parado)} parado</dd><dt>Por quadro</dt><dd>${relogio && F.gpu ? 'vídeo ' + n(F.gpu) + ' ms · ' : ''}conta ${n(F.cpu)} ms</dd><dt>Desenho</dt><dd>${desenhou.pecas} peças · ${Math.round(desenhou.tri / 1000)} mil triângulos</dd><dt>Tela</dt><dd>${innerWidth} × ${innerHeight} · ${n(devicePixelRatio || 1)}×</dd><dt>Abriu em</dt><dd>${n((F.abriu || 0) / 1000)} s · ligado há ${min} min</dd><dt>Prova</dt><dd>${n(F.forca)}</dd><dt>Placa</dt><dd>${V3.esc(F.placa.replace(/^ANGLE \((.*)\)$/, '$1').slice(0, 90))}</dd></dl><i>Tire uma foto desta caixa.</i>`;
+  }};
+};
+}

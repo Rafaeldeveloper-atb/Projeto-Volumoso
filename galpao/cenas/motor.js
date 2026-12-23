@@ -175,6 +175,7 @@ V3.modulo('cenas', V3 => {
     },
     parar(nome) { for (const c of [...rodadas]) if (!nome || c.nome === nome) c.limpar(); },
     tocando: nome => [...rodadas].some(c => c.nome === nome),
+    ocupado: () => { for (const c of rodadas) if (!c.sempre) return true; return false; },      // alguma cena, fora as que rodam sempre
     soltarCamera() { for (const c of rodadas) { c.comCamera = false; c.alvo = null; } },      // quem está olhando mexeu na câmera: ela é dele
   };
   let comecou = false;

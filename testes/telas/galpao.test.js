@@ -72,7 +72,7 @@ async function medidas(livre) {
   chk('uma vista interrompe a outra, e {ja} chega na hora', mexer.trocou === false && mexer.chegou === true && mexer.ja === true && mexer.atual === 'geral', mexer);
   await pg.setViewportSize({width: 640, height: 360}); await pg.evaluate(() => Promise.all([V3.vistas.ir({tipo: 'rua', lado: 'A', rua: 2}), V3.adiantar(3, 0.1)]));
   const noChao = () => pg.evaluate(() => { const v = new THREE.Vector3(420 / innerWidth * 2 - 1, 1 - 130 / innerHeight * 2, 0.5).unproject(V3.cam).sub(V3.cam.position), k = -V3.cam.position.y / v.y; return [V3.cam.position.x + v.x * k, V3.cam.position.z + v.z * k, V3.cam.position.y, V3.ctl.target.x]; }), antes = await noChao();
-  await pg.mouse.move(420, 130); await pg.mouse.wheel(0, -240); await pg.evaluate(() => V3.adiantar(1.5, 0.05)); const roda = await noChao(); await pg.mouse.down(); await pg.mouse.move(360, 150, {steps: 6}); await pg.mouse.up(); await pg.evaluate(() => V3.adiantar(0.5, 0.05)); const puxou = await noChao();
+  await pg.mouse.move(420, 130); await pg.evaluate(() => { window.girou = new Promise(ok => addEventListener('wheel', () => setTimeout(ok), {once: true, capture: true})); }); await pg.mouse.wheel(0, -240); await pg.evaluate(() => girou.then(() => V3.adiantar(1.5, 0.05))); const roda = await noChao(); await pg.mouse.down(); await pg.mouse.move(360, 150, {steps: 6}); await pg.mouse.up(); await pg.evaluate(() => V3.adiantar(0.5, 0.05)); const puxou = await noChao();
   chk('a roda do mouse aproxima do ponto debaixo da seta', roda[2] < antes[2] * 0.8 && Math.hypot(roda[0] - antes[0], roda[1] - antes[1]) < 0.3, [antes, roda]); chk('arrastar leva o mapa junto, sem girar', Math.abs(puxou[3] - roda[3]) > 0.5 && Math.abs(puxou[2] - roda[2]) < 0.05, [roda, puxou]);
   await pg.context().close();
 
@@ -137,6 +137,34 @@ async function medidas(livre) {
   });
   chk('a tela ao lado é só a ficha da rua, inteira, nas 14 ruas', ficha.some && ficha.inteira && !ficha.cortadas.length, ficha); chk('a ficha acende o quadradinho que mudou, e some inteira no fim', ficha.acendeu === 1 && ficha.fechou === 0 && ficha.sobrou === 0, ficha);
   chk('no ar, o stage e a saída vão até o fim nas 14 ruas dos dois lados', noAr.n === 28 && !noAr.ruins.length, noAr); chk('uma cena que não termina se desfaz sozinha', noAr.presa[0] === false && noAr.presa[1] < 6, noAr.presa); await pg.context().close();
+
+  // ---------- o peso: quem deixar o galpão pesado de novo fica sabendo aqui ----------
+  // Os limites têm uma folga pequena sobre o de hoje. Estourou? Antes de subir o limite, veja o que entrou: peça repetida vai em V3.lote, com longe e
+  // ermo; o que anda e faz sombra avisa com V3.vivo ou V3.viva e chama V3.sombraViva(), não V3.sombra().
+  pg = await g.pagina({passo: true, tam: {width: 1280, height: 720}, busca: {vista: 'geral', semui: 1, nitidez: 0.4}});
+  const peso = await pg.evaluate(async () => {
+    const F = V3.fluidez, R = V3.ren, r = {}, ve = async () => { await V3.adiantar(0.1, 0.05); return {milTriangulos: Math.round(F.desenhou.tri / 1000), pecas: F.desenhou.pecas}; }; await V3.adiantar(0.6, 0.1); r.geral = await ve();
+    const f0 = F.refez.fixa, v0 = F.refez.viva; for (let i = 0; i < 4; i++) await V3.adiantar(0.4, 0.1); r.gente = {fixa: F.refez.fixa - f0, viva: F.refez.viva - v0};
+    const p = V3.tempo.plano.find(p => p.g && p.rua.lado === 'B' && p.rua.n === 4 && p.area === 'r'), f1 = F.refez.fixa; V3.cenas.tocar('saida', {p}, {camera: false}); const v1 = F.refez.viva; for (let i = 0; i < 60; i++) await V3.adiantar(0.2, 0.05); r.saida = {fixa: F.refez.fixa - f1, viva: F.refez.viva - v1};
+    // o mapa de sombras remendado a cada passo tem de ser igual a um feito do zero: nenhuma sombra esquecida no chão
+    const ler = () => { const m = V3.sol.shadow.map, b = new Uint8Array(m.width * m.height * 4); R.readRenderTargetPixels(m, 0, 0, m.width, m.height, b); return b; }, nada = () => V3.adiantar(1e-6, 1e-6); await nada(); const a = ler(); V3.sombra(); await nada(); const z = ler(); r.fantasma = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i + 3] - z[i + 3] + (a[i + 2] - z[i + 2]) / 256) > 0.51) r.fantasma++; V3.cenas.parar('saida');
+    const n0 = R.info.programs.length; for (const n of [0, 1, 2, 3]) { F.mudar(n); await V3.adiantar(0.05); } r.programas = R.info.programs.length - n0;
+    V3.irPara('B', 1); await V3.adiantar(0.3, 0.1); r.ladoB = await ve(); r.placa = F.placa; return r;
+  });
+  chk('peso: a visão geral e o Lado B cabem no combinado', peso.geral.milTriangulos <= 680 && peso.geral.pecas <= 140 && peso.ladoB.milTriangulos <= 1200 && peso.ladoB.pecas <= 125, peso);
+  chk('peso: gente andando não refaz a sombra do que está parado', peso.gente.fixa === 0 && peso.gente.viva > 0, peso.gente); chk('peso: numa saída, a sombra das paradas só se refaz quando uma gaiola começa a andar ou para', peso.saida.fixa > 0 && peso.saida.fixa <= 24, peso.saida);
+  chk('a sombra remendada é igual à feita do zero: nenhuma fica esquecida no chão', peso.fantasma <= 20, peso.fantasma); chk('peso: trocar de nível não refaz nenhum programa da placa de vídeo', peso.programas === 0, peso.programas); await pg.context().close();
+
+  // ---------- o ritmo: economia parado, liso mexendo, e o aparelho lembrado ----------
+  pg = await g.pagina({tam: {width: 96, height: 54}, busca: {vista: 'geral', semui: 1, nivel: 0, nitidez: 0.4}});
+  const ritmo = await pg.evaluate(() => {
+    const F = V3.fluidez, t = performance.now(), conta = (de, hz) => { let n = 0; for (let i = 0; i < hz * 2; i++) if (F.vez(de + i * 1000 / hz)) n++; return n / 2; }, r = {parado: conta(t + 20000, 60), descanso: conta(t + 400000, 60)};
+    F.coberto = true; r.coberto = conta(t + 420000, 60); F.coberto = false; F.acordar(900); r.mexendo = conta(t + 440000, 60); r.rapida = conta(t + 460000, 144); return Object.assign(r, {placa: F.placa});
+  });
+  chk('o ritmo: 60 mexendo, 30 parado, 20 no descanso, 5 com uma janela por cima', ritmo.mexendo >= 59 && ritmo.rapida <= 75 && ritmo.parado >= 28 && ritmo.parado <= 31 && ritmo.descanso >= 18 && ritmo.descanso <= 21 && ritmo.coberto >= 4 && ritmo.coberto <= 6, ritmo);
+  await pg.context().addInitScript(placa => localStorage.setItem('galpao4d.aparelho', JSON.stringify({prova: 1, placa, nivel: 1, forca: 77, mexendo: 0.8, parado: 0.9})), ritmo.placa);
+  await pg.goto(pg.url().replace(/nivel=0&nitidez=0.4/, 'medidor=1')); await pg.waitForSelector('#carga.fora, #carga.erro', {timeout: 120000, state: 'attached'}); await pg.waitForSelector('.medidor dl', {timeout: 60000, state: 'attached'});
+  const volta = await pg.evaluate(() => ({forca: V3.fluidez.forca, nivel: V3.fluidez.nivel, fraco: V3.fraco, caixa: document.querySelector('.medidor').innerText.replace(/\s+/g, ' ')})); chk('o aparelho já medido abre no nível lembrado, sem nova prova, e o medidor mostra os números', volta.forca === 77 && volta.nivel <= 1 && volta.fraco && /quadros por segundo/.test(volta.caixa), volta); await pg.context().close();
 
   chk('nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira);
   await g.fechar();

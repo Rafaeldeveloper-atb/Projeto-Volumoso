@@ -81,7 +81,7 @@ V3.modulo('pessoas', V3 => {
     g.setAttribute('quem', new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4)); g.setAttribute('corPele', new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4)); g.instanceCount = 0; return g;
   });
   const vistos = NIVEIS.slice(0, 3).map(g => { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.name = 'pessoas'; V3.cena.add(m); return m; });
-  const geoSo = NIVEIS[2].clone(), so = new THREE.Mesh(geoSo, new THREE.MeshBasicMaterial()); so.frustumCulled = false; so.customDepthMaterial = matSombra; V3.silhueta(so);
+  const geoSo = NIVEIS[2].clone(), so = new THREE.Mesh(geoSo, new THREE.MeshBasicMaterial()); so.frustumCulled = false; so.customDepthMaterial = matSombra; V3.silhueta(so); so.layers.set(1); V3.vivo(marca => { for (const p of pessoas) if (!p.some && p.vulto > 0.5) marca(p.x, (p.y || 0) + p.piso + 2.2, p.z, 3.4); });      // a sombra de quem anda se refaz sozinha, sem mexer na do resto
 
   const texS = V3.tela(64, 64, g => { const q = g.createRadialGradient(32, 32, 3, 32, 32, 31); q.addColorStop(0, 'rgba(6,8,16,.34)'); q.addColorStop(1, 'rgba(6,8,16,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
   const imS = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map: texS, transparent: true, depthWrite: false, toneMapped: false}), N); imS.count = 0; imS.frustumCulled = false; imS.renderOrder = 2; V3.cena.add(imS);
@@ -167,17 +167,25 @@ V3.modulo('pessoas', V3 => {
   const noGalpao = (p, x, z, o) => { const c = Math.cos(p.ry), s = Math.sin(p.ry), e = p.alt * p.largo; o.x = p.x + (x * c + z * s) * e; o.z = p.z + (z * c - x * s) * e; return o; }, lugarDoPe = (p, q, l) => noGalpao(p, l * 0.335, avancoEmPe(l < 0 ? q.cE : q.cD), onde);
   function plantar(p, q) { for (const l of LADOS) { lugarDoPe(p, q, l); Object.assign(p.pes[l], {x: onde.x, z: onde.z, ry: p.ry + l * 0.1, y: TOR, dz: 0, g: 0, no: true, s: 1}); } p.vinha = false; p.desce = 0; p.piso = V3.altoDoPiso(p.x, p.z); }      // direto no lugar: quem acaba de aparecer
   const levanta = (pe, seg) => { pe.no = false; pe.s = 0; pe.seg = seg; pe.ox = pe.x; pe.oz = pe.z; pe.ory = pe.ry; pe.oy = pe.y; pe.odz = pe.dz; pe.og = pe.g; };
+  /** O bico do pé de quem leva uma gaiola nunca pisa debaixo de outra: se ia cair ali, o passo sai para o lado mais perto. */
+  function desviarPe(o, ry, dela) {
+    const bx = Math.sin(ry) * 0.4, bz = Math.cos(ry) * 0.4; for (const g of V3.gaiolas ? V3.gaiolas.lista : []) {
+      if (!g || g === dela || g.y > 1) continue; const x = o.x + bx - g.x - g.dx, z = o.z + bz - g.z - g.dz; if (Math.abs(x) > 1.4 || Math.abs(z) > 1.4) continue; const c = Math.cos(g.ry), s = Math.sin(g.ry), u = x * c - z * s, v = x * s + z * c, a = V3.GAIOLA.w / 2 + 0.1 - Math.abs(u), b = V3.GAIOLA.d / 2 + 0.1 - Math.abs(v); if (a <= 0 || b <= 0) continue;
+      const du = a < b ? Math.sign(u) * a : 0, dv = a < b ? 0 : Math.sign(v) * b; o.x += du * c + dv * s; o.z += dv * c - du * s;
+    }
+  }
   function pisar(p, q, dt, mx, mz, giro) {                             // mx, mz e giro: quanto o corpo andou e virou neste quadro
     const a = p.anda, reta = Math.hypot(mx, mz), tot = reta + Math.abs(giro) * 0.42, c = Math.cos(p.ry), s = Math.sin(p.ry); p.desce *= Math.exp(-dt * 6);
     if (p.novo || (reta > 0.9 && !a)) { p.novo = false; plantar(p, q); }
     if (a) {
       const k = p.vinha ? 1 - Math.exp(-dt * 10) : 1, D = p.passada * a; if (tot > 1e-5) { p.dx += ((mx * c - mz * s) / tot - p.dx) * k; p.dz += ((mx * s + mz * c) / tot - p.dz) * k; }      // para onde vai a passada, no espaço da pessoa
       if (!p.vinha) { const at = l => (p.pes[l].x - p.x) * mx + (p.pes[l].z - p.z) * mz, dif = at(1) - at(-1); p.vinha = true; p.fase = 2 * Math.PI * (APOIO + 0.23) - ((Math.abs(dif) > 1e-4 ? dif < 0 : p.i % 2) ? 0 : Math.PI); }      // o primeiro passo é do pé que ficou atrás
-      p.fase += Math.min(tot, 1.5) * 2 * Math.PI / (p.passada * Math.max(0.2, a) * p.alt * p.largo); const m = a * Math.max(-1, Math.min(1, p.dz * 1.15)), xs = entre(0.335, 0.15, a * Math.abs(p.dz));
+      p.fase += Math.min(tot, 1.5) * 2 * Math.PI / (p.passada * Math.max(0.2, a) * p.alt * p.largo); const m = a * Math.max(-1, Math.min(1, p.dz * 1.15)), xs = entre(0.335, 0.15, a * Math.abs(p.dz)), h = p.presa.D || p.presa.E; let ate = 9;
+      if (h) { const g = h.coisa, r = (g.ry || 0) - p.ry; ate = (g.x - p.x) * s + (g.z - p.z) * c - V3.GAIOLA.w / 2 * Math.abs(Math.sin(r)) - V3.GAIOLA.d / 2 * Math.abs(Math.cos(r)) - 0.47 * p.alt; }      // quem leva uma gaiola pisa antes dela, também na volta apertada
       for (const l of LADOS) {
         const pe = p.pes[l], u = ciclo(p.fase + (l > 0 ? 0 : Math.PI)); rolar(u, m, rola, a);
         if (u <= APOIO) pe.no = true;
-        else { if (pe.no) levanta(pe, 0); const h = suave((u - APOIO) / (1 - APOIO)), av = (1 - u + APOIO / 2) * D; noGalpao(p, l * xs + p.dx * av, p.dz * av - (0.19 + 0.34 * p.fp) * a, onde); pe.x = entre(pe.ox, onde.x, h); pe.z = entre(pe.oz, onde.z, h); pe.ry = pe.ory + volta(p.ry + l * 0.1 - pe.ory) * h; }
+        else { if (pe.no) levanta(pe, 0); const h = suave((u - APOIO) / (1 - APOIO)), av = (1 - u + APOIO / 2) * D; noGalpao(p, l * xs + p.dx * av, Math.min(ate, p.dz * av - (0.19 + 0.34 * p.fp) * a), onde); if (h) desviarPe(onde, p.ry + l * 0.1, h.coisa); pe.x = entre(pe.ox, onde.x, h); pe.z = entre(pe.oz, onde.z, h); pe.ry = pe.ory + volta(p.ry + l * 0.1 - pe.ory) * h; }
         pe.y = rola.y; pe.dz = rola.dz; pe.g = rola.g; pe.s = 1;
       }
       return;
@@ -275,7 +283,7 @@ V3.modulo('pessoas', V3 => {
     const o = OBJETOS[nome], anda = p.anda; o.geo = o.geo || V3.geoDe(o.faz); if (p.mao[o.mao]) V3.soltar(p, p.mao[o.mao].nome);
     p.anda = 0; const chao = mover(p, poseDe(o.pose), true); p.anda = anda;
     const rel = new M4().makeTranslation(0, chao + 0.004, 0).multiply(lugarDaMao(o.mao === 'E' ? -1 : 1, Q)).invert().multiply(V3.mtx(p.x, chao, p.z, p.ry)).multiply(o.lugar), malha = new THREE.Mesh(o.geo, PELE_OBJ[o.material]);
-    malha.matrixAutoUpdate = false; malha.castShadow = malha.receiveShadow = true; malha.name = 'na-mao:' + nome; malha.visible = !p.some && p.vulto > 0.5; V3.cena.add(malha); p.mao[o.mao] = {nome, malha, rel}; p.pronto = false; mover(p, poseAgora(p));      // a pose de medir não aparece
+    malha.matrixAutoUpdate = false; malha.castShadow = malha.receiveShadow = true; malha.layers.set(1); malha.name = 'na-mao:' + nome; malha.visible = !p.some && p.vulto > 0.5; V3.cena.add(malha); p.mao[o.mao] = {nome, malha, rel}; p.pronto = false; mover(p, poseAgora(p));      // a pose de medir não aparece
   };
   V3.soltar = (p, nome) => { for (const m in p.mao) if (!nome || p.mao[m].nome === nome) { V3.cena.remove(p.mao[m].malha); delete p.mao[m]; } };      // sem nome: solta tudo
   V3.objeto('coletor', {mao: 'E', pose: 'coletor', material: 'lustro', lugar: V3.mtx(-0.08, 2.87, 0.84, Math.PI, 1, 1, 1, 0.66), faz: b => V3.pecasColetor(b)});
@@ -343,7 +351,7 @@ V3.modulo('pessoas', V3 => {
       if (p.de && (p.k += dt * p.kv) >= 1) p.de = null; p.t += dt; sentir(p, dt); if (p.anda) { p.vel += (Math.min(d / Math.max(dt, 1e-3), 12) - p.vel) * Math.min(1, dt * 2.5); p.passada = 5 * Math.min(0.84, Math.max(0.36, 0.42 + 0.08 * p.vel)) * (0.96 + 0.08 * p.s2) * (p.dz < -0.3 ? 0.6 : 1); passou = true; } else if (p.vv) passou = true; else if (p.nv === 2 && !p.ajeita && !p.presa.D && !p.presa.E && (p.i + Math.round(agora / 16)) % 3) continue;           // quem está longe e parado se mexe em menos quadros
       p.sumiu = false; p.pronto = true; const q = poseAgora(p); pisar(p, q, dt, mx, mz, giro); mover(p, q); mexeu = true;
     }
-    if (mexeu) { ossos.needsUpdate = true; if (passou && !fraco) V3.sombra(); }
+    if (mexeu) { ossos.needsUpdate = true; V3.sombraViva(); }
     if (passou || agora - vez > 200) { vez = agora; repartir(); }
   }, true);
 
