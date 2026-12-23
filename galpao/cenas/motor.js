@@ -174,7 +174,7 @@ V3.modulo('cenas', V3 => {
       c.tarefa(dt => !c.fica && (t += dt) > (d.limite || 150)).then(() => c.limpar(), () => {}); return c.fim;      // nenhuma cena prende a tela: se passar do limite, em segundos, ela se desfaz
     },
     /** Uma rodada sem roteiro, sem câmera e sem hora de acabar, para quem dirige as pessoas de fora (js/diretor.js). Quem abriu fecha: c.limpar(). */
-    abrir(nome) { const c = new Rodada(nome, {}); rodadas.add(c); return c; },
+    abrir(nome) { const c = new Rodada(nome, {}); c.fica = true; rodadas.add(c); return c; },
     parar(nome) { for (const c of [...rodadas]) if (!nome || c.nome === nome) c.limpar(); },
     tocando: nome => [...rodadas].some(c => c.nome === nome),
     ocupado: () => { for (const c of rodadas) if (!c.sempre && !c.fica) return true; return false; },      // alguma cena andando, fora as que rodam sempre e as que já acabaram e esperam o Fechar

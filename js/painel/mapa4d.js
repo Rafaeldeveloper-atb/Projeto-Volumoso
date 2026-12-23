@@ -5,7 +5,7 @@
 'use strict';
 const MAPA_PADRAO = '2d';
 const MAPA4D = window.MAPA4D = (() => {
-  const GALPAO = 'galpao/index.html?v=5f3b2444&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
+  const GALPAO = 'galpao/index.html?v=1958e1ef&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
   const PASSO = 500, PARADO = 4;                                       // olha se o galpão está vivo a cada PASSO ms; PARADO olhadas sem um quadro novo: travou
   const SEM_ANDAR = 15000, NO_MAXIMO = 45000;                          // a paciência com a carga: sem nenhum avanço, e no máximo
   const ERROS = 3, JANELA = 5000;                                      // três erros em 5 s: alguma coisa quebrou de vez
@@ -14,7 +14,7 @@ const MAPA4D = window.MAPA4D = (() => {
   const quer = !window.REPLICA && (pedido === '4d' || pedido === '2d' ? pedido : MAPA_PADRAO) === '4d';      // REPLICA: é o galpão que está mostrando o painel, numa cena
   const deTeste = ['rapido', 'semao'].filter(k => url.has(k)).map(k => '&' + k).join('');                      // imagem simples, para os testes sem placa de vídeo
   let quadro = null, fase = 'fora', relogio = 0, vigia = null, voltas = 0, abriuUmaVez = false;      // fase: 'fora' | 'montando' | 'vivo'
-  let desde = 0, andou = 0, olhou = 0, ultimo = -1, parado = 0, janelaAnda = false, erros = [], nasceu = 0, mostrado = '', aceso = 'null', ligados = '';      // ligados: os aparelhos conectados, como foram na última vez
+  let desde = 0, andou = 0, olhou = 0, ultimo = -1, parado = 0, janelaAnda = false, erros = [], nasceu = 0, mostrado = '', aceso = 'null';
   const la = () => { try { return quadro && quadro.contentWindow.V3 || null; } catch (e) { return null; } };      // página de erro do navegador: não dá para olhar dentro
   /** Chama o galpão sem deixar um erro de lá atrapalhar o painel. false: deu erro. */
   const pedir = f => { const V = la(); if (!V || !V.ponte) return true; try { f(V); return true; } catch (e) { console.error(e); return false; } };
@@ -68,11 +68,8 @@ const MAPA4D = window.MAPA4D = (() => {
   /** O dia de agora vai para o galpão. Enquanto a planilha não responde, ele fica no começo do dia, com as gaiolas sem rota. */
   function mandar() {
     if (fase === 'fora' || !S.ev) return; const fora = foraDoLugar(), cages = S.cages.map(c => ({id: c.id, r: c.r, side: c.side, rua: c.rua, area: c.area, pos: c.pos, st: c.st, seq: c.seq, fora: fora.has(c.id)}));
-    ligados = conectados().join(); if (!pedir(V => V.ponte.estado({ini: S.ini, agora: Date.now() + DRIFT, ev: S.ev, cages, aparelhos: conectados()}))) MAPA4D.caiu('erro');      // sem o dia certo, melhor a planta
+    if (!pedir(V => V.ponte.estado({ini: S.ini, agora: Date.now() + DRIFT, ev: S.ev, cages}))) MAPA4D.caiu('erro');      // sem o dia certo, melhor a planta
   }
-  const conectados = () => APS.map(a => a.id).sort();
-  /** Um coletor entrou ou saiu, sem nenhum bip: quem estava com ele na rua vai embora do mapa. */
-  function aparelhos() { if (conectados().join() !== ligados) mandar(); }
   /** A câmera do galpão vai para onde o gestor está. */
   function ver(ja) {
     if (!vivo()) return; const rua = (lado, n) => (n ? {tipo: 'rua', lado, rua: n} : {tipo: 'xpt', lado}), R = (st.v === 'route' || st.v === 'som') && routes().get(st.code);
@@ -84,7 +81,7 @@ const MAPA4D = window.MAPA4D = (() => {
   function mostrar() {
     if (!vivo()) return; const R = (st.v === 'route' || st.v === 'som') && routes().get(st.code), lados = ['B', 'A'], contas = {}, sobras = [];
     for (const l of lados) { contas[l] = sideStats(l).arm; contas['x' + l] = xptInfo(l).all.length; for (let r = 1; r <= 7; r++) { const n = alemDoDesenho(l, r); if (n) sobras.push({lado: l, rua: r, n}); } }
-    const o = {lado: R ? R.side : st.side || '', rua: R ? R.rua : st.v === 'xpt' ? 0 : st.v === 'rua' ? st.r : null, ids: R && R.N ? R.arm.map(c => c.id) : null, nomes: verRotas && st.v !== 'falta', falta: st.v === 'falta', contas, sobras, paradas: [...foraDeUso].sort().map(k => ({lado: k[0], rua: +k[1]}))}, k = JSON.stringify(o);
+    const o = {lado: R ? R.side : st.side || '', rua: R ? R.rua : st.v === 'xpt' ? 0 : st.v === 'rua' ? st.r : null, rota: R ? st.code : '', ids: R && R.N ? R.arm.map(c => c.id) : null, nomes: verRotas && st.v !== 'falta', falta: st.v === 'falta', contas, sobras, paradas: [...foraDeUso].sort().map(k => ({lado: k[0], rua: +k[1]}))}, k = JSON.stringify(o);
     if (k !== mostrado) { mostrado = k; pedir(V => V.ponte.mostrar(o)); }
   }
   /** A rua ({lado, rua}, 0 = XPT) ou a gaiola ({id}) apontada na lista do painel acende no mapa. */
@@ -92,7 +89,7 @@ const MAPA4D = window.MAPA4D = (() => {
   const cobrir = () => pedir(V => V.ponte.cobrir(cheia()));
 
   return {
-    motivo: '', vivo, naTela, mandar, aparelhos, mostrar, acender, ver,                             // naTela: no lugar da planta, já pronto ou ainda abrindo
+    motivo: '', vivo, naTela, mandar, mostrar, acender, ver,                             // naTela: no lugar da planta, já pronto ou ainda abrindo
     /** Abre o galpão no lugar da planta. false: aqui vale a planta. */
     abrir() { if (quer) { document.body.classList.add('m4d'); criar(); } return quer; },
     aproximar(passo) { if (vivo()) pedir(V => V.vistas.aproximar(passo)); },

@@ -1,5 +1,5 @@
 // Galpão 4D do volumoso · RÓTULOS: o que se lê por cima do galpão no modo painel (galpao/?painel). Quem diz o que mostrar é o painel, por
-// V3.ponte.mostrar({lado, rua, ids, nomes, falta, contas, sobras}). Sem nomes, o mapa fica limpo: só as placas dos lados e do XPT e, por uns
+// V3.ponte.mostrar({lado, rua, rota, ids, nomes, falta, contas, sobras}). Sem nomes, o mapa fica limpo: só as placas dos lados e do XPT e, por uns
 // segundos, a rota da gaiola que acabou de ser stageada. Com nomes ("Ver rotas no mapa"):
 //   Início               uma faixa por rua, com o número e as letras que estão nela; as placas dos lados sobem para o alto da lista
 //   Lado, rua ou XPT     a rota de cada gaiola dali, numa faixa por fileira
@@ -8,7 +8,7 @@
 // nem assim cabe, a rua vira um rótulo só ("VF ×18"). O texto é desenhado numa folha por cima da imagem, e não dentro dela: continua nítido
 // mesmo quando o galpão baixa a nitidez para não travar.
 'use strict';
-V3.rotulos = {mostrar() {}, sobre() {}, acender() {}, caixas: () => []};
+V3.rotulos = {mostrar() {}, sobre() {}, acender() {}, aberta: () => false, caixas: () => []};
 
 if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   const {RUAS, ruaXpt, cam, cena, px, pz, calmo} = V3, GA = V3.gaiolas, {w: GW, d: GD, h: GH} = V3.GAIOLA, prender = THREE.MathUtils.clamp;
@@ -17,7 +17,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   const xPlaca = {B: px(911.5), A: px(2077)};
 
   // ===================== o que o painel pediu =====================
-  const NADA = {lado: '', rua: null, ids: null, nomes: false, falta: false, contas: null, sobras: [], paradas: []}; let P = NADA, naMira = null, aceso = null, pedidoNovo = true;      // naMira: debaixo da seta do mouse; aceso: o que o painel destacou
+  const NADA = {lado: '', rua: null, rota: '', ids: null, nomes: false, falta: false, contas: null, sobras: [], paradas: []}; let P = NADA, naMira = null, aceso = null, pedidoNovo = true;      // naMira: debaixo da seta do mouse; aceso: o que o painel destacou
   const daRua = (r, lado, n) => r.lado === lado && r.n === n;
   /** A gaiola faz parte do que está em foco? */
   const noFoco = g => (P.ids ? P.ids.has(g.id) : P.rua !== null ? daRua(g.rua, P.lado, P.rua) : P.lado ? g.rua.lado === P.lado && (g.rua.n > 0 || P.falta) : true);
@@ -269,6 +269,8 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   // ===================== o que os outros chamam =====================
   Object.assign(V3.rotulos, {
     /** O painel manda a cada mudança de lugar. contas: {B, A, xB, xA}, quantas gaiolas; sobras: [{lado, rua, n}], as da sombra além do desenho; paradas: [{lado, rua}], as ruas fora de uso. */
+    /** Esta rua é a que está aberta no painel? Com uma rota aberta, só valem as gaiolas (g) dela. */
+    aberta: (rua, g) => P.rua !== null && daRua(rua, P.lado, P.rua) && !(g && P.rota && !g.rotas.includes(P.rota)),
     mostrar(o) { P = Object.assign({}, NADA, o, {rua: o.rua === undefined ? null : o.rua, ids: o.ids ? new Set(o.ids) : null, sobras: o.sobras || [], paradas: o.paradas || []}); pedidoNovo = true; if (V3.dia.cenario) V3.dia.cenario(!P.falta); },
     /** O que está debaixo da seta do mouse, como vai para V3.ponte.tocou (nada: null). */
     sobre(o) { const g = o && o.tipo === 'gaiola' ? GA.lista.find(g => g && g.id === o.id) : null; naMira = g && g.rua ? {tipo: g.rua.n ? 'rua' : 'xpt', lado: g.rua.lado, rua: g.rua.n} : o && o.tipo !== 'nada' ? o : null; },

@@ -54,7 +54,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b), noStage = d => 
   await assume(true); const antes = tela.find(x => x.id === b.id); sair(d, b); await mandar(d);
   const saiu = await pg.evaluate(() => ({x: saiu.x, z: saiu.z, viva: V3.gaiolas.lista[saiu.i] === saiu}));
   chk('saída assumida: ela parte do ponto exato onde estava, já fora das contas', saiu.viva && saiu.x === antes.x && saiu.z === antes.z && await vazio(b) && !(await retrato()).some(x => x.id === b.id), saiu);
-  await pg.evaluate(() => V3.adiantar(94, 1)); chk('se o diretor não terminar, a gaiola some sozinha', await pg.evaluate(() => V3.gaiolas.lista[saiu.i] !== saiu), null);
+  await pg.evaluate(() => V3.adiantar(150, 1)); const ainda = await pg.evaluate(() => V3.gaiolas.lista[saiu.i] === saiu); await pg.evaluate(() => V3.adiantar(94, 1)); chk('se o diretor não terminar em 4 minutos, a gaiola some sozinha', ainda && await pg.evaluate(() => V3.gaiolas.lista[saiu.i] !== saiu), null);
   await assume('erro'); sair(d, c); await mandar(d); chk('se o diretor falhar, o mapa continua certo', await vazio(c) && (await retrato()).length === noStage(d).length, null);
   chk('e a falha fica anotada', igual(await pg.evaluate(() => V3.erros.splice(0)), ['diretor.bipouSaida: de propósito']), null); await assume(false);
   chegar(d, a, 12); chk('a chegada de quem já tinha saído não chama ninguém', igual(await mandar(d), []), null);
