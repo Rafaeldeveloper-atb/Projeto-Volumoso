@@ -40,7 +40,7 @@ const etiquetas = [
   '{"rota":"VC10","x":1}', '{"x":1,"rota":"VC10"}', '{"id":123,"name":"VS13"}', '{"name":"VS13","id":"VC2"}', '{"route":{"code":"VC5"}}',
   '[{"x":"VC5"}]', '{"a":{"b":{"c":"vd9"}}}', '{"rota":" vc7 "}', '{"Rota":"VC8"}', '{"codigo":"123","label":"VE4"}', '{"x":"abc"}', '[]', '{}', 'null', '5',
   'ROTA VC11 12/12', 'Rota: VC11 - Gaiola 3/7', '=HYPERLINK("x")', '+VC5', '-VC5', "'VC5", 'GAIOLA-VC5-03', 'VC5-03', 'VC5/03',
-  'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/coletor/?k=abcdef0123456789abcd', '{"id":778754,"name":"SR1-3-1-5"}',
+  'https://exemplo.github.io/volumoso/coletor/?k=abcdef0123456789abcd', '{"id":778754,"name":"SR1-3-1-5"}',
   'Ç"rota":"VC5"Ç', 'ROTAVC5', 'texto sem rota nenhuma', 'çãõ VC5 ü', 'x'.repeat(100), '  VC5  VC6  ',
 ];
 let mesmas = 0;

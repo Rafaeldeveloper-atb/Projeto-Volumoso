@@ -21,7 +21,7 @@ const k1 = google.props.get('CHAVE');
 chk('chave criada nas Propriedades do script', /^[0-9a-f]{20}$/.test(k1 || ''), k1);
 chk('aba Painel é a primeira', google.ordem[0] === 'Painel', google.ordem);
 const painel = google.valores('Painel');
-chk('aba Painel tem o link com a chave', painel[1][0] === 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/?k=' + k1, painel);
+chk('aba Painel tem o link com a chave', painel[1][0] === scriptLocal(google).SITE + '?k=' + k1, painel);
 chk('aba Painel só usa uma coluna', google.abas.get('Painel').colunas === 1, google.abas.get('Painel').colunas);
 r = guarda(get({a: 'ping', k: k1})); chk('ping diz que a chave vale', r.chave === true, r);
 

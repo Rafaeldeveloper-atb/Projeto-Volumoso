@@ -1,4 +1,4 @@
-# Projeto-Volumoso
+# Projeto Volumoso
 
 Stage zones das gaiolas do volumoso, com saída para a vaga e chegada.
 
@@ -12,6 +12,6 @@ As telas ficam no GitHub Pages. Os dados ficam numa planilha Google, e um script
 
 Cada gaiola tem um QR só dela. Os 600 QR para imprimir (`qr/gaiolas.pdf`, 2 por folha A4) e o QR da expedição ficam na pasta `qr/`.
 
-- Site: `https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/`
+- Site: `https://project-rafael-antonio.github.io/ProjetovolumososSSP025/`
 - Ativar e usar: [COMO-ATIVAR.md](COMO-ATIVAR.md)
 - Mudar alguma coisa: [ONDE-MEXER.md](ONDE-MEXER.md)

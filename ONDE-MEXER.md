@@ -82,7 +82,7 @@ As abas Gaiolas e Eventos ganham as colunas **QR da gaiola** e **Vaga** no fim. 
 | Consulta do coletor (3 s em Saída e Chegada, 5 s no Stage) | `agendar()` em `js/coletor/rede.js` |
 | Tempo máximo de espera (10 s, depois vai para a fila) | `TEMPO` em `js/api.js` |
 | Prazo do Desfazer (10 min) | `motorDesfazer` em `servidor/Codigo.gs` e o botão em `js/coletor/ajustes.js` |
-| Endereço do site escrito na aba Painel | `SITE` no topo de `servidor/Codigo.gs` |
+| Endereço do site (a troca do nome está em COMO-ATIVAR, **Trocar o endereço do site**) | `SITE` no topo de `servidor/Codigo.gs` (o link escrito na aba Painel), `README.md` e `COMO-ATIVAR.md`. As páginas não têm o endereço escrito: usam o que estiver no navegador. |
 | Áreas em construção (XPT, Big, Tintas e pneus) | `js/painel/acoes.js` (fim do arquivo) e a janela `#cons` em `index.html` |
 | Quantas gaiolas têm QR (600) | `GAIOLAS` em `servidor/Codigo.gs` e em `js/etiqueta.js`. Depois rode `node qr/gerar.js`. Os 600 códigos de hoje não mudam; os novos entram depois deles. |
 | Corredores das vagas e total de vagas | `CORREDORES` em `js/dados.js` e `VAGAS` em `servidor/Codigo.gs`. O teste `gaiolas.test.js` confere que batem. |

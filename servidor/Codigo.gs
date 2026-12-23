@@ -24,7 +24,7 @@
 var VERSAO = '3.10';
 
 // Endereço do site no GitHub Pages. Serve só para escrever o link do painel na aba "Painel".
-var SITE = 'https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/';
+var SITE = 'https://project-rafael-antonio.github.io/ProjetovolumososSSP025/';
 
 // ============================================================================================================
 // Stage zones fixos — exatamente os registros dos QR das placas ({"id":778744,"name":"SR1-3-1-1"}). NÃO ALTERAR.

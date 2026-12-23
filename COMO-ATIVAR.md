@@ -25,12 +25,12 @@ Tudo grátis e sem instalar nada. O site fica no GitHub Pages, os dados ficam nu
    - Branch: **main**
    - Pasta: **/ (root)**
    
-   Clique em **Save**. Em 1 ou 2 minutos o site fica em `https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/`.
+   Clique em **Save**. Em 1 ou 2 minutos o site fica em `https://project-rafael-antonio.github.io/ProjetovolumososSSP025/`.
 8. No ramo **main**, abra `js/config.js` e toque no lápis. Cole o URL `/exec` entre as aspas de `URL_SCRIPT: ''` e clique em **Commit changes**.
 
 ## 3. Testar a rede e os aparelhos
 
-10. Em cada aparelho (coletor, celular e computador do painel), abra `https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/teste/`.
+10. Em cada aparelho (coletor, celular e computador do painel), abra `https://project-rafael-antonio.github.io/ProjetovolumososSSP025/teste/`.
     - A página mostra: os endereços do Google, se a planilha responde, o navegador e um campo para bipar um QR.
     - **Verde: Pronto para usar.** Antes do passo 12, o aviso amarelo "Falta conectar este aparelho" é normal.
     - **Vermelho: "A rede bloqueia o Google".** Mostre à TI o quadro **Para a TI**. O botão **Copiar resultado** copia tudo para mandar por mensagem. Enquanto isso, use os dados móveis.
@@ -56,7 +56,7 @@ Tudo grátis e sem instalar nada. O site fica no GitHub Pages, os dados ficam nu
 
 Cada gaiola ganha um QR só dela.
 
-14. Imprima `qr/gaiolas.pdf`: 300 folhas A4, com 2 QR por folha. Corte na linha do meio; cada etiqueta tem o código escrito grande (ex.: G-2Z76X). O arquivo também abre direto no site: `https://rafaeldeveloper-atb.github.io/Projeto-Volumoso/qr/gaiolas.pdf`.
+14. Imprima `qr/gaiolas.pdf`: 300 folhas A4, com 2 QR por folha. Corte na linha do meio; cada etiqueta tem o código escrito grande (ex.: G-2Z76X). O arquivo também abre direto no site: `https://project-rafael-antonio.github.io/ProjetovolumososSSP025/qr/gaiolas.pdf`.
 15. Imprima `qr/expedicao.pdf`, com o QR da expedição, e cole nos pontos de saída. Pode tirar quantas cópias quiser.
 16. Cole um QR em cada gaiola.
 
@@ -118,6 +118,20 @@ Como fica o trabalho:
 Se a planilha já estava em uso antes do QR das gaiolas, as abas **Gaiolas** e **Eventos** ganham sozinhas as colunas **QR da gaiola** e **Vaga**, no fim.
 
 Quando o site muda (arquivos do GitHub), os aparelhos pegam a versão nova em até 10 minutos. Para ser na hora, recarregue a página.
+
+## Trocar o endereço do site
+
+O endereço é `https://CONTA.github.io/REPOSITORIO/`. Para ficar só `https://NOME.github.io/`, a conta do GitHub e o repositório precisam ter o mesmo nome. Faça fora do horário da operação: o endereço antigo para na hora.
+
+1. No computador do painel, abra **Conectar coletor** e copie o link que aparece embaixo do QR. No fim dele está a chave (`k=…`). Não mande para ninguém.
+2. No GitHub, toque na sua foto e abra **Settings → Account → Change username**. Escreva `NOME`.
+3. No repositório, abra **Settings → General → Repository name**. Escreva `NOME.github.io` e toque em **Rename**.
+4. Espere uns 2 minutos e abra `https://NOME.github.io/?k=…` no computador do painel, com a chave do passo 1. Salve nos favoritos.
+   - Não abriu em 5 minutos? No repositório: **Actions → pages build and deployment → Re-run all jobs**.
+5. Em cada coletor e celular, bipe o QR novo em **Conectar coletor**.
+6. Na planilha, aba **Painel**, escreva o endereço novo no lugar do antigo (célula A2). O antigo não deve mais ser aberto: ele leva a chave.
+
+Não mudam: os QR das gaiolas, das ruas e da expedição, a planilha, o script e a chave.
 
 ## Limites do Google (conta grátis)
 
