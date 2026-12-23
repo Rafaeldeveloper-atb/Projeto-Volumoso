@@ -8,16 +8,19 @@ V3.modulo('poses', V3 => {
   const P = V3.POSES, mao = (x, y, z, f, n, r = 0.03, fecha = 0.4, treme = 0.01) => ({p: [x, y, z], f, n, r, fecha, treme}), pose = (nome, base, mudas, o) => { P[nome] = V3.pose(base, Object.assign({pega: mudas}, o)); };
 
   // stage e saída. O coletor e a prancheta entram pelo lugar onde ficam (de fora para dentro: posição, giro e inclinação), e a mão acompanha
-  const G = Math.PI, coletor = (...l) => V3.maoNoObjeto('coletor', V3.mtx(l[0], l[1], l[2], l[3], 1, 1, 1, l[4], l[5] || 0)), prancha = (...l) => V3.maoNoObjeto('prancheta', V3.mtx(l[0], l[1], l[2], l[3], 1, 1, 1, l[4], l[5] || 0)), AMBAS = {segura: ['prancheta', 'coletor']}, NO_PEITO = prancha(0.34, 3.08, 0.42, G + 0.3, 1.3);
+  const G = Math.PI, coletor = (...l) => V3.maoNoObjeto('coletor', V3.mtx(l[0], l[1], l[2], l[3], 1, 1, 1, l[4], l[5] || 0)), prancha = (...l) => V3.maoNoObjeto('prancheta', V3.mtx(l[0], l[1], l[2], l[3], 1, 1, 1, l[4], l[5] || 0)), AMBAS = {segura: ['prancheta', 'coletor']}, NO_PEITO = prancha(0.34, 3.08, 0.47, G + 0.3, 1.3);
   pose('mira', 'bipar', {E: coletor(-0.15, 2.9, 0.85, G, -0.5)});
   pose('saida', 'coletor', {E: coletor(-0.3, 3.1, 0.52, G - 0.25, 0.8), D: NO_PEITO}, AMBAS);
   pose('miraSaida', 'mira', {D: NO_PEITO}, AMBAS);
-  pose('ergueSaida', 'coletor', {E: coletor(-0.42, 3.06, 0.5, G - 0.3, 0.7), D: prancha(0.2, 3.02, 0.9, G - 0.2, 0.85, 0.5)}, Object.assign({k: 20, t: 4}, AMBAS));
-  pose('viraPrancheta', 'coletor', {E: coletor(-0.46, 3.08, 0.5, G - 0.3, 0.6), D: prancha(0.1, 2.96, 1.0, G - 0.1, 0.8, G)}, Object.assign({t: 5, k: 24}, AMBAS));
+  // virar a prancheta é girar o antebraço: a palma sai do peito, passa de lado e termina por cima, com o QR para quem segura
+  const vira = (x, y, z, f, n) => Object.assign(mao(x, y, z, f, n, 0.052, -0.25, 0), {abre: 0.9});
+  pose('ergueSaida', 'coletor', {E: coletor(-0.42, 3.06, 0.5, G - 0.3, 0.7), D: vira(0.38, 2.96, 0.66, [-0.12, 0.52, 0.85], [-0.9, -0.25, 0.03])}, Object.assign({k: 20, t: 4}, AMBAS));
+  pose('viraPrancheta', 'coletor', {E: coletor(-0.46, 3.08, 0.5, G - 0.3, 0.6), D: vira(0.26, 2.92, 0.84, [-0.35, 0.45, 0.82], [0.05, -0.8, 0.6])}, Object.assign({t: 5, k: 24}, AMBAS));
+
   // Entre duas fileiras a gaiola bate no cotovelo: quem está ali leva as mãos e os cotovelos por cima do tubo dela. acima: a mesma pose, mais alta
-  const acima = (nome, dy, abre) => { const q = P[nome].pega, sobe = h => Object.assign({}, h, {p: [h.p[0], h.p[1] + dy, h.p[2]], abre}); P[nome + 'Alta'] = V3.pose(nome, {pega: {D: sobe(q.D), E: sobe(q.E)}, cE: [2, 3], cD: [-2, 4]}); };
+  const acima = (nome, dy, abre) => { const q = P[nome].pega, sobe = h => Object.assign({}, h, {p: [h.p[0], h.p[1] + dy, h.p[2]], abre}); P[nome + 'Alta'] = V3.pose(nome, {pega: {D: sobe(q.D), E: sobe(q.E)}, base: 0.21, cE: [1, 2], cD: [-1, 3]}); };
   pose('miraPerto', 'mira', {D: Object.assign(mao(0.24, 3.1, 0.4, [-0.72, 0.12, 0.66], [-0.25, -0.62, -0.72], 0.03, 0.5, 0.015), {abre: 1.6})});
-  pose('coletorPerto', 'coletor', {E: Object.assign(coletor(-0.1, 3.16, 0.55, G, 0.78), {abre: 2}), D: Object.assign(mao(0.14, 3.23, 0.57, [-0.62, -0.1, 0.75], [-0.35, -0.9, -0.15], 0.03, 0.5, 0.02), {abre: 2})}, {cE: [2, 3], cD: [-2, 4]});
+  pose('coletorPerto', 'coletor', {E: Object.assign(coletor(-0.1, 3.16, 0.55, G, 0.78), {abre: 2}), D: Object.assign(mao(0.14, 3.23, 0.57, [-0.62, -0.1, 0.75], [-0.35, -0.9, -0.15], 0.03, 0.5, 0.02), {abre: 2})}, {base: 0.21, cE: [1, 2], cD: [-1, 3]});
   acima('saida', 0.26, 2); pose('miraSaidaAlta', 'miraSaida', {D: P.saidaAlta.pega.D}); acima('ergueSaida', 0.47, 2.4); acima('viraPrancheta', 0.46, 2.4);
 
   // levar a gaiola: a mão no tubo de cima, com a gaiola de lado (guiaE: do lado -x; guiaD: do lado +x)
@@ -45,7 +48,7 @@ V3.modulo('poses', V3 => {
     if (g.area === 'r' && g.k > 4 && g.k < 9 && r.trilho) return {x: q.x - 0.36, z: r.trilho.z + V3.CARRETILHA.larg / 2 + 0.57, ry: G, rumo, porCima: true, apertado: true};
     if (livre < 0.5) return {x: q.x - 0.36, z: frente + livre + d + 0.53, ry: G, rumo, porCima: true, vao: true, apertado: true};
     if (livre < 1.8) return {x: q.x - 1.05, z: frente + livre / 2 - (livre < 1.2 ? 0.02 : 0.08), ry: G - (livre < 1.2 ? 0.16 : 0.46), rumo, vao: true, apertado: livre < 1.2};
-    return {x: q.x - 0.36, z: frente + 1.24, ry: G, rumo};
+    return {x: q.x - 0.36, z: frente + Math.min(1.36, livre - 0.62), ry: G, rumo};
   };
   /**
    * A pose de quem aponta o coletor para um ponto do galpão ({x, y, z}). O coletor fica a uns 25 cm do ponto, um pouco acima dele, no rumo do ombro.
@@ -56,7 +59,7 @@ V3.modulo('poses', V3 => {
     const c = Math.cos(p.ry), s = Math.sin(p.ry), dx = alvo.x - p.x, dz = alvo.z - p.z; A.set(dx * c - dz * s, alvo.y - p.piso, dx * s + dz * c); O.set(-0.42, 3.42, 0.06); D.set(O.x - A.x, 0, O.z - A.z).normalize().multiplyScalar(0.92); D.y = 0.39;
     X.copy(A).addScaledVector(D, perto); D.subVectors(X, O); O.addScaledVector(D, Math.min(1, longe / D.length())); O.y = Math.max(alto, O.y); D.subVectors(A, O).normalize(); X.crossVectors(ALTO, D).normalize().negate(); Y.crossVectors(X, D).normalize();
     const m = new THREE.Matrix4().makeBasis(X, Y, D.clone().negate()).setPosition(O.addScaledVector(Y, -0.05));      // quem mira é a janela do leitor, na ponta de cima do coletor
-    const estica = Math.max(0, Math.hypot(O.x + 0.42, O.y - 3.42, O.z - 0.06) - 0.85); return V3.pose(base, {pega: {E: Object.assign(V3.maoNoObjeto('coletor', m), {abre})}, t: 5 + estica * 22, k: 20, cE: apertado ? [3, 4] : [10, 9], cD: apertado ? [-1, 4] : [-8, 6]});
+    const estica = Math.max(0, Math.hypot(O.x + 0.42, O.y - 3.42, O.z - 0.06) - 0.85); return V3.pose(base, {pega: {E: Object.assign(V3.maoNoObjeto('coletor', m), {abre})}, t: 5 + estica * 22, k: 20, cE: apertado ? [2, 3] : [10, 9], cD: apertado ? [-1, 3] : [-8, 6], base: P[base].base});
   };
 
   // conversa, bancada e recebimento

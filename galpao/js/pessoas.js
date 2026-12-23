@@ -69,7 +69,7 @@ V3.modulo('pessoas', V3 => {
   function soltarCamisa(m) {
     const P = m.attributes.position, Q = m.attributes.peca, I = m.attributes.skinIndex.clone(), W = m.attributes.skinWeight.clone(), a = J.bracoD, b = J.antebracoD, c = J.maoD, perto = (x, y, z, a, b) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], k = Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])); return Math.hypot(x - a[0] - d[0] * k, y - a[1] - d[1] * k, z - a[2] - d[2] * k); };
     for (let i = 0; i < P.count; i++) {
-      if (Math.round(Q.getX(i))) continue; const x = Math.abs(P.getX(i)), y = P.getY(i), z = P.getZ(i), fica = Math.max(0, Math.min(1, (0.25 - Math.min(perto(x, y, z, a, b), perto(x, y, z, b, c))) / 0.07)); if (fica === 1) continue;
+      if (Math.round(Q.getX(i))) continue; const x = Math.abs(P.getX(i)), y = P.getY(i), z = P.getZ(i), fica = Math.max(0, Math.min(1, (0.212 - Math.min(perto(x, y, z, a, b), perto(x, y, z, b, c))) / 0.045)); if (fica === 1) continue;
       const w = [0, 1, 2, 3].map(k => W.array[i * 4 + k]), q = [0, 1, 2, 3].map(k => I.array[i * 4 + k]); let tira = 0; for (let k = 0; k < 4; k++) if (q[k] >= 5 && q[k] <= 10) { tira += w[k] * (1 - fica); w[k] *= fica; } if (!tira) continue;
       let k = q.indexOf(y > 2.8 ? 2 : 1); if (k < 0) { k = w.indexOf(Math.min(...w)); tira += w[k]; w[k] = 0; q[k] = y > 2.8 ? 2 : 1; } w[k] += tira; W.setXYZW(i, ...w); I.setXYZW(i, ...q);
     }
@@ -86,7 +86,7 @@ V3.modulo('pessoas', V3 => {
   const texS = V3.tela(64, 64, g => { const q = g.createRadialGradient(32, 32, 3, 32, 32, 31); q.addColorStop(0, 'rgba(6,8,16,.34)'); q.addColorStop(1, 'rgba(6,8,16,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
   const imS = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map: texS, transparent: true, depthWrite: false, toneMapped: false}), N); imS.count = 0; imS.frustumCulled = false; imS.renderOrder = 2; V3.cena.add(imS);
 
-  // ===================== poses: t = tronco, k = cabeça, c = [coxa, joelho] em graus; pega = o que as mãos seguram =====================
+  // ===================== poses: t = tronco, k = cabeça, c = [coxa, joelho] em graus, base = pés mais juntos; pega = o que as mãos seguram =====================
   // pega.D (a mão do lado do crachá) e pega.E: p = ponto que a mão segura, no espaço da pessoa (x para o lado D, y altura, z para a
   // frente), f = para onde apontam os dedos, n = para onde a palma olha, r = meia espessura do objeto, fecha = dedos de 0 a 1,
   // abre = quanto o cotovelo se afasta do corpo (0.5 se não disser).
@@ -130,7 +130,7 @@ V3.modulo('pessoas', V3 => {
     u1.subVectors(punho, ombro); const d = u1.length(), D = Math.min(d, (q.L1 + q.L2) * 0.998); u1.divideScalar(d); punho.copy(ombro).addScaledVector(u1, D);
     const a = (q.L1 * q.L1 - q.L2 * q.L2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, q.L1 * q.L1 - a * a)); fora.set(l * (al.abre || 0.5), -0.8, -0.35); reto(u1, fora);      // o cotovelo cai para baixo e para fora
     coto.copy(ombro).addScaledVector(u1, a).addScaledVector(fora, h); u1.subVectors(coto, ombro).normalize(); u2.subVectors(punho, coto).normalize(); reto(u1, dobra.copy(fora).negate());
-    manga.copy(q.manga).applyQuaternion(arcoQ.setFromUnitVectors(q.u, u1)); manga.applyAxisAngle(u1, Math.atan2(eixoC.crossVectors(manga, dobra).dot(u1), manga.dot(dobra)) * 0.3);      // a manga quase não torce no ombro: quem torce é o cotovelo
+    manga.copy(q.manga).applyQuaternion(arcoQ.setFromUnitVectors(q.u, u1)); manga.applyAxisAngle(u1, Math.atan2(eixoC.crossVectors(manga, dobra).dot(u1), manga.dot(dobra)) * 0.45);      // a manga quase não torce no ombro: quem torce é o cotovelo
     R.multiplyMatrices(base(u1, reto(u1, manga), Bs), q.R1); osso(b, m, ombro, q.jb);
     frente.copy(dobra).multiplyScalar(u2.dot(u1)).addScaledVector(u1, -u2.dot(dobra)); fora.crossVectors(dedos, palma).multiplyScalar(-l); reto(u2, fora); const giro = Math.atan2(eixoC.crossVectors(frente, fora).dot(u2), frente.dot(fora)); frente.applyAxisAngle(u2, giro * 0.5);
     R.multiplyMatrices(base(u2, frente, Bs), q.R2); osso(b + 1, m, coto, q.je); R.multiplyMatrices(base(dedos, palma, Bs), q.R3); osso(b + 2, m, punho, q.jm); return d - D;
@@ -164,7 +164,7 @@ V3.modulo('pessoas', V3 => {
   }
   // parado: onde fica o tornozelo em relação ao quadril, pelos ângulos da pose
   const Y1 = J.canelaD[1] - J.coxaD[1], Z1 = J.canelaD[2] - J.coxaD[2], Y2 = J.peD[1] - J.canelaD[1], Z2 = J.peD[2] - J.canelaD[2], altoEmPe = c => { const a = -c[0] * D3, b = (c[1] - c[0]) * D3; return Y1 * Math.cos(a) - Z1 * Math.sin(a) + Y2 * Math.cos(b) - Z2 * Math.sin(b); }, avancoEmPe = c => { const a = -c[0] * D3, b = (c[1] - c[0]) * D3; return Y1 * Math.sin(a) + Z1 * Math.cos(a) + Y2 * Math.sin(b) + Z2 * Math.cos(b); };
-  const noGalpao = (p, x, z, o) => { const c = Math.cos(p.ry), s = Math.sin(p.ry), e = p.alt * p.largo; o.x = p.x + (x * c + z * s) * e; o.z = p.z + (z * c - x * s) * e; return o; }, lugarDoPe = (p, q, l) => noGalpao(p, l * 0.335, avancoEmPe(l < 0 ? q.cE : q.cD), onde);
+  const noGalpao = (p, x, z, o) => { const c = Math.cos(p.ry), s = Math.sin(p.ry), e = p.alt * p.largo; o.x = p.x + (x * c + z * s) * e; o.z = p.z + (z * c - x * s) * e; return o; }, lugarDoPe = (p, q, l) => noGalpao(p, l * (q.base || 0.335), avancoEmPe(l < 0 ? q.cE : q.cD), onde);
   function plantar(p, q) { for (const l of LADOS) { lugarDoPe(p, q, l); Object.assign(p.pes[l], {x: onde.x, z: onde.z, ry: p.ry + l * 0.1, y: TOR, dz: 0, g: 0, no: true, s: 1}); } p.vinha = false; p.desce = 0; p.piso = V3.altoDoPiso(p.x, p.z); }      // direto no lugar: quem acaba de aparecer
   const levanta = (pe, seg) => { pe.no = false; pe.s = 0; pe.seg = seg; pe.ox = pe.x; pe.oz = pe.z; pe.ory = pe.ry; pe.oy = pe.y; pe.odz = pe.dz; pe.og = pe.g; };
   function pisar(p, q, dt, mx, mz, giro) {                             // mx, mz e giro: quanto o corpo andou e virou neste quadro
@@ -213,7 +213,7 @@ V3.modulo('pessoas', V3 => {
   }
   function poseAgora(p) {
     const B = poseDe(p.pose); if (!p.de) return B; const A = poseDe(p.de), k = p.k, o = AGORA, kc = curva(k / 0.64, 0, p.depois * 0.35), kt = curva((k - 0.05) / 0.86, p.antes * 0.6, p.depois * 0.7), kp = suave(de01((k - 0.06) / 0.9));
-    o.k = entre(A.k || 0, B.k || 0, kc); o.t = entre(A.t || 0, B.t || 0, kt); o.pesa = entre(A.pesa || 0, B.pesa || 0, kp); for (let i = 0; i < 2; i++) { o.cE[i] = entre(A.cE[i], B.cE[i], kp); o.cD[i] = entre(A.cD[i], B.cD[i], kp); }
+    o.k = entre(A.k || 0, B.k || 0, kc); o.t = entre(A.t || 0, B.t || 0, kt); o.pesa = entre(A.pesa || 0, B.pesa || 0, kp); o.base = entre(A.base || 0.335, B.base || 0.335, kp); for (let i = 0; i < 2; i++) { o.cE[i] = entre(A.cE[i], B.cE[i], kp); o.cD[i] = entre(A.cD[i], B.cD[i], kp); }
     for (const m of ['D', 'E']) { const a = A.pega && A.pega[m], b = B.pega && B.pega[m]; o.pega[m] = a || b ? juntarMaos(a, b, curva((k - (m === 'D' ? 0.19 : 0.13)) / 0.81, p.antes, p.depois), m === 'D' ? 1 : -1, MAO[m]) : null; }
     return o;
   }
@@ -353,5 +353,5 @@ V3.modulo('pessoas', V3 => {
   morador('goleiro', px(1497), pz(1369) + 0.42, G, com('mesa', mao(-0.24, 2.34, 0.9, [-0.1, 0.75, 0.66], [0, -0.66, 0.75], 0, 0.1, 0.012), mao(-0.86, 2.34, 0.9, [0.1, 0.75, 0.66], [0, -0.66, 0.75], 0, 0.1, 0.012)), {olha: -0.3});       // empurrando o volume
   morador('ps', px(1594), pz(1450), -G / 2 - 0.25, com('tela', mao(0.02, 2.2, 0.94, [-0.2, -0.2, 0.96], [0, -0.98, -0.2], 0.035, 0.3, 0.012), mao(-0.56, 2.84, 1.24, [0, 0.1, 1], [0.35, -0.93, 0.1], 0, 0.45, 0.03)));                       // um dedo na tela e a outra mão no mouse
   morador('recebimento', px(2176) - 2.12, pz(249) - 1.0, G / 2, com('puxar', mao(0.24, 2.68, 1.06, [0, 0.38, 0.92], [0, -0.92, 0.38], 0.042, 0.95, 0), mao(-0.24, 2.68, 1.06, [0, 0.38, 0.92], [0, -0.92, 0.38], 0.042, 0.95, 0)));       // as duas mãos na alça
-  morador('area-big', px(88), pz(712), G, 'coletor'); morador('tintas', px(300), pz(1120), 0.2, 'bipar'); morador('lider-b', px(560), pz(860), -G / 2, 'prancheta'); morador('lider-topo', px(1200), pz(300), 0.5, 'prancheta');       // conferência, leitura e líderes
+  morador('area-big', px(88), pz(712), G, 'coletor'); morador('tintas', px(300), pz(1120), 0.2, 'bipar'); morador('lider-b', px(560), pz(860), -G / 2, 'prancheta'); morador('lider-topo', px(1200), pz(210), 0.5, 'prancheta');       // conferência, leitura e líderes (o de cima fica fora do caminho atrás da Rua 1)
 }, 60);

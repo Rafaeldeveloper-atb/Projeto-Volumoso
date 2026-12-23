@@ -26,7 +26,9 @@
 V3.modulo('cenas', V3 => {
   const {CASA, PASSAGENS} = V3, cenas = new Map(), tarefas = new Set(), rodadas = new Set(), PAROU = {parou: true}, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const volta = a => Math.atan2(Math.sin(a), Math.cos(a)), limite = (v, m) => Math.max(-m, Math.min(m, v)), ponto = o => (Array.isArray(o) ? o : [o.x, o.z]);
-  const letreiro = document.getElementById('legenda'), FEIXE = new THREE.MeshBasicMaterial({color: '#ff2b2b', transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false}), ALTO = new THREE.Vector3(0, 1, 0);
+  const letreiro = document.getElementById('legenda'), FEIXE = new THREE.MeshBasicMaterial({color: '#ff2418', vertexColors: true, transparent: true, side: THREE.DoubleSide, toneMapped: false, depthWrite: false}), ALTO = new THREE.Vector3(0, 1, 0);
+  // a luz do leitor: um leque fraco, da janela do coletor até o alvo, e a linha viva em cima dele. De z 0 a -1, com largura 1; cada bip estica o seu
+  const LEQUE = new THREE.BufferGeometry(); { const p = [], c = [], tri = (...l) => { for (const [x, y, z, a] of l) { p.push(x, y, z); c.push(1, 1, 1, a); } }; tri([0, 0, 0, 0.75], [-0.5, 0, -1, 0.16], [0.5, 0, -1, 0.16]); for (const [h, a] of [[0.032, 0.35], [0.011, 1]]) tri([-0.5, -h, -0.985, a], [0.5, -h, -0.985, a], [0.5, h, -0.985, a], [-0.5, -h, -0.985, a], [0.5, h, -0.985, a], [-0.5, h, -0.985, a]); LEQUE.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); LEQUE.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); }
 
   // ===================== caminho de curvas macias =====================
   // Um ponto pode levar uma condição: [x, z, () => livre]. Quem chega espera ali até ela valer.
@@ -120,10 +122,10 @@ V3.modulo('cenas', V3 => {
     depoisDeTudo(f) { let c = this; while (c.pai) c = c.pai; c.depois(f); }
     traz(o) { V3.cena.add(o); this.depois(() => V3.cena.remove(o)); return o; }
     async tela(nome, o) { const t = V3.replica.abrir(nome, o); this.depois(() => t.fechar()); await this.quando(() => t.pronta() || t.falhou()); if (t.falhou()) t.fechar(); else t.comecar(); return t; }      // sem a página do sistema, a cena segue sem ela (ver cenas/replica.js)
-    async bip(ator, alvo, {anel = true} = {}) {                        // alvo: {x, y, z}. O feixe vermelho sai do coletor, o anel amarelo marca o chão
-      const de = ator.naMao('coletor') || new THREE.Vector3(ator.x, 2.9, ator.z), ate = new THREE.Vector3(alvo.x, alvo.y, alvo.z);
-      const g = new THREE.CylinderGeometry(0.022, 0.05, de.distanceTo(ate), 8), m = this.traz(new THREE.Mesh(g, FEIXE)); m.position.lerpVectors(de, ate, 0.5); m.quaternion.setFromUnitVectors(ALTO, de.sub(ate).normalize()); m.renderOrder = 6; if (anel) V3.gaiolas.onda(alvo.x, alvo.z);
-      await this.espera(0.22); V3.cena.remove(m); g.dispose();
+    async bip(ator, alvo, {anel = true} = {}) {                        // alvo: {x, y, z}. A luz vermelha sai da janela do coletor até ele, o anel amarelo marca o chão
+      const m = this.traz(new THREE.Mesh(LEQUE, FEIXE)), de = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(); let t = 0; m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 6; if (anel) V3.gaiolas.onda(alvo.x, alvo.z);
+      const luz = () => { const q = V3.noObjeto(ator.p, 'coletor', 0, 0.05, -0.24); if (q) de.copy(q); else de.set(ator.x, 2.9, ator.z); z.set(de.x - alvo.x, de.y - alvo.y, de.z - alvo.z); x.crossVectors(ALTO, z).normalize().multiplyScalar(0.02 + 0.38 * Math.min(1, t / 0.05, Math.max(0, (0.28 - t) / 0.07))); y.crossVectors(z, x).normalize(); m.matrix.makeBasis(x, y, z).setPosition(de); m.matrixWorldNeedsUpdate = true; };
+      luz(); await this.tarefa(dt => { t += dt; luz(); return t >= 0.28; }); V3.cena.remove(m);
     }
     percorre(o, pts, {vel = 2.9, raio = 1.2, acel = 3.2, gira = 6, embalo, fixo, passo} = {}) {      // o: qualquer coisa com x, z e ry; embalo: não freia no fim (vem outro trecho em seguida); fixo: anda sem virar
       const t = V3.trilha([[o.x, o.z], ...pts], raio); let d = 0, v = o.embalo || 0; o.embalo = 0; if (this.ensaio) this.riscar(t.pts);
