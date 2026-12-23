@@ -31,22 +31,22 @@ function tela(V3) {
   const cartao = html => { info.innerHTML = `<button type="button" class="x" data-fechar aria-label="Fechar">×</button>${html}`; info.hidden = false; };
   function mostrarGaiola(g) {
     sel = g; const p = g.p || g.a; let onde = 'Corredor de expedição', linhas = [];
-    if (g.indo) { onde = `A caminho da vaga ${g.cam}`; linhas = [p ? `Saiu da Rua ${p.rua.n} · Lado ${p.rua.lado} às ${T.hora(p.fim)}` : 'Saindo pelo corredor de expedição']; }
+    if (g.indo) { onde = 'A caminho da expedição'; linhas = [p ? `Saiu da Rua ${p.rua.n} · Lado ${p.rua.lado} às ${T.hora(p.fim)}` : 'Saindo pelo corredor de expedição']; }
     else if (g.rua) {
       onde = `Rua ${g.rua.n} · Lado ${g.rua.lado}`; const i = FILL_R.indexOf(g.k);
       linhas = [g.area === 's' ? 'Na área de sombras: a rua já tinha essa rota' : `Fileira de ${g.k < 9 ? 'cima' : 'baixo'}, ${(i % 9) + 1}ª a partir da esteira`];
-      if (p) linhas.push(`Entrou no stage às ${T.hora(p.ini)} (há ${dur(T.t - p.ini)})`, p.fim >= T.DUR ? '' : `Sai às ${T.hora(p.fim)} para a vaga ${p.vaga}`);
+      if (p) linhas.push(`Entrou no stage às ${T.hora(p.ini)} (há ${dur(T.t - p.ini)})`, p.fim >= T.DUR ? '' : `Sai às ${T.hora(p.fim)}`);
     }
     cartao(`<span class="tag${g.indo ? ' cam' : g.fora ? ' fora' : ''}">${esc(g.rota)}</span><h2>${esc(onde)}</h2>${linhas.filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}
       ${g.fora ? `<p class="alerta">Fora do lugar: a letra ${esc(g.rota.replace(/\d+/, ''))} está na Rua 3 · Lado B.</p>` : ''}
-      <div class="acoes"><button type="button" data-perto>Ver de perto</button>${g.rua && p ? '<button type="button" class="esc" data-mandar>Mandar para a vaga</button>' : ''}</div>`);
+      <div class="acoes"><button type="button" data-perto>Ver de perto</button>${g.rua && p ? '<button type="button" class="esc" data-mandar>Mandar para a expedição</button>' : ''}</div>`);
     ruaSel.visible = ruaBorda.visible = false; caixaSel.visible = anelSel.visible = true;
   }
   function mostrarRua(r) {
     sel = r; const gs = r.gaiolas, n = a => gs.filter(g => g.area === a).length, rotas = [...new Set(gs.map(g => g.rota))].sort((a, b) => a.localeCompare(b, 'pt', {numeric: true}));
     const prox = T ? T.plano.filter(p => p.rua === r && p.g).sort((a, b) => a.fim - b.fim)[0] : null;
     cartao(`<div class="rt"><span class="rua">RUA<b>${r.n}</b></span><div><h2>Lado ${r.lado}</h2><p>${gs.length} ${gs.length === 1 ? 'gaiola' : 'gaiolas'} · ${rotas.length} ${rotas.length === 1 ? 'rota' : 'rotas'}</p></div></div>
-      <p>${gs.length ? `${n('r')} de 18 vagas da rua${n('s') ? ` · ${n('s')} na sombra` : ''}` : 'Rua vazia nesta hora'}</p>${prox ? `<p>Próxima saída: <b>${esc(prox.rota)}</b> às ${T.hora(prox.fim)}, vaga ${prox.vaga}</p>` : ''}
+      <p>${gs.length ? `${n('r')} de 18 vagas da rua${n('s') ? ` · ${n('s')} na sombra` : ''}` : 'Rua vazia nesta hora'}</p>${prox ? `<p>Próxima saída: <b>${esc(prox.rota)}</b> às ${T.hora(prox.fim)}</p>` : ''}
       <div class="chips">${rotas.map(x => `<button type="button" data-rota="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="acoes"><button type="button" data-perto>Ver de perto</button></div>`);
     const [x0, z0, x1, z1] = r.area; for (const o of [ruaSel, ruaBorda]) { o.position.set((x0 + x1) / 2, o === ruaSel ? 0.03 : 0.06, (z0 + z1) / 2); o.scale.set(x1 - x0, 1, z1 - z0); o.visible = true; } caixaSel.visible = anelSel.visible = false;
   }
@@ -59,7 +59,7 @@ function tela(V3) {
   info.addEventListener('click', e => {
     if (e.target.closest('[data-fechar]')) return fecharInfo();
     if (e.target.closest('[data-perto]') && sel) { parar(); marcarVista(null); dePerto(sel); }
-    if (e.target.closest('[data-mandar]') && sel && sel.p) { const g = sel; if (T.despachar(g.p)) { if (g.indo) mostrarGaiola(g); avisar(`${g.rota} a caminho da vaga ${g.cam}`); } else avisar(T.indo.length >= 5 ? 'Já há várias gaiolas no corredor. Tente em instantes.' : 'Há gaiolas na frente dela: as do lado do corredor saem primeiro.'); }
+    if (e.target.closest('[data-mandar]') && sel && sel.p) { const g = sel; if (T.despachar(g.p)) { if (g.indo) mostrarGaiola(g); avisar(`${g.rota} a caminho da expedição`); } else avisar('Já há várias gaiolas no corredor. Tente em instantes.'); }
     const c = e.target.closest('[data-rota]'); if (c && sel && sel.gaiolas) { const g = sel.gaiolas.find(g => g.rota === c.dataset.rota); if (g) { mostrarGaiola(g); parar(); marcarVista(null); dePerto(g); } }
   });
 
@@ -84,7 +84,7 @@ function tela(V3) {
     barra.addEventListener('input', () => { puxando = true; pedir = +barra.value; });
     barra.addEventListener('change', () => { puxando = false; });
     $('#bStage').addEventListener('click', () => { if (emCena('stage')) return; const p = T.stagear(); if (!p) return avisar('As ruas estão cheias nesta hora. Puxe a linha do tempo ou simule uma saída.'); avisar(`${p.rota} → ${p.area === 's' ? 'Sombra da rua' : 'Rua'} ${p.rua.n} · Lado ${p.rua.lado}`); if (p.g && !passeio && !pe) { marcarVista(null); voar([p.g.x + 9, 15, p.g.z + 19], [p.g.x, 1, p.g.z], 1300); } });
-    $('#bSaida').addEventListener('click', () => { if (emCena('saida')) return; const p = T.despachar(); if (!p) return avisar(T.indo.length ? 'O corredor já tem várias gaiolas saindo.' : 'Nenhuma gaiola no stage nesta hora.'); avisar(`${p.rota} a caminho da vaga ${p.vaga}`); const a = T.indo[T.indo.length - 1]; if (a && !passeio && !pe) { marcarVista(null); voar([a.g.x + (p.rua.lado === 'B' ? -9 : 9), 14, a.g.z + 18], [a.g.x + (p.rua.lado === 'B' ? -3 : 3), 1, a.g.z + 2], 1300); } });
+    $('#bSaida').addEventListener('click', () => { if (emCena('saida')) return; const p = T.despachar(); if (!p) return avisar(T.indo.length ? 'O corredor já tem várias gaiolas saindo.' : 'Nenhuma gaiola no stage nesta hora.'); avisar(`${p.rota} a caminho da expedição`); const a = T.indo[T.indo.length - 1]; if (a && !passeio && !pe) { marcarVista(null); voar([a.g.x + (p.rua.lado === 'B' ? -9 : 9), 14, a.g.z + 18], [a.g.x + (p.rua.lado === 'B' ? -3 : 3), 1, a.g.z + 2], 1300); } });
   } else $('#tempo').hidden = true;
 
   // ===================== vistas da câmera =====================

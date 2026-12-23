@@ -17,12 +17,12 @@ V3.modulo('pessoas', V3 => {
   const mat = V3.mat('#ffffff', {roughness: 0.78, envMapIntensity: 0.62});
   mat.onBeforeCompile = s => {
     s.uniforms.ossos = uOssos;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${juntasGL} attribute float ao; varying vec3 vB; varying float vPeca, vAo; varying vec4 vPele; varying vec2 vSorte;`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${juntasGL} attribute float ao; varying vec3 vB; varying float vPeca, vAo; varying vec4 vPele; varying vec3 vSorte;`)
       .replace('#include <beginnormal_vertex>', 'mat4 cp = corpo(); vec3 objectNormal = mat3( cp ) * normal;')
       .replace('#include <shadowmap_vertex>', 'worldPosition.xyz += normalize( objectNormal ) * 0.075;\n#include <shadowmap_vertex>')
-      .replace('#include <begin_vertex>', 'vec3 transformed = ( cp * vec4( position, 1.0 ) ).xyz; vB = position / 2.5; vPeca = peca; vAo = ao; vPele = corPele; vSorte = quem.yz;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = ( cp * vec4( position, 1.0 ) ).xyz; vB = position / 2.5; vPeca = peca; vAo = ao; vPele = corPele; vSorte = quem.yzw;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vB; varying float vPeca, vAo; varying vec4 vPele; varying vec2 vSorte; float rugoso;
+      varying vec3 vB; varying float vPeca, vAo; varying vec4 vPele; varying vec3 vSorte; float rugoso;
       float h3( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
       float ru( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( mix( h3( i ), h3( i + vec3( 1, 0, 0 ) ), f.x ), mix( h3( i + vec3( 0, 1, 0 ) ), h3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( h3( i + vec3( 0, 0, 1 ) ), h3( i + vec3( 1, 0, 1 ) ), f.x ), mix( h3( i + vec3( 0, 1, 1 ) ), h3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
       float faixa( float v, float a, float b, float s ) { return smoothstep( a - s, a + s, v ) * ( 1.0 - smoothstep( b - s, b + s, v ) ); }
@@ -57,7 +57,7 @@ V3.modulo('pessoas', V3 => {
         else { vec2 u = vec2( ( p.x - 0.078 ) / 0.026, ( p.y - 1.235 ) / 0.036 ); c = hx( 244.0, 246.0, 250.0 ); if ( u.y > 0.62 ) c = hx( 27.0, 36.0, 104.0 ); if ( abs( u.x + 0.35 ) < 0.42 && abs( u.y - 0.1 ) < 0.36 ) c = hx( 150.0, 160.0, 178.0 ); if ( u.y < -0.38 && fract( u.y * 4.0 ) < 0.42 && abs( u.x ) < 0.72 ) c = hx( 60.0, 66.0, 84.0 ); rugoso = 0.3; }
         return c * ( 0.42 + 0.58 * vAo );
       }`)
-      .replace('#include <color_fragment>', 'diffuseColor.rgb = pintura();')
+      .replace('#include <color_fragment>', 'if ( vSorte.z > 0.0 && vSorte.z > fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard; diffuseColor.rgb = pintura();')      // quem está aparecendo ou sumindo no lugar
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rugoso;')
       .replace('#include <normal_fragment_maps>', '{ vec3 p = vB * 240.0; float q = floor( vPeca + 0.5 ), k = q < 3.5 || q == 7.0 ? 0.16 : 0.0; if ( k > 0.0 ) { float a = ru( p ); normal = normalize( normal + k * ( vec3( ru( p + vec3( 0.6, 0.0, 0.0 ) ), ru( p + vec3( 0.0, 0.6, 0.0 ) ), ru( p + vec3( 0.0, 0.0, 0.6 ) ) ) - a ) ); } }')
       .replace('#include <emissivemap_fragment>', 'if ( vPeca > 0.5 && vPeca < 1.5 && rugoso > 0.5 ) totalEmissiveRadiance += diffuseColor.rgb * 0.1;');      // o neon do colete parece ter luz própria
@@ -86,7 +86,7 @@ V3.modulo('pessoas', V3 => {
   const texS = V3.tela(64, 64, g => { const q = g.createRadialGradient(32, 32, 3, 32, 32, 31); q.addColorStop(0, 'rgba(6,8,16,.34)'); q.addColorStop(1, 'rgba(6,8,16,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
   const imS = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map: texS, transparent: true, depthWrite: false, toneMapped: false}), N); imS.count = 0; imS.frustumCulled = false; imS.renderOrder = 2; V3.cena.add(imS);
 
-  // ===================== poses: t = tronco, k = cabeça, c = [coxa, joelho] em graus, base = pés mais juntos; pega = o que as mãos seguram =====================
+  // ===================== poses: t = tronco, k = cabeça, c = [coxa, joelho] em graus; pega = o que as mãos seguram =====================
   // pega.D (a mão do lado do crachá) e pega.E: p = ponto que a mão segura, no espaço da pessoa (x para o lado D, y altura, z para a
   // frente), f = para onde apontam os dedos, n = para onde a palma olha, r = meia espessura do objeto, fecha = dedos de 0 a 1,
   // abre = quanto o cotovelo se afasta do corpo (0.5 se não disser).
@@ -164,7 +164,7 @@ V3.modulo('pessoas', V3 => {
   }
   // parado: onde fica o tornozelo em relação ao quadril, pelos ângulos da pose
   const Y1 = J.canelaD[1] - J.coxaD[1], Z1 = J.canelaD[2] - J.coxaD[2], Y2 = J.peD[1] - J.canelaD[1], Z2 = J.peD[2] - J.canelaD[2], altoEmPe = c => { const a = -c[0] * D3, b = (c[1] - c[0]) * D3; return Y1 * Math.cos(a) - Z1 * Math.sin(a) + Y2 * Math.cos(b) - Z2 * Math.sin(b); }, avancoEmPe = c => { const a = -c[0] * D3, b = (c[1] - c[0]) * D3; return Y1 * Math.sin(a) + Z1 * Math.cos(a) + Y2 * Math.sin(b) + Z2 * Math.cos(b); };
-  const noGalpao = (p, x, z, o) => { const c = Math.cos(p.ry), s = Math.sin(p.ry), e = p.alt * p.largo; o.x = p.x + (x * c + z * s) * e; o.z = p.z + (z * c - x * s) * e; return o; }, lugarDoPe = (p, q, l) => noGalpao(p, l * (q.base || 0.335), avancoEmPe(l < 0 ? q.cE : q.cD), onde);
+  const noGalpao = (p, x, z, o) => { const c = Math.cos(p.ry), s = Math.sin(p.ry), e = p.alt * p.largo; o.x = p.x + (x * c + z * s) * e; o.z = p.z + (z * c - x * s) * e; return o; }, lugarDoPe = (p, q, l) => noGalpao(p, l * 0.335, avancoEmPe(l < 0 ? q.cE : q.cD), onde);
   function plantar(p, q) { for (const l of LADOS) { lugarDoPe(p, q, l); Object.assign(p.pes[l], {x: onde.x, z: onde.z, ry: p.ry + l * 0.1, y: TOR, dz: 0, g: 0, no: true, s: 1}); } p.vinha = false; p.desce = 0; p.piso = V3.altoDoPiso(p.x, p.z); }      // direto no lugar: quem acaba de aparecer
   const levanta = (pe, seg) => { pe.no = false; pe.s = 0; pe.seg = seg; pe.ox = pe.x; pe.oz = pe.z; pe.ory = pe.ry; pe.oy = pe.y; pe.odz = pe.dz; pe.og = pe.g; };
   function pisar(p, q, dt, mx, mz, giro) {                             // mx, mz e giro: quanto o corpo andou e virou neste quadro
@@ -213,7 +213,7 @@ V3.modulo('pessoas', V3 => {
   }
   function poseAgora(p) {
     const B = poseDe(p.pose); if (!p.de) return B; const A = poseDe(p.de), k = p.k, o = AGORA, kc = curva(k / 0.64, 0, p.depois * 0.35), kt = curva((k - 0.05) / 0.86, p.antes * 0.6, p.depois * 0.7), kp = suave(de01((k - 0.06) / 0.9));
-    o.k = entre(A.k || 0, B.k || 0, kc); o.t = entre(A.t || 0, B.t || 0, kt); o.pesa = entre(A.pesa || 0, B.pesa || 0, kp); o.base = entre(A.base || 0.335, B.base || 0.335, kp); for (let i = 0; i < 2; i++) { o.cE[i] = entre(A.cE[i], B.cE[i], kp); o.cD[i] = entre(A.cD[i], B.cD[i], kp); }
+    o.k = entre(A.k || 0, B.k || 0, kc); o.t = entre(A.t || 0, B.t || 0, kt); o.pesa = entre(A.pesa || 0, B.pesa || 0, kp); for (let i = 0; i < 2; i++) { o.cE[i] = entre(A.cE[i], B.cE[i], kp); o.cD[i] = entre(A.cD[i], B.cD[i], kp); }
     for (const m of ['D', 'E']) { const a = A.pega && A.pega[m], b = B.pega && B.pega[m]; o.pega[m] = a || b ? juntarMaos(a, b, curva((k - (m === 'D' ? 0.19 : 0.13)) / 0.81, p.antes, p.depois), m === 'D' ? 1 : -1, MAO[m]) : null; }
     return o;
   }
@@ -261,10 +261,10 @@ V3.modulo('pessoas', V3 => {
   const LIM = fraco ? [11, 40] : [15, 46];
   function repartir() {
     const n = [0, 0, 0]; let k = 0;
-    const por = (g, i, p) => { g.attributes.quem.setXYZW(i, p.i, p.s1, p.s2, 0); g.attributes.corPele.setXYZW(i, p.cor.r, p.cor.g, p.cor.b, p.luva ? 1 : 0); };
+    const por = (g, i, p) => { g.attributes.quem.setXYZW(i, p.i, p.s1, p.s2, 1 - p.vulto); g.attributes.corPele.setXYZW(i, p.cor.r, p.cor.g, p.cor.b, p.luva ? 1 : 0); };
     for (const p of pessoas) {
-      if (p.some) { imS.setMatrixAt(p.i, V3.ZERO); continue; } const d = V3.longeDaCamera(p.x, 2.2, p.z), q = d < LIM[0] * (p.nv === 0 ? 1.1 : 1) ? 0 : d < LIM[1] * (p.nv === 1 ? 1.1 : 1) ? 1 : 2, fora = Math.max(0, V3.CASA.X0 - p.x, p.x - V3.CASA.X1), m = Math.max(0, 1 - fora / 3) * p.alt;
-      p.nv = q; por(NIVEIS[q], n[q]++, p); if (fora < 1.8) por(geoSo, k++, p); imS.setMatrixAt(p.i, V3.mtx(p.x, (p.y || 0) + p.piso + 0.022, p.z, p.ry, m, 1, m));        // quem sai por uma passagem perde a sombra antes de sumir
+      if (p.some || !p.vulto) { imS.setMatrixAt(p.i, V3.ZERO); continue; } const d = V3.longeDaCamera(p.x, 2.2, p.z), q = d < LIM[0] * (p.nv === 0 ? 1.1 : 1) ? 0 : d < LIM[1] * (p.nv === 1 ? 1.1 : 1) ? 1 : 2, fora = Math.max(0, V3.CASA.X0 - p.x, p.x - V3.CASA.X1), m = Math.max(0, 1 - fora / 3) * p.alt * p.vulto;
+      p.nv = q; por(NIVEIS[q], n[q]++, p); if (fora < 1.8 && p.vulto > 0.5) por(geoSo, k++, p); imS.setMatrixAt(p.i, V3.mtx(p.x, (p.y || 0) + p.piso + 0.022, p.z, p.ry, m, 1, m));        // quem sai por uma passagem perde a sombra antes de sumir
     }
     NIVEIS.forEach((g, q) => { g.instanceCount = n[q]; vistos[q].visible = n[q] > 0; g.attributes.quem.needsUpdate = g.attributes.corPele.needsUpdate = true; }); geoSo.instanceCount = k; geoSo.attributes.quem.needsUpdate = geoSo.attributes.corPele.needsUpdate = true; imS.count = pessoas.length; imS.instanceMatrix.needsUpdate = true;
   }
@@ -275,7 +275,7 @@ V3.modulo('pessoas', V3 => {
     const o = OBJETOS[nome], anda = p.anda; o.geo = o.geo || V3.geoDe(o.faz); if (p.mao[o.mao]) V3.soltar(p, p.mao[o.mao].nome);
     p.anda = 0; const chao = mover(p, poseDe(o.pose), true); p.anda = anda;
     const rel = new M4().makeTranslation(0, chao + 0.004, 0).multiply(lugarDaMao(o.mao === 'E' ? -1 : 1, Q)).invert().multiply(V3.mtx(p.x, chao, p.z, p.ry)).multiply(o.lugar), malha = new THREE.Mesh(o.geo, PELE_OBJ[o.material]);
-    malha.matrixAutoUpdate = false; malha.castShadow = malha.receiveShadow = true; malha.name = 'na-mao:' + nome; malha.visible = !p.some; V3.cena.add(malha); p.mao[o.mao] = {nome, malha, rel}; p.pronto = false; mover(p, poseAgora(p));      // a pose de medir não aparece
+    malha.matrixAutoUpdate = false; malha.castShadow = malha.receiveShadow = true; malha.name = 'na-mao:' + nome; malha.visible = !p.some && p.vulto > 0.5; V3.cena.add(malha); p.mao[o.mao] = {nome, malha, rel}; p.pronto = false; mover(p, poseAgora(p));      // a pose de medir não aparece
   };
   V3.soltar = (p, nome) => { for (const m in p.mao) if (!nome || p.mao[m].nome === nome) { V3.cena.remove(p.mao[m].malha); delete p.mao[m]; } };      // sem nome: solta tudo
   V3.objeto('coletor', {mao: 'E', pose: 'coletor', material: 'lustro', lugar: V3.mtx(-0.08, 2.87, 0.84, Math.PI, 1, 1, 1, 0.66), faz: b => V3.pecasColetor(b)});
@@ -295,8 +295,9 @@ V3.modulo('pessoas', V3 => {
   }});
   V3.objeto('caneta', {mao: 'E', pose: 'prancheta', material: 'tinta', lugar: new M4(), faz: tn => { tn.tubo('#1a3fa8', [-0.02, 2.915, 0.816], [-0.2, 3.255, 0.615], 0.016, 10); tn.tubo('#e9edf4', [0, 2.88, 0.838], [-0.02, 2.915, 0.816], 0.009, 8); }});
 
-  // pes: ver pisar; presa: as mãos presas em alguma coisa; fv: o corpo inclinado pela força; av, ak, oy e op: a cabeça voltada para um ponto
-  const NOVA_PESSOA = () => ({pes: {1: {}, '-1': {}}, presa: {}, forca: 0, fv: 0, falta: 0, longe: 0, desce: 0, piso: 0, dx: 0, dz: 1, passada: 3.2, antes: 0.3, depois: 0.45, alvo: null, av: 0, ak: 0, oy: 0, op: 0, novo: true, vinha: false});
+  // pes: ver pisar; presa: as mãos presas em alguma coisa; fv: o corpo inclinado pela força; av, ak, oy e op: a cabeça voltada para um ponto;
+  // vulto: de 0 (não se vê, mas já é de alguém) a 1; vv: está aparecendo ou sumindo
+  const NOVA_PESSOA = () => ({pes: {1: {}, '-1': {}}, presa: {}, forca: 0, fv: 0, falta: 0, longe: 0, desce: 0, piso: 0, dx: 0, dz: 1, passada: 3.2, antes: 0.3, depois: 0.45, alvo: null, av: 0, ak: 0, oy: 0, op: 0, novo: true, vinha: false, vulto: 1, vv: 0});
   V3.pessoa = o => {
     if (pessoas.length >= N) return null;
     const i = pessoas.length, p = Object.assign({i, x: 0, z: 0, ry: 0, pose: 'parado', anda: 0, fase: r() * 6, alt: 0.945 + r() * 0.085, largo: 0.96 + r() * 0.12, vel: 2.9, t: r() * 40, s1: r(), s2: r(), cor: PELES[Math.floor(r() * PELES.length)], mao: {}, de: null, k: 1, kv: 1}, NOVA_PESSOA(), o); if (p.luva === undefined) p.luva = !!poseDe(p.pose).luva || r() < 0.2;
@@ -323,10 +324,14 @@ V3.modulo('pessoas', V3 => {
     const p = pessoas.find(p => p.reserva && p.some); if (!p) return V3.pessoa(Object.assign({reserva: true}, o));
     const s = Math.random; V3.soltar(p); Object.assign(p, NOVA_PESSOA(), {pose: 'parado', de: null, anda: 0, olha: 0, y: 0, some: false, cor: PELES[Math.floor(s() * PELES.length)], alt: 0.945 + s() * 0.085, largo: 0.96 + s() * 0.12, s1: s(), s2: s(), luva: s() < 0.3}, o); p.ux = p.x; p.uz = p.z; p.ury = p.ry; p.pronto = false; for (const n of poseDe(p.pose).segura || []) V3.segurar(p, n); return p;
   };
+  /** Aparece ou some no lugar, aos poucos, sem vir andando. Quem some volta a ficar livre para outra cena. */
+  V3.surgir = (p, seg = 0.45) => { p.vv = V3.calmo ? 1e3 : 1 / seg; };
+  V3.sumir = (p, seg = 0.4) => { p.vv = V3.calmo ? -1e3 : -1 / seg; };
   let vez = 0;
   function sentir(p, dt) {                                             // o que muda sozinho a cada quadro: a força do corpo, o olhar, as mãos presas e o chão
     p.fv += (Math.max(-1, Math.min(1, p.forca)) - p.fv) * Math.min(1, dt * 5); p.falta += (Math.min(0.4, p.longe) - p.falta) * Math.min(1, dt * 7); p.piso += (V3.altoDoPiso(p.x, p.z) - p.piso) * Math.min(1, dt * 12);
     for (const m of ['D', 'E']) { const h = p.presa[m]; if (h) { h.k = Math.min(1, h.k + dt * h.kv); if (h.k <= 0) delete p.presa[m]; } }
+    if (p.vv) { p.vulto = de01(p.vulto + dt * p.vv); for (const m in p.mao) p.mao[m].malha.visible = p.vulto > 0.5; if (p.vulto === (p.vv > 0 ? 1 : 0)) { if (p.vv < 0) { V3.soltar(p); p.some = true; p.vulto = 1; } p.vv = 0; } }
     if (p.av) { p.ak = de01(p.ak + dt * p.av); if (p.ak <= 0) { p.alvo = null; p.av = 0; } }
     if (p.alvo) { const g = p.alvo, x = g.x - p.x, z = g.z - p.z, k = p.ak < 0.05 ? 1 : 1 - Math.exp(-dt * 10), oy = Math.max(-72, Math.min(72, volta(Math.atan2(x, z) - p.ry) / D3)), op = Math.max(-28, Math.min(58, Math.atan2(3.95 * p.alt + p.piso - g.y, Math.max(0.4, Math.hypot(x, z))) / D3)); p.oy += (oy - p.oy) * k; p.op += (op - p.op) * k; }
   }
@@ -334,8 +339,8 @@ V3.modulo('pessoas', V3 => {
     let mexeu = false, passou = false;
     for (const p of pessoas) {
       const mx = p.x - p.ux, mz = p.z - p.uz, giro = volta(p.ry - p.ury), d = Math.hypot(mx, mz) + (p.anda ? Math.abs(giro) * 0.42 : 0); p.ux = p.x; p.uz = p.z; p.ury = p.ry;      // girar no lugar também dá passinhos
-      if (p.some !== p.estava) { p.estava = p.some; for (const m in p.mao) p.mao[m].malha.visible = !p.some; if (!p.some) p.novo = true; } if (p.some) { p.sumiu = true; continue; } if (V3.calmo && d < 0.001 && !p.sumiu && p.pronto) continue;
-      if (p.de && (p.k += dt * p.kv) >= 1) p.de = null; p.t += dt; sentir(p, dt); if (p.anda) { p.vel += (Math.min(d / Math.max(dt, 1e-3), 12) - p.vel) * Math.min(1, dt * 2.5); p.passada = 5 * Math.min(0.78, Math.max(0.36, 0.42 + 0.08 * p.vel)) * (0.96 + 0.08 * p.s2); passou = true; } else if (p.nv === 2 && !p.ajeita && !p.presa.D && !p.presa.E && (p.i + Math.round(agora / 16)) % 3) continue;           // quem está longe e parado se mexe em menos quadros
+      if (p.some !== p.estava) { p.estava = p.some; for (const m in p.mao) p.mao[m].malha.visible = !p.some && p.vulto > 0.5; if (!p.some) p.novo = true; } if (p.some) { p.sumiu = true; continue; } if (V3.calmo && d < 0.001 && !p.sumiu && p.pronto && !p.vv) continue;
+      if (p.de && (p.k += dt * p.kv) >= 1) p.de = null; p.t += dt; sentir(p, dt); if (p.anda) { p.vel += (Math.min(d / Math.max(dt, 1e-3), 12) - p.vel) * Math.min(1, dt * 2.5); p.passada = 5 * Math.min(0.78, Math.max(0.36, 0.42 + 0.08 * p.vel)) * (0.96 + 0.08 * p.s2); passou = true; } else if (p.vv) passou = true; else if (p.nv === 2 && !p.ajeita && !p.presa.D && !p.presa.E && (p.i + Math.round(agora / 16)) % 3) continue;           // quem está longe e parado se mexe em menos quadros
       p.sumiu = false; p.pronto = true; const q = poseAgora(p); pisar(p, q, dt, mx, mz, giro); mover(p, q); mexeu = true;
     }
     if (mexeu) { ossos.needsUpdate = true; if (passou && !fraco) V3.sombra(); }

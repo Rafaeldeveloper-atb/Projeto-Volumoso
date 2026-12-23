@@ -1,11 +1,11 @@
 // Galpão 3D do volumoso · TEMPO (a quarta dimensão): um turno inteiro, das 18:00 às 06:00. Cada gaiola tem a hora em que
 // entra no stage e a hora em que sai para a vaga; a linha do tempo anda, para, acelera e pode ser puxada para qualquer
-// hora. As ruas enchem da esteira para o corredor e esvaziam do corredor para a esteira; quem sai vai empurrado por um
-// operador. Também o caminhão da entrada e a luz do dia, da tarde e da madrugada. Dados de exemplo: nada fala com a planilha.
+// hora. As ruas enchem da esteira para o corredor e esvaziam do corredor para a esteira; quem sai vai empurrado por uma
+// pessoa. Também o caminhão da entrada e a luz do dia, da tarde e da madrugada. Dados de exemplo: nada fala com a planilha.
 // Aberto pelo painel (?painel), não há turno de exemplo: as gaiolas vêm da planilha e a luz segue a hora de verdade.
 'use strict';
 V3.modulo('tempo', V3 => {
-  const {RUAS, FILL_R, px, pz, semente, cena} = V3, GA = V3.gaiolas; if (!GA) return;
+  const {RUAS, FILL_R, semente} = V3, GA = V3.gaiolas; if (!GA) return;
   const INI = 18 * 60, DUR = 720, r = semente(2024), plano = [];
   const LETRA = {B: ['VF', 'VG', 'VS', 'VU', 'VW', 'VD', 'VT'], A: ['VC', 'VJ', 'VK', 'VL', 'VM', 'VN', 'VP']};
   // ---------- o plano do turno ----------
@@ -20,17 +20,13 @@ V3.modulo('tempo', V3 => {
   { const p = plano.find(p => p.rua.letra === 'VL' && p.area === 'r' && p.k === 4); if (p) { p.rota = 'VS7'; p.fora = true; } }     // uma gaiola fora do lugar, como no painel
   plano.sort((a, b) => a.ini - b.ini);
 
-  // ---------- gaiolas a caminho da vaga, cada uma com quem empurra ----------
-  const MAXA = V3.fraco ? 5 : 9, indo = [], equipe = []; if (V3.pessoa) for (let i = 0; i < MAXA; i++) equipe.push(V3.pessoa({x: 0, z: -99, some: true, pose: 'empurrar', anda: 1}));
-  const ZB = pz(1488), FIM = V3.CASA.X0 - 6;
-  function sair(p, dela) {                                             // dela: a pessoa de uma cena que vai levar; sem isso, alguém da equipe
-    const g = p.g; if (!g) return; p.g = null;
-    const quem = dela || equipe.find(q => q.some); g.cam = p.vaga; if (V3.calmo || (!dela && indo.length >= MAXA) || (equipe.length && !quem)) { if (V3.aoSumir) V3.aoSumir(g); GA.apagar(g); return; }      // movimento reduzido: vai direto
-    GA.soltar(g); g.a = p; g.rua = null; g.indo = true;
-    const lx = GA.corredor[p.rua.lado] - 1.15, c = GA.caminho([[g.x, g.z], [lx, g.z], [lx, ZB], [FIM, ZB]]);
-    g.eti = V3.etiqueta(`${g.rota} → vaga ${p.vaga}`, 'cam'); cena.add(g.eti); if (quem) quem.some = false; indo.push({g, c, d: 0, quem});
+  // ---------- gaiolas a caminho da expedição, cada uma com quem empurra (o caminho e o movimento ficam em cenas/saida.js) ----------
+  const MAXA = V3.fraco ? 5 : 9, indo = [];
+  function sair(p, dela) {                                             // dela: a pessoa de uma cena que vai levar; sem isso, alguém emprestado
+    const g = p.g; if (!g) return; const quem = dela || (indo.length < MAXA && !V3.calmo ? V3.figurante({pose: 'parado', luva: true, vulto: 0}) : null), a = {g}; p.g = null; g.a = p;
+    if (quem && V3.saida.levar(g, quem, {aoFim() { indo.splice(indo.indexOf(a), 1); T.mudou = true; }})) { g.indo = true; indo.push(a); return; }
+    if (quem) quem.some = true; if (V3.aoSumir) V3.aoSumir(g); GA.apagar(g);      // pouco movimento ou gente demais andando: vai direto
   }
-  function chegar(a, i) { if (V3.aoSumir) V3.aoSumir(a.g); GA.apagar(a.g); if (a.quem) a.quem.some = true; indo.splice(i, 1); }
 
   // ---------- estado numa hora ----------
   const T = V3.tempo = {INI, DUR, t: 390, tocando: true, ritmo: 1, RITMOS: [1, 10, 40], plano, indo, mudou: true};   // 390 = 00:30, o galpão cheio como na planta
@@ -39,7 +35,7 @@ V3.modulo('tempo', V3 => {
   const por = (p, cai) => { p.g = GA.nova(Object.assign({rota: p.rota, rua: p.rua, area: p.area, k: p.k, nivel: p.nivel, semente: p.semente, fora: p.fora, p}, GA.lugar(p.rua, p.area, p.k))); if (p.g && cai) GA.cair(p.g); };
   T.ir = (t, animado) => {
     const volta = t < T.t; T.t = Math.max(0, Math.min(DUR, t));
-    if (!animado) while (indo.length) chegar(indo[0], 0);
+    if (!animado && indo.length) V3.saida.parar();
     for (const p of plano) {
       const deve = p.ini <= T.t && (T.t < p.fim || p.presa);
       if (deve && !p.g) por(p, animado && !volta); else if (!deve && p.g) { if (animado && !volta && T.t >= p.fim) sair(p); else { if (V3.aoSumir) V3.aoSumir(p.g); GA.apagar(p.g); p.g = null; } }
@@ -52,13 +48,11 @@ V3.modulo('tempo', V3 => {
     const l = RUAS.filter(u => GA.vagaLivre(u)); if (!l.length) return null; const rua = l[Math.floor(Math.random() * l.length)], [area, k] = GA.vagaLivre(rua), n = 19 + Math.floor(Math.random() * 60);
     const p = {rua, area, k, rota: rua.letra + n, ini: T.t, fim: Math.max(T.t + 90, 560 + Math.random() * 140), vaga: 1 + Math.floor(Math.random() * 64), semente: Math.floor(Math.random() * 1e6) + 7, nivel: 0.7 + Math.random() * 0.3}; plano.push(p); por(p, !V3.calmo); T.mudou = true; return p;
   };
-  const livre = p => p.g && !p.g.y && (p.area === 's' || !plano.some(o => o.g && o.rua === p.rua && o.area === 'r' && (o.k < 9) === (p.k < 9) && o.k < p.k));
-  T.livres = () => plano.filter(p => !p.presa && livre(p));            // as que têm o caminho livre até o corredor: as da ponta de cada fileira
-  T.despachar = q => {                                                 // "Simular saída": a gaiola escolhida ou uma com o caminho livre até o corredor
-    const l = q ? (livre(q) ? [q] : []) : T.livres();
-    if (!l.length || indo.length >= MAXA) return null; const p = l[Math.floor(Math.random() * l.length)]; p.fim = T.t; sair(p); T.mudou = true; return p;
+  const parada = p => p.g && !p.g.y && !p.presa;
+  T.despachar = q => {                                                 // "Simular saída": a gaiola escolhida ou uma qualquer
+    const l = q ? (parada(q) ? [q] : []) : plano.filter(parada); if (!l.length || indo.length >= MAXA) return null; const p = l[Math.floor(Math.random() * l.length)]; p.fim = T.t; sair(p); T.mudou = true; return p;
   };
-  T.levar = (p, quem) => { p.fim = T.t; p.presa = false; sair(p, quem); T.mudou = true; };      // a gaiola segue daqui até o fim do corredor, empurrada pela pessoa de uma cena
+  T.levar = (p, quem) => { p.fim = T.t; p.presa = false; sair(p, quem); T.mudou = true; };      // empurrada pela pessoa de uma cena
   T.saindo = p => indo.some(a => a.g.a === p);                         // ainda a caminho do fim do corredor
 
   // ---------- luz conforme a hora: fim de tarde, noite, madrugada e o dia nascendo ----------
@@ -68,18 +62,11 @@ V3.modulo('tempo', V3 => {
   T.ir(T.t, false); luz();
 
   // ---------- quadro a quadro ----------
-  const pv = new THREE.Vector3(); let resto = 0, vista = 0;
+  let resto = 0, vista = 0;
   V3.animar((dt, tt, agora) => {
     if (V3.cfg.painel) { if (V3.cfg.hora === null && agora - vista > 5000) { vista = agora; const t = horaDeVerdade(); if (t !== T.t) { T.t = t; luz(); } } }
     else if (T.tocando && !V3.calmo) { const passo = dt * 0.2 * T.ritmo; resto += passo; if (resto > 0.12) { const n = T.t + resto; resto = 0; if (n >= DUR) { T.ir(0, false); } else T.ir(n, true); luz(); } } else if (T.mudou) luz();
     V3.ritmo = T.tocando ? (T.ritmo > 20 ? 2.4 : T.ritmo > 5 ? 1.7 : 1) : 1;
-    const v = dt * 4 * (T.ritmo > 20 ? 4 : T.ritmo > 5 ? 2.2 : 1);
-    if (!V3.calmo) for (let i = indo.length - 1; i >= 0; i--) {
-      const a = indo[i], g = a.g; a.d += v; if (a.d >= a.c.tot) { chegar(a, i); T.mudou = true; continue; }
-      const p = GA.noCaminho(a.c, a.d), alvo = Math.atan2(p.dx, p.dz), dif = Math.atan2(Math.sin(alvo - g.ry), Math.cos(alvo - g.ry)); g.ry += dif * Math.min(1, v * 0.9); g.x = p.x; g.z = p.z; g.s = Math.min(1, (a.c.tot - a.d) / 3); GA.desenhar(g);
-      if (a.quem) { a.quem.x = g.x - Math.sin(g.ry) * 1.95; a.quem.z = g.z - Math.cos(g.ry) * 1.95; a.quem.ry = g.ry; }
-      if (g.eti) { const h = Math.max(0.9, Math.min(2.6, V3.cam.position.distanceTo(pv.set(g.x, 4, g.z)) * 0.021)); g.eti.position.set(g.x, GA.CH + 0.55 + h / 2, g.z); g.eti.scale.set(h * g.eti.userData.r, h, 1); }
-    }
     if (V3.caminhao && !V3.caminhao.folga) { const tem = CAMINHAO.some(([a, b]) => T.t >= a && T.t < b) ? 1 : 0; if (kc === null || V3.calmo) kc = tem; kc += Math.sign(tem - kc) * Math.min(Math.abs(tem - kc), dt * 0.22 * (T.ritmo > 5 ? 2 : 1)); V3.caminhao.em(kc * kc * (3 - 2 * kc)); }
   });
 }, 70);

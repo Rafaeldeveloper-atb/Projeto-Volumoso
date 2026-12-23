@@ -40,7 +40,7 @@ Fale com o dono em português, curto e direto, com passos numerados. O dono lê 
 **Problemas conhecidos nos seus arquivos**
 
 1. `js/tempo.js`: a gaiola que sai anda reto pela fileira e atravessa as outras. No exemplo não aparece, porque a ordem é combinada; na operação, sai qualquer uma.
-2. A gaiola que sai mostra a vaga, e o dono quer só a rota: etiqueta em `js/tempo.js:30`, legenda em `cenas/saida.js:16`, cartão e avisos em `js/app.js` (linhas 33, 37, 61 e 86). Troque todos. A cena `chegada` é outra coisa: ela demonstra a tela Vagas, como está no guia.
+2. A gaiola que sai mostra a vaga, e o dono quer só a rota: etiqueta em `js/tempo.js:30`, legenda em `cenas/saida.js:16`, cartão e avisos em `js/app.js` (linhas 33, 37, 61 e 86). Troque todos.
 3. `js/app.js`: a visão geral e a planta não respeitam o espaço que o painel cobre.
 4. `cenas/replica.js`: ao mudar o tamanho da janela, chama `V3.espaco()` e desfaz a reserva de espaço, mesmo sem réplica aberta.
 5. `V3.etiqueta()` cria uma textura nova por chamada. Quem cria tem de soltar a textura e o material.
@@ -70,6 +70,15 @@ Isto é o escopo. **Não acrescente, não troque e não tire nada.** Bug e falha
 | R16 | Este é o escopo principal: sem bugs, sem falhas, sem cair. | A e **B** |
 
 O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2, e continua valendo. Onde o guia discordar deste texto, vale este texto.
+
+**Mudanças do dono em 23/12/2026, ao meio-dia** (já escritas nos módulos abaixo):
+
+1. **Stage:** quem bipou aparece **parado em frente à rua**, com a prancheta numa mão e o coletor na outra. Uma pessoa só. Ela não vai até a gaiola nem anda de uma para a outra: faz o gesto no lugar.
+2. **Saída:** a mesma pessoa aparece em frente à rua da gaiola, na hora do bip. A gaiola continua saindo do lugar exato dela, empurrada por outra pessoa até a expedição, só com a rota.
+3. **Chegada na vaga:** sem animação nenhuma. Só se atualiza no sistema. A cena `chegada` saiu do projeto.
+4. **Bancada e Flow:** aprovados como estão. Nada de cena nova ali.
+5. **Área BIG e Tintas e Pneus** (da Frente A): só um movimento simples, em volta sem fim.
+6. **Em todas:** simples e bem-feito. Nada de animação complicada nem de gente andando à toa.
 
 ## 4. A sua metade: o movimento e a câmera
 
@@ -101,11 +110,11 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2, e continua valendo.
 - **Pronto quando:** funciona no começo do dia, no meio do stage e no meio da expedição.
 
 **B5 · Stage** (`cenas/stage.js`) · peso 4
-- Ao vivo: quando chega um bip de stage, a pessoa daquele aparelho vai até a frente da gaiola e bipa. Na fileira de cima, com a carretilha ou uma ilhota na frente, ela bipa do meio da rua, por cima. A rota aparece na hora; a pessoa só enfeita.
-- Cena de demonstração: a do guia, com a réplica do painel ao lado. O adesivo do QR na gaiola é da Frente A, em `V3.pontoDoQr`; você só aponta o coletor para ele.
+- Ao vivo: quando chega um bip de stage, a pessoa daquele aparelho aparece parada em frente à rua (`V3.frenteDaRua`), com a prancheta e o coletor, e faz o gesto do bip no lugar. Enquanto bipa na mesma rua, continua ali. Bipou em outra rua, some de uma e aparece na outra. A rota aparece na hora; a pessoa só enfeita.
+- Cena de demonstração: a do guia, com a réplica do painel ao lado.
 
 **B6 · Saída** (`cenas/saida.js`) · peso 8
-- Ao vivo: a gaiola sai do ponto exato, com a etiqueta só da rota, empurrada por uma pessoa até o fim do corredor, onde as duas somem. O sumiço de hoje fica como está.
+- Ao vivo: quem bipou aparece em frente à rua e bipa o QR atrás da prancheta. A gaiola sai do ponto exato, com a etiqueta só da rota, empurrada por outra pessoa, que aparece junto dela, até o fim do corredor, onde as duas somem. O sumiço de hoje fica como está.
 - Tem de servir para **qualquer** gaiola: fileira, ilhota e sombra, com vizinhas dos dois lados.
 - Caminhos que cabem nas medidas da seção 8, conferidos no modelo com a gaiola inteira:
   - **Pelo meio:** a gaiola anda de lado para dentro da rua, segue sem virar, com a pessoa atrás, e só vira no corredor. Na metade perto da esteira ela passa rente à fileira de baixo, porque a carretilha (a mesa de roletes de cada rua) ocupa o resto.
@@ -113,17 +122,17 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2, e continua valendo.
   - **Fileira de cima sem saída pela frente:** lugares 5 a 8 sempre (a carretilha tapa) e lugares 0 a 4 quando há ilhota na frente. Ela sai por trás, pelo vão entre a rua dela e a de cima. Só a fileira de baixo da rua de cima se afasta, 0,6 para dentro da rua dela, e o vão fica com 1,9. Na Rua 1, sai pelo espaço livre atrás dela.
   - **Sombra:** a do Lado B sai pelo meio das duas fileiras dela; a do Lado A sai direto.
   - Um vão e o meio das ruas ao lado dele nunca abrem ao mesmo tempo: quem chega depois espera.
-- Cena de demonstração: a do guia (QR da gaiola, QR atrás da prancheta e só então outra pessoa).
+- Cena de demonstração: a do guia (a gaiola, o QR atrás da prancheta e só então outra pessoa).
 - **Pronto quando:** um teste solta gaiolas de todos os tipos de lugar com o mapa cheio e nenhuma encosta em outra, na carretilha, na esteira ou em pessoa parada.
 
-**B7 · Passeio, recebimento para e chegada** (`cenas/passeio.js`, `parada.js`, `chegada.js`, `replica.js`, `replica/`) · peso 8
+**B7 · Passeio e recebimento para** (`cenas/passeio.js`, `parada.js`, `replica.js`, `replica/`) · peso 8
 - **No painel:** o Passeio mostra só o que é real. No stage, vai às ruas que estão sendo bipadas; na expedição, acompanha a gaiola que sai; parado, percorre o galpão como está. As barras do painel somem (`V3.ponte.filme(true)`) e voltam no fim.
 - **Na página do galpão:** o vídeo completo do guia, com o turno de exemplo.
-- As cenas `parada` (a bancada para o recebimento) e `chegada` são só desse vídeo: no painel elas não tocam.
+- A cena `parada` (a bancada para o recebimento) é só desse vídeo: no painel ela não toca.
 - Um toque, a roda do mouse ou Esc param.
 
 **B8 · A parte de cima** (`cenas/bancada.js`, `cenas/topo.js`, `js/areas-topo.js`, `js/esteira.js`) · peso 4
-- Bancada (etiqueta sai da impressora, vai para o volume e o volume vai para a esteira), Área PS, quem abastece a esteira e o recebimento.
+- A bancada e quem abastece a esteira ficam como estão (o dono aprovou). Área PS e recebimento: um gesto simples, em volta sem fim.
 
 **B9 · Testes e guia do galpão** (`testes/telas/galpao.test.js`, `testes/telas/galpao.js`, `testes/foto-galpao.js`, `galpao/LEIA-ME.md`) · peso 4
 
@@ -134,7 +143,7 @@ O seu total é 54. O da Frente A também é 54: a ponte com o painel, os lugares
 **Seus** (só você muda):
 - `galpao/index.html`, `galpao/css/galpao.css`, `galpao/LEIA-ME.md`, `galpao/replica/*`
 - `galpao/js/`: `app.js`, `tempo.js`, `pessoas.js`, `esteira.js`, `areas-topo.js`, `camera.js` (novo), `diretor.js` (novo)
-- `galpao/cenas/`: `motor.js`, `poses.js`, `replica.js`, `pedestres.js`, `stage.js`, `saida.js`, `parada.js`, `chegada.js`, `bancada.js`, `passeio.js`, `abertura.js` (novo), `topo.js` (novo)
+- `galpao/cenas/`: `motor.js`, `poses.js`, `replica.js`, `pedestres.js`, `stage.js`, `saida.js`, `parada.js`, `bancada.js`, `passeio.js`, `abertura.js` (novo), `topo.js` (novo)
 - `testes/foto-galpao.js`, `testes/telas/galpao.js`, `testes/telas/galpao.test.js` (novo)
 - `equipe/PLANO-B.md` e `equipe/ESTADO-B.md`
 
@@ -250,7 +259,7 @@ A animação começa em até 1 segundo depois que o painel recebe o bip. Como o 
 1. Este plano e `equipe/ESTADO-B.md`, no ramo `frente-b`. No repositório os dois lados se chamam só "Frente A" e "Frente B".
 2. B1, os gestos. Não depende de ninguém.
 3. Quando a **fundação** da Frente A estiver em `main` (existe `equipe/PROTOCOLO.md`), traga para o seu ramo. Ela prepara, uma única vez, arquivos que depois são só seus: `galpao/index.html`, `js/app.js`, `js/tempo.js`, `js/camera.js`, `js/diretor.js`, `cenas/replica.js`, `cenas/abertura.js`, `cenas/topo.js` e `testes/telas/galpao.test.js`. **Antes dela, não mexa neles nem os crie.** Se ela demorar, adiante `cenas/saida.js`, `cenas/stage.js` e `cenas/motor.js`.
-4. B6, a cena da saída, no ensaio (`galpao/?cena=saida`), já com fileira, ilhota e sombra.
+4. B6, a cena da saída, no ensaio (`galpao/?cena=saida&de=B3r7`), já com fileira, ilhota e sombra.
 5. B5, a cena do stage, no ensaio.
 6. O começo de B3.
 
@@ -262,7 +271,7 @@ A animação começa em até 1 segundo depois que o painel recebe o bip. Como o 
 
 **A revisão final é de quem terminar por último.** Quem termina primeiro grava no `main`, escreve "sessão 3 pronta" no seu estado e encerra, sem esperar. O segundo junta tudo, roda todos os testes, o turno simulado e as fotos, e registra. O que quebrar no arquivo do outro vai para "Achei no trabalho do A", e o dono abre uma sessão curta para o conserto.
 
-Se a sessão 3 não bastar, sobram para uma quarta, curta, só "quem abastece" e "recebimento". Nunca corte teste.
+Se a sessão 3 não bastar, sobra para uma quarta, curta, só o "recebimento". Nunca corte teste.
 
 Para abrir cada sessão nova, o dono só escreve: *"No ramo `frente-b`, leia `equipe/PLANO-B.md` e faça a sessão 2. Autorizo."* Se R1 a R16 deixarem dúvida, pergunte ao dono: as palavras originais não ficam no repositório.
 

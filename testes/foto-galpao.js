@@ -3,6 +3,7 @@
 //   node testes/foto-galpao.js --cena stage --em 6                         a cena no segundo 6
 //   node testes/foto-galpao.js --cena stage --de 0 --ate 20 --cada 2       uma tira com várias fotos: é assim que se confere movimento
 //   --perto x,y,z,ax,ay,az,abertura   câmera em (x, y, z) olhando para (ax, ay, az), em unidades do galpão (1 = 40 cm)
+//   --gaiola B3r7   com --cena stage ou saida: a gaiola por onde a cena começa (Lado B, rua 3; r fileira, i ilhota, s sombra; lugar 7)
 //   --js "código"   roda na página antes da foto (V3 está à mão)     --cel   tela de celular     --com-tela   mostra botões e linha do tempo
 //   --tam 1280x720  --rapido (sombra simples, bem mais veloz)  --saida arquivo.png  (padrão: testes/telas/prints/galpao.png)
 // Mostra também os erros da página; sai com erro se houver algum.
@@ -13,7 +14,7 @@ const op = {}, a = process.argv.slice(2); for (let i = 0; i < a.length; i++) if 
 const [W, H] = String(op.tam || (op.ate ? '640x360' : '1280x720')).split('x').map(Number), SAIDA = path.resolve(op.saida || path.join(__dirname, 'telas', 'prints', 'galpao.png'));
 
 (async () => {
-  const g = await abrirGalpao(), busca = {}; for (const k of ['vista', 'hora', 'cena']) if (op[k]) busca[k] = op[k]; if (op.rapido || op.ate) busca.rapido = 1; if (!op['com-tela']) busca.semui = 1; if (!op.vista && !op.cena) busca.vista = 'geral';
+  const g = await abrirGalpao(), busca = {}; for (const k of ['vista', 'hora', 'cena']) if (op[k]) busca[k] = op[k]; if (op.gaiola) busca.de = op.gaiola; if (op.rapido || op.ate) busca.rapido = 1; if (!op['com-tela']) busca.semui = 1; if (!op.vista && !op.cena) busca.vista = 'geral';
   const pg = await g.pagina({tam: {width: W, height: H}, celular: !!op.cel, passo: true, busca});
   const camera = () => op.perto && pg.evaluate(v => { V3.travado = true; const [x, y, z, ax, ay, az, f] = v; V3.cam.position.set(x, y, z); V3.ctl.target.set(ax, ay, az); V3.cam.fov = f || 40; V3.cam.updateProjectionMatrix(); V3.cam.lookAt(V3.ctl.target); }, op.perto.split(',').map(Number));
   await camera(); if (op.js) await pg.evaluate(op.js);

@@ -57,7 +57,7 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 - 1 unidade = 40 cm. `V3.px(x)` e `V3.pz(y)` levam um ponto do desenho da planta (2324 × 1584) para o galpão.
 - Uma pessoa tem 4,4 de altura. Uma gaiola tem 2,12 × 1,72 × 2,9.
 - **Ruas:** `V3.RUAS`. Cada uma tem duas fileiras de 9 gaiolas: 0 a 8 em cima, 9 a 17 embaixo. O 0 e o 9 ficam no corredor; o 8 e o 17, na esteira.
-- **Vão entre uma rua e outra:** 1,3 de largura. A pessoa anda no meio dele, a 1,55 do centro da gaiola.
+- **Vão entre uma rua e outra:** 1,3 de largura.
 - **Corredores de expedição:** `V3.gaiolas.corredor.B` e `.A`. As gaiolas de saída descem por `corredor - 1,15`; o outro lado fica livre.
 - **Passagens:** `V3.PASSAGENS.veiculos`, `.expedicao`, `.recebimento` e `.corredor`.
 - **Quem mora no galpão:** `V3.quem('nome')`, com `area-ps`, `flow-1`, `flow-2`, `bancada-1`, `bancada-2`, `goleiro`, `ps`, `recebimento`, `area-big`, `tintas`, `lider-b` e `lider-topo`. Cabem 46 pessoas ao mesmo tempo.
@@ -73,33 +73,25 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 ## 1. Simular stage · `cenas/stage.js`
 
 **O que tem de acontecer**
-1. Uma pessoa, e só uma, aparece com o coletor numa rua sorteada.
-2. Ela bipa as gaiolas uma por uma, andando de uma para a outra.
+1. Aparece uma pessoa, e só uma, **parada em frente à rua** que está sendo bipada, com a prancheta numa mão e o coletor na outra. Ela não anda de gaiola em gaiola.
+2. A cada bip, ela faz o gesto no lugar: o coletor aponta para a placa da rua, a luz acende e a gaiola bipada passa a mostrar a rota.
 3. Do lado, a réplica exata do painel mostra a mesma rua. A cada bip, o quadradinho daquela gaiola acende.
 
-**Já existe:** o sorteio da rua, o caminho, os quatro bips, a câmera e a réplica acendendo o quadradinho certo.
+**Pronto:** o lugar dela em cada rua e no XPT (`V3.frenteDaRua`), o gesto, a luz, o clarão na gaiola e a réplica.
 
-**Falta**
-- O gesto de bipar: braço, cabeça e coletor apontados para o QR, sem atravessar a gaiola.
-- O adesivo do QR na frente de cada gaiola, no ponto `V3.pontoDoQr`.
-- O feixe e o sinal do bip bem visíveis.
-- A legenda centrada na parte livre da tela. Hoje a réplica cobre um pedaço dela.
+**Falta:** ligar aos bips de verdade, no painel (`js/diretor.js`).
 
 ## 2. Simular saída · `cenas/saida.js`
 
 **O que tem de acontecer**
-1. Uma pessoa com a prancheta na mão está junto da gaiola.
-2. Ela bipa o QR da gaiola.
-3. Ela bipa o QR que fica **atrás da prancheta** que está segurando.
-4. **Só então** aparece **outra** pessoa.
-5. A outra leva a gaiola do corredor até a expedição, e as duas coisas somem no fim. Esse sumiço já existe e deve continuar como está.
+1. A mesma pessoa aparece em frente à rua da gaiola que está saindo.
+2. Ela bipa a gaiola e, depois, o QR que fica **atrás da prancheta**.
+3. **Só então** aparece **outra** pessoa, junto da gaiola.
+4. A outra leva a gaiola do lugar exato dela até a expedição, só com a rota escrita, e as duas coisas somem no fim. Esse sumiço já existe e deve continuar como está.
 
-**Já existe:** a ordem inteira, o painel mudando no segundo bip, a segunda pessoa tirando a gaiola da fileira e levando até sumir.
+**Pronto:** o gesto de virar a prancheta, o QR igual ao de `qr/expedicao.svg`, e o caminho de qualquer gaiola (fileira, ilhota e sombra), com as mãos no tubo e sem encostar em nada (`V3.saida`).
 
-**Falta**
-- O gesto de virar a prancheta. Hoje a pessoa fica de costas para a câmera, e a prancheta quase não aparece.
-- O QR desenhado atrás da prancheta, igual ao de `qr/expedicao.svg`.
-- O encaixe das mãos na gaiola quando ela sai de lado.
+**Falta:** ligar aos bips de verdade, no painel (`js/diretor.js`).
 
 ## 3. O recebimento para · `cenas/parada.js`
 
@@ -109,13 +101,9 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 **Falta:** o gesto de cada um e um sinal claro de "recebimento parado", como uma luz ou um letreiro no próprio galpão.
 
-## 4. A chegada na vaga · `cenas/chegada.js`
+## 4. A chegada na vaga
 
-**O que tem de acontecer:** só uma demonstração simples. **Não construir as vagas em 4D.**
-
-**Já existe:** a câmera na passagem da expedição e a réplica do painel na tela Vagas, com a gaiola entrando na vaga dela.
-
-**Falta:** o acabamento, para quem não conhece o sistema entender o que aconteceu.
+**Não tem animação.** Decisão do dono, em 23/12/2026: a chegada só se atualiza no sistema.
 
 ## 5. Goleiro, PS e reprocesso · `cenas/goleiro.js`
 
@@ -135,11 +123,11 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 **Já existe:** tirar a etiqueta da impressora, virar para o volume e mandar para a esteira, em marcação.
 
-**Falta:** a etiqueta saindo da impressora, na mão e no volume; o volume indo de verdade para a esteira.
+**Falta:** nada de novo. O dono aprovou a bancada e o Flow como estão, em 23/12/2026: gente viva, em volta sem fim, e só.
 
 ## 7. As outras áreas · `cenas/areas.js`
 
-- **Área BIG e Tintas e Pneus:** basta um gesto simples em volta. Prioridade menor. Não mexer em mais nada nessas duas áreas.
+- **Área BIG e Tintas e Pneus:** basta um gesto simples em volta, sem fim. O sistema ainda não usa essas áreas. Não mexer em mais nada nelas.
 - **Área PS:** um gesto próprio, como conferir o que veio na caixa.
 - **Quem abastece a esteira, líderes e recebimento:** o gesto do trabalho de cada um.
 
@@ -163,12 +151,12 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 **O que tem de acontecer**
 1. O topo e o rodapé da tela somem. O galpão continua.
-2. As cenas passam em sequência: stage, recebimento parando, saída com a prancheta, outra pessoa levando a gaiola e chegada na vaga.
+2. As cenas passam em sequência: stage, recebimento parando, saída com a prancheta e outra pessoa levando a gaiola.
 3. Um toque, a roda do mouse ou Esc param o vídeo. No fim, os botões voltam.
 
-**Já existe:** tudo isso, chamando as cenas 1 a 4 em marcação.
+**Já existe:** tudo isso, chamando as cenas 1 a 3.
 
-**Falta:** ligar uma cena na outra sem corte seco, ajustar o ritmo e pôr legendas curtas. **É a última a ligar:** só depois das cenas 1 a 4.
+**Falta:** ligar uma cena na outra sem corte seco, ajustar o ritmo e pôr legendas curtas. **É a última a ligar:** só depois das cenas 1 a 3.
 
 ---
 

@@ -17,6 +17,7 @@
 //   await a.anda([[x, z], …])   por um caminho de curvas macias        await a.vira([x, z])     vira para um ponto
 //   await a.pose('bipar', 0.3)  troca de pose aos poucos               a.olha([x, z])           só a cabeça
 //   await a.gesto('bipar', {alvo})   um gesto inteiro                  a.mira({x, y, z})        a cabeça segue um ponto (null: solta)
+//   await a.aparece()           no lugar, sem vir andando              await a.desaparece()
 //   a.segura('coletor')         na mão, até soltar                     a.naMao('prancheta')    onde está o que ela segura
 //   await a.empurra(g, […])     empurra alguma coisa                   await a.leva(p)         leva a gaiola do turno para a expedição
 //   await a.volta()             volta andando para o posto dela        a.vaiEmbora(…)          sai sozinha enquanto a cena segue
@@ -28,7 +29,11 @@ V3.modulo('cenas', V3 => {
   const volta = a => Math.atan2(Math.sin(a), Math.cos(a)), limite = (v, m) => Math.max(-m, Math.min(m, v)), ponto = o => (Array.isArray(o) ? o : [o.x, o.z]);
   const letreiro = document.getElementById('legenda'), FEIXE = new THREE.MeshBasicMaterial({color: '#ff2418', vertexColors: true, transparent: true, side: THREE.DoubleSide, toneMapped: false, depthWrite: false}), ALTO = new THREE.Vector3(0, 1, 0);
   // a luz do leitor: um leque fraco, da janela do coletor até o alvo, e a linha viva em cima dele. De z 0 a -1, com largura 1; cada bip estica o seu
-  const LEQUE = new THREE.BufferGeometry(); { const p = [], c = [], tri = (...l) => { for (const [x, y, z, a] of l) { p.push(x, y, z); c.push(1, 1, 1, a); } }; tri([0, 0, 0, 0.75], [-0.5, 0, -1, 0.16], [0.5, 0, -1, 0.16]); for (const [h, a] of [[0.032, 0.35], [0.011, 1]]) tri([-0.5, -h, -0.985, a], [0.5, -h, -0.985, a], [0.5, h, -0.985, a], [-0.5, -h, -0.985, a], [0.5, h, -0.985, a], [-0.5, h, -0.985, a]); LEQUE.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); LEQUE.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); }
+  const LEQUE = new THREE.BufferGeometry(); { const p = [], c = [], tri = (...l) => { for (const [x, y, z, a] of l) { p.push(x, y, z); c.push(1, 1, 1, a); } }; tri([0, 0, 0, 0.85], [-0.5, 0, -1, 0.3], [0.5, 0, -1, 0.3]); for (const [h, a] of [[0.045, 0.4], [0.014, 1]]) tri([-0.5, -h, -0.985, a], [0.5, -h, -0.985, a], [0.5, h, -0.985, a], [-0.5, -h, -0.985, a], [0.5, h, -0.985, a], [-0.5, h, -0.985, a]); LEQUE.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); LEQUE.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); }
+
+  // o clarão do bip em cima do QR: abre e apaga; os que já apagaram servem para o próximo
+  const CLARAO = V3.tela(128, 128, g => { const q = g.createRadialGradient(64, 64, 4, 64, 64, 63); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.2, 'rgba(255,240,130,.95)'); q.addColorStop(0.45, 'rgba(255,210,0,.5)'); q.addColorStop(1, 'rgba(255,200,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), claroes = [];
+  const clarao = () => claroes.find(s => !s.parent) || (claroes.push(new THREE.Sprite(new THREE.SpriteMaterial({map: CLARAO, transparent: true, depthWrite: false, depthTest: false, toneMapped: false}))), claroes[claroes.length - 1]);
 
   // ===================== caminho de curvas macias =====================
   // Um ponto pode levar uma condição: [x, z, () => livre]. Quem chega espera ali até ela valer.
@@ -68,9 +73,9 @@ V3.modulo('cenas', V3 => {
     mira(alvo, seg) { V3.olhar(this.p, alvo, seg); }
     /** Um gesto inteiro, com começo, meio e fim: ver V3.GESTOS, em cenas/poses.js. */
     gesto(nome, o) { return V3.GESTOS[nome](this, o); }
-    /** Põe as duas mãos no tubo de cima da gaiola, do lado onde a pessoa está ('x+', 'x-', 'z+' ou 'z-'), e fica com elas ali até largar. */
-    agarra(g, lado, seg = 0.42) { V3.agarrar(this.p, g, V3.PEGAS.gaiola(lado), seg); return this.c.espera(seg); }
-    larga(seg = 0.3) { V3.largar(this.p, seg); return this.c.espera(seg); }
+    /** Aparece no lugar, sem vir andando (quem entrou com vulto: 0), e some do mesmo jeito. */
+    aparece(seg = 0.45) { V3.surgir(this.p, seg); return this.c.espera(seg); }
+    async desaparece(seg = 0.4) { this.c.atores.delete(this); V3.sumir(this.p, seg); await this.c.espera(seg); }
     segura(nome) { V3.segurar(this.p, nome); }
     solta(nome) { V3.soltar(this.p, nome); }
     empurra(coisa, pts, o = {}) {                                      // a coisa vai pelo caminho e a pessoa vai atrás dela, com as mãos na barra
@@ -79,14 +84,8 @@ V3.modulo('cenas', V3 => {
     }
     /** Onde está agora o que a pessoa segura: {x, y, z}. */
     naMao(nome) { const o = Object.values(this.p.mao).find(o => o.nome === nome); if (!o) return null; if (!o.centro) { o.malha.geometry.computeBoundingSphere(); o.centro = o.malha.geometry.boundingSphere.center; } return o.centro.clone().applyMatrix4(o.malha.matrix); }
-    /** Leva uma gaiola do turno para a expedição: ao lado dela até o corredor (rodízio anda de lado, sem virar), dá a volta e empurra até o fim, onde os dois somem. */
-    async leva(p) {
-      const g = p.g, eu = this.p, T = V3.tempo, GA = V3.gaiolas, B = p.rua.lado === 'B', s = B ? -1 : 1, x = GA.corredor[p.rua.lado] - 1.15, vao = 1.5;
-      await this.anda([[g.x, g.z + vao]]); await this.vira(s * Math.PI / 2); await this.pose(B ? 'guiaE' : 'guiaD', 0.35);
-      await this.c.percorre(g, [[x, g.z]], {vel: 2, fixo: true, passo: v => { eu.x = g.x; eu.anda = Math.min(1, v / 1.2); GA.desenhar(g); }}); eu.anda = 0; V3.posar(eu, 'parado', 0.3);
-      await this.anda([[x + 2, g.z + vao - 0.4], [x + 2, g.z - 1.95], [x, g.z - 1.95]], {raio: 0.9}); await this.vira(0); await this.pose('empurrar', 0.3);
-      this.c.atores.delete(this); eu.anda = 1; T.levar(p, eu); await this.c.quando(() => !T.saindo(p));      // daqui em diante quem anda é o turno: mesmo que a cena pare, os dois chegam lá
-    }
+    /** Leva uma gaiola do turno do lugar dela até a expedição, onde os dois somem: mesmo que a cena pare, os dois chegam lá. */
+    async leva(p) { this.c.atores.delete(this); V3.tempo.levar(p, this.p); await this.c.quando(() => !V3.tempo.saindo(p)); }
     /** Volta andando para o lugar e a pose de quem mora no galpão. */
     async volta(pts = [], o) { const l = this.p.casa; await this.anda([...pts, [l.x, l.z]], o); await this.vira(l.ry); await this.pose(l.pose, 0.4); }
     async entraPor(nome, pts = [], o) {
@@ -122,8 +121,11 @@ V3.modulo('cenas', V3 => {
     depoisDeTudo(f) { let c = this; while (c.pai) c = c.pai; c.depois(f); }
     traz(o) { V3.cena.add(o); this.depois(() => V3.cena.remove(o)); return o; }
     async tela(nome, o) { const t = V3.replica.abrir(nome, o); this.depois(() => t.fechar()); await this.quando(() => t.pronta() || t.falhou()); if (t.falhou()) t.fechar(); else t.comecar(); return t; }      // sem a página do sistema, a cena segue sem ela (ver cenas/replica.js)
-    async bip(ator, alvo, {anel = true} = {}) {                        // alvo: {x, y, z}. A luz vermelha sai da janela do coletor até ele, o anel amarelo marca o chão
-      const m = this.traz(new THREE.Mesh(LEQUE, FEIXE)), de = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(); let t = 0; m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 6; if (anel) V3.gaiolas.onda(alvo.x, alvo.z);
+    /** Um clarão que abre e apaga num ponto do galpão. */
+    acende(o, tam) { const f = clarao(); let t = 0; f.position.set(o.x, o.y, o.z); f.renderOrder = 7; this.traz(f); this.tarefa(dt => { t = Math.min(1, t + dt / 0.55); f.scale.setScalar(tam * (0.25 + 0.75 * Math.sqrt(t))); f.material.opacity = 0.95 * (1 - t) ** 1.4; return t >= 1; }).then(() => V3.cena.remove(f), () => {}); }
+    async bip(ator, alvo, {anel = alvo} = {}) {                        // alvo: {x, y, z}. A luz vermelha sai da janela do coletor até ele, um clarão abre em cima e o anel amarelo marca o chão. anel: a gaiola que esse bip acendeu, ou false
+      const m = this.traz(new THREE.Mesh(LEQUE, FEIXE)), de = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(); let t = 0; m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 6; if (anel) V3.gaiolas.onda(anel.x, anel.z);
+      this.acende(alvo, 1.5); if (anel && anel !== alvo) this.acende({x: anel.x, y: 2.75, z: anel.z + 0.8}, 3.4);
       const luz = () => { const q = V3.noObjeto(ator.p, 'coletor', 0, 0.05, -0.24); if (q) de.copy(q); else de.set(ator.x, 2.9, ator.z); z.set(de.x - alvo.x, de.y - alvo.y, de.z - alvo.z); x.crossVectors(ALTO, z).normalize().multiplyScalar(0.02 + 0.38 * Math.min(1, t / 0.05, Math.max(0, (0.28 - t) / 0.07))); y.crossVectors(z, x).normalize(); m.matrix.makeBasis(x, y, z).setPosition(de); m.matrixWorldNeedsUpdate = true; };
       luz(); await this.tarefa(dt => { t += dt; luz(); return t >= 0.28; }); V3.cena.remove(m);
     }

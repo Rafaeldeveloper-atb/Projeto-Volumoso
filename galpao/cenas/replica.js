@@ -1,7 +1,7 @@
 // Galpão 4D do volumoso · RÉPLICA: a tela de verdade do sistema ao lado do 3D, mostrando cada bip da cena. É a própria página do
 // painel (ou do coletor) aberta num quadro, com um dia de exemplo no lugar da planilha: ver galpao/replica/. Dentro de uma cena:
 //   const painel = await c.tela('painel', {sem: [as que ainda não foram bipadas], caminho: [as que estão indo], ver: {v: 'rua', side: 'B', r: 3}});
-//   painel.stage(p)   painel.saida(p)   painel.chegada(p)   painel.ver({v: 'route', code: 'VS1'})   painel.ver({v: 'vagas', vaga: 45})
+//   painel.stage(p)   painel.saida(p)   painel.ver({v: 'route', code: 'VS1'})   painel.ver({v: 'vagas', vaga: 45})
 //   const coletor = await c.tela('coletor');   coletor.modo('saida')   coletor.bipar(V3.qrDaGaiola(p))   coletor.rota('VS1')
 // p é uma gaiola do plano do turno (V3.tempo.plano). Cada uma tem o seu código, como as de verdade: V3.codigoDe(p) → 'G-2Z76X'.
 'use strict';
@@ -31,7 +31,7 @@ V3.modulo('replica', V3 => {
         /** O dia começa como o galpão está agora, menos as gaiolas de `sem` e com as de `caminho` ainda indo. A primeira tela aberta decide; a segunda vê o mesmo dia. */
         comecar() { if (abertas.size === 1) faz('comecar', T.plano.filter(p => !sem.includes(p)).map(p => publica(p, caminho.includes(p) ? 'cam' : onde(p))).filter(g => g.st)); if (ver) faz('ver', ver); quadro.classList.add('on'); },
         stage(p) { faz('gravar', 'stage', {raw: p.rota, rua: [p.rua.lado, p.rua.n], gaiola: V3.codigoDe(p), lugar: {area: p.area, pos: p.k}}); },
-        saida(p) { faz('gravar', 'saida', {gaiola: V3.codigoDe(p)}); }, chegada(p, vaga = p.vaga) { faz('gravar', 'chegada', {gaiola: V3.codigoDe(p), vaga}); },
+        saida(p) { faz('gravar', 'saida', {gaiola: V3.codigoDe(p)}); },
         ver(v) { faz('ver', v); }, modo(m) { faz('modo', m); }, bipar(texto) { faz('bipar', texto); }, rota(texto) { faz('rota', texto); },
         fechar() { if (!abertas.delete(t)) return; quadro.remove(); if (!abertas.size) delete window.diaDeExemplo; arrumar(); }};
       abertas.add(t); arrumar(); const abriu = new Promise(ok => { const ver = () => { if (t.pronta() || t.falhou()) { V3.carregando.delete(abriu); ok(); } else setTimeout(ver, 60); }; setTimeout(ver, 60); }); V3.carregando.add(abriu); return t;
