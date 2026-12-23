@@ -25,10 +25,11 @@ V3.ponte = (() => {
     /** O painel aponta uma rua ({lado, rua}), uma gaiola ({id}) ou nada (null). */
     acender(o) { V3.rotulos.acender(o); },
     livre: () => (painel ? painel.livre() : null),                     // a parte da tela que o painel não cobre
+    ocioso: () => !(painel && painel.ocioso) || painel.ocioso(),       // só o mapa na tela, sem nenhuma janela aberta: o modo standby pode começar
   };
 })();
 if (V3.cfg.painel) V3.modulo('ponte', V3 => {
   const inteira = V3.areaLivre; V3.areaLivre = () => V3.ponte.livre() || inteira();
-  V3.ren.domElement.addEventListener('webglcontextlost', () => V3.ponte.caiu('placa'));
+  // a placa de vídeo soltou o galpão: ele se refaz sozinho e só chama a planta, com V3.ponte.caiu('placa'), se em 2 segundos ela não voltar (js/fluidez.js)
   if (V3.gaiolas && V3.dia.receber && V3.vistas && V3.diretor) V3.ponte.montou(); else V3.ponte.caiu('montagem');
 }, 99);

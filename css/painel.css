@@ -24,6 +24,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 /* .9999: com o mapa opaco, o Chrome deixa de desenhá-lo em volta do painel branco que rola em cima dele (um bloco escuro no celular, uma faixa no computador) */
 .m4d .map iframe{visibility:visible;opacity:.9999}
 .m4d .stage{display:none}
+.m4d :is(.bar,.zoom){transition:opacity .35s,visibility .35s}
+.m4d-filme :is(.bar,.zoom,.panel,.search){opacity:0;visibility:hidden;pointer-events:none}
 .stage{position:absolute;left:0;top:0;transform-origin:0 0;--inv:1;--u:1}
 .stage.fly{transition:transform .7s cubic-bezier(.5,0,.2,1)}
 .stage.glide{transition:transform .7s cubic-bezier(.3,0,.2,1)}

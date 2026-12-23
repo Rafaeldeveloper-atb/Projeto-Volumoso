@@ -72,7 +72,7 @@ async function medidas(livre) {
   chk('uma vista interrompe a outra, e {ja} chega na hora', mexer.trocou === false && mexer.chegou === true && mexer.ja === true && mexer.atual === 'geral', mexer);
   await pg.setViewportSize({width: 640, height: 360}); await pg.evaluate(() => Promise.all([V3.vistas.ir({tipo: 'rua', lado: 'A', rua: 2}), V3.adiantar(3, 0.1)]));
   const noChao = () => pg.evaluate(() => { const v = new THREE.Vector3(420 / innerWidth * 2 - 1, 1 - 130 / innerHeight * 2, 0.5).unproject(V3.cam).sub(V3.cam.position), k = -V3.cam.position.y / v.y; return [V3.cam.position.x + v.x * k, V3.cam.position.z + v.z * k, V3.cam.position.y, V3.ctl.target.x]; }), antes = await noChao();
-  await pg.mouse.move(420, 130); await pg.mouse.wheel(0, -240); await pg.evaluate(() => V3.adiantar(1.5, 0.05)); const roda = await noChao(); await pg.mouse.down(); await pg.mouse.move(360, 150, {steps: 6}); await pg.mouse.up(); await pg.evaluate(() => V3.adiantar(0.5, 0.05)); const puxou = await noChao();
+  await pg.mouse.move(420, 130); await pg.evaluate(() => { window.girou = new Promise(ok => addEventListener('wheel', () => setTimeout(ok), {once: true, capture: true})); }); await pg.mouse.wheel(0, -240); await pg.evaluate(() => girou.then(() => V3.adiantar(1.5, 0.05))); const roda = await noChao(); await pg.mouse.down(); await pg.mouse.move(360, 150, {steps: 6}); await pg.mouse.up(); await pg.evaluate(() => V3.adiantar(0.5, 0.05)); const puxou = await noChao();
   chk('a roda do mouse aproxima do ponto debaixo da seta', roda[2] < antes[2] * 0.8 && Math.hypot(roda[0] - antes[0], roda[1] - antes[1]) < 0.3, [antes, roda]); chk('arrastar leva o mapa junto, sem girar', Math.abs(puxou[3] - roda[3]) > 0.5 && Math.abs(puxou[2] - roda[2]) < 0.05, [roda, puxou]);
   await pg.context().close();
 
@@ -137,6 +137,108 @@ async function medidas(livre) {
   });
   chk('a tela ao lado é só a ficha da rua, inteira, nas 14 ruas', ficha.some && ficha.inteira && !ficha.cortadas.length, ficha); chk('a ficha acende o quadradinho que mudou, e some inteira no fim', ficha.acendeu === 1 && ficha.fechou === 0 && ficha.sobrou === 0, ficha);
   chk('no ar, o stage e a saída vão até o fim nas 14 ruas dos dois lados', noAr.n === 28 && !noAr.ruins.length, noAr); chk('uma cena que não termina se desfaz sozinha', noAr.presa[0] === false && noAr.presa[1] < 6, noAr.presa); await pg.context().close();
+
+  // ---------- o peso: quem deixar o galpão pesado de novo fica sabendo aqui ----------
+  // Os limites têm uma folga pequena sobre o de hoje. Estourou? Antes de subir o limite, veja o que entrou: peça repetida vai em V3.lote, com longe e
+  // ermo; o que anda e faz sombra avisa com V3.vivo ou V3.viva e chama V3.sombraViva(), não V3.sombra().
+  pg = await g.pagina({passo: true, tam: {width: 1280, height: 720}, busca: {vista: 'geral', semui: 1, nitidez: 0.4}});
+  const peso = await pg.evaluate(async () => {
+    const F = V3.fluidez, R = V3.ren, r = {}, ve = async () => { await V3.adiantar(0.1, 0.05); return {milTriangulos: Math.round(F.desenhou.tri / 1000), pecas: F.desenhou.pecas}; }; await V3.adiantar(0.6, 0.1); r.geral = await ve();
+    const f0 = F.refez.fixa, v0 = F.refez.viva; for (let i = 0; i < 4; i++) await V3.adiantar(0.4, 0.1); r.gente = {fixa: F.refez.fixa - f0, viva: F.refez.viva - v0};
+    const p = V3.tempo.plano.find(p => p.g && p.rua.lado === 'B' && p.rua.n === 4 && p.area === 'r'), f1 = F.refez.fixa; V3.cenas.tocar('saida', {p}, {camera: false}); const v1 = F.refez.viva; for (let i = 0; i < 60; i++) await V3.adiantar(0.2, 0.05); r.saida = {fixa: F.refez.fixa - f1, viva: F.refez.viva - v1};
+    // o mapa de sombras remendado a cada passo tem de ser igual a um feito do zero: nenhuma sombra esquecida no chão
+    const ler = () => { const m = V3.sol.shadow.map, b = new Uint8Array(m.width * m.height * 4); R.readRenderTargetPixels(m, 0, 0, m.width, m.height, b); return b; }, nada = () => V3.adiantar(1e-6, 1e-6); await nada(); const a = ler(); V3.sombra(); await nada(); const z = ler(); r.fantasma = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i + 3] - z[i + 3] + (a[i + 2] - z[i + 2]) / 256) > 0.51) r.fantasma++; V3.cenas.parar('saida');
+    const n0 = R.info.programs.length; for (const n of [0, 1, 2, 3]) { F.mudar(n); await V3.adiantar(0.05); } r.programas = R.info.programs.length - n0;
+    V3.irPara('B', 1); await V3.adiantar(0.3, 0.1); r.ladoB = await ve(); r.placa = F.placa; return r;
+  });
+  chk('peso: a visão geral e o Lado B cabem no combinado', peso.geral.milTriangulos <= 680 && peso.geral.pecas <= 140 && peso.ladoB.milTriangulos <= 1200 && peso.ladoB.pecas <= 125, peso);
+  chk('peso: gente andando não refaz a sombra do que está parado', peso.gente.fixa === 0 && peso.gente.viva > 0, peso.gente); chk('peso: numa saída, a sombra das paradas só se refaz quando uma gaiola começa a andar ou para', peso.saida.fixa > 0 && peso.saida.fixa <= 24, peso.saida);
+  chk('a sombra remendada é igual à feita do zero: nenhuma fica esquecida no chão', peso.fantasma <= 20, peso.fantasma); chk('peso: trocar de nível não refaz nenhum programa da placa de vídeo', peso.programas === 0, peso.programas); await pg.context().close();
+
+  // ---------- o ritmo: economia parado, liso mexendo, e o aparelho lembrado ----------
+  pg = await g.pagina({tam: {width: 96, height: 54}, busca: {vista: 'geral', semui: 1, nivel: 0, nitidez: 0.4}});
+  const ritmo = await pg.evaluate(() => {
+    const F = V3.fluidez, t = performance.now(), conta = (de, hz) => { let n = 0; for (let i = 0; i < hz * 2; i++) if (F.vez(de + i * 1000 / hz)) n++; return n / 2; }, r = {parado: conta(t + 20000, 60), descanso: conta(t + 400000, 60)};
+    F.coberto = true; r.coberto = conta(t + 420000, 60); F.coberto = false; F.acordar(900); r.mexendo = conta(t + 440000, 60); r.rapida = conta(t + 460000, 144); return Object.assign(r, {placa: F.placa});
+  });
+  chk('o ritmo: 60 mexendo, 30 parado, 20 no descanso, 5 com uma janela por cima', ritmo.mexendo >= 59 && ritmo.rapida <= 75 && ritmo.parado >= 28 && ritmo.parado <= 31 && ritmo.descanso >= 18 && ritmo.descanso <= 21 && ritmo.coberto >= 4 && ritmo.coberto <= 6, ritmo);
+  // e, desta vez, com o navegador dizendo que prepara os programas da placa em paralelo, como nos computadores de verdade: nenhum material pode sair trocado
+  await pg.context().addInitScript(() => { const P = WebGL2RenderingContext.prototype, ext = P.getExtension, ver = P.getProgramParameter; P.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' ? {COMPLETION_STATUS_KHR: 37297} : ext.call(this, n); }; P.getProgramParameter = function (p, n) { return n === 37297 || ver.call(this, p, n); }; });
+  await pg.context().addInitScript(placa => localStorage.setItem('galpao4d.aparelho', JSON.stringify({prova: 1, placa, nivel: 1, forca: 77, mexendo: 0.8, parado: 0.9})), ritmo.placa);
+  await pg.goto(pg.url().replace(/nivel=0&nitidez=0.4/, 'medidor=1')); await pg.waitForSelector('#carga.fora, #carga.erro', {timeout: 120000, state: 'attached'}); await pg.waitForSelector('.medidor dl', {timeout: 60000, state: 'attached'});
+  const volta = await pg.evaluate(() => ({forca: V3.fluidez.forca, nivel: V3.fluidez.nivel, fraco: V3.fraco, caixa: document.querySelector('.medidor').innerText.replace(/\s+/g, ' '), arame: (l => { V3.cena.traverse(o => { if (o.name === 'gaiola' && o.material.transparent && o.material.map) l.push(o.material.side); }); return l; })([])})); chk('os programas preparados em paralelo deixam o arame da gaiola com os dois lados', volta.arame.includes(2), volta.arame); chk('o aparelho já medido abre no nível lembrado, sem nova prova, e o medidor mostra os números', volta.forca === 77 && volta.nivel <= 1 && volta.fraco && /quadros por segundo/.test(volta.caixa), volta); await pg.context().close();
+
+  // ---------- a placa de vídeo solta a página (outro aplicativo na frente, computador que dormiu) e devolve ----------
+  pg = await g.pagina({passo: true, tam: {width: 640, height: 600}, busca: {vista: 'B', semui: 1}});
+  const solta = () => { const e = V3.ren.getContext().getExtension('WEBGL_lose_context'); e.loseContext(); return new Promise(ok => setTimeout(() => { e.restoreContext(); ok(); }, 300)); };
+  const voltou = await pg.evaluate(async solta => {
+    const foto = () => { const q = V3.imagem.alvo(), b = new Uint8Array(q.width * q.height * 4); V3.ren.readRenderTargetPixels(q, 0, 0, q.width, q.height, b); return b; }, nada = () => V3.adiantar(1e-6, 1e-6); const p = V3.tempo.plano.find(p => p.g && p.rua.lado === 'B' && p.rua.n === 5 && p.area === 'r'); V3.cenas.tocar('saida', {p}, {camera: false}); await V3.adiantar(6, 0.05); await nada();
+    const a = foto(), na = V3.pessoas.filter(q => !q.some).length; await (0, eval)(`(${solta})`)(); for (let i = 0; i < 200 && (V3.fluidez.perdida || !V3.fluidez.voltas); i++) await new Promise(ok => setTimeout(ok, 50)); await nada(); const z = foto(); let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - z[i]);
+    let chao = null; V3.cena.traverse(o => { if (o.name === 'chao') chao = o.material.map; }); return {dif: +(d / a.length).toFixed(2), voltas: V3.fluidez.voltas, gente: [na, V3.pessoas.filter(q => !q.some).length], cena: V3.cenas.tocando('saida'), guardadas: [chao, V3.M.caixa.map].map(t => t.image.getContext('2d').getContextAttributes().willReadFrequently), certo: V3.fluidez.conferir()};
+  }, solta.toString());
+  chk('a placa soltou e devolveu: a mesma imagem, com a cena e as pessoas no mesmo ponto', voltou.dif < 0.6 && voltou.voltas === 1 && voltou.gente[0] === voltou.gente[1] && voltou.cena && voltou.certo, voltou); chk('as pinturas ficam na memória do computador, e não só na placa', voltou.guardadas.every(Boolean), voltou.guardadas);
+  const antesDeSumir = await pg.evaluate(() => V3.cam.position.toArray()), abriu = pg.waitForEvent('framenavigated', {timeout: 60000}); await pg.evaluate(solta => { let chao = null; V3.cena.traverse(o => { if (o.name === 'chao') chao = o.material.map; }); const c = chao.image, x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); (0, eval)(`(${solta})`)(); }, solta.toString());
+  await abriu; await pg.waitForSelector('#carga.fora', {timeout: 120000, state: 'attached'}); const deNovo = await pg.evaluate(async () => { await V3.adiantar(0.2, 0.05); return {p: V3.cam.position.toArray(), certo: V3.fluidez.conferir(), erros: V3.erros}; });
+  chk('se até a pintura se perdeu, a página se abre de novo sozinha, no mesmo lugar', deNovo.certo && !deNovo.erros.length && Math.hypot(...deNovo.p.map((v, i) => v - antesDeSumir[i])) < 1, [antesDeSumir, deNovo]); await pg.context().close();
+
+  // ---------- quem leva a gaiola: o cotovelo sempre para baixo ----------
+  pg = await g.pagina({passo: true, tam: {width: 96, height: 54}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)});
+  const cotovelo = await pg.evaluate(async () => {
+    V3.cena.visible = false; let menor = 9, sobe = 0, n = 0; const J = V3.modelo('pessoa').juntas, junta = (k, m) => { const j = J[k + 'D']; return V3.noCorpo(q, k + m, m === 'D' ? j[0] : -j[0], j[1], j[2]).y; }, q = V3.figurante({pose: 'leva', luva: true, vulto: 0}), p = V3.tempo.plano.find(p => p.g && p.rua.lado === 'A' && p.rua.n === 3 && p.area === 'r' && p.k === 8); V3.saida.levar(p.g, q);
+    V3.animar(() => { for (const m of ['D', 'E']) if (!q.some && q.presa[m] && q.presa[m].k >= 1) { n++; const o = junta('braco', m), c = junta('antebraco', m), m1 = junta('mao', m); menor = Math.min(menor, o - c); sobe = Math.max(sobe, c - (o + m1) / 2); } }, true); await V3.adiantar(24, 0.05); return {menor: +menor.toFixed(2), sobe: +sobe.toFixed(2), n};      // menor: o quanto o cotovelo fica abaixo do ombro; sobe: o quanto ele passa da linha reta entre o ombro e a mão
+  });
+  chk('quem leva a gaiola fica com o cotovelo para baixo, a saída inteira', cotovelo.n > 100 && cotovelo.menor > 0.1 && cotovelo.sobe < 0.04, cotovelo); await pg.context().close();
+
+  // ---------- o passeio: um voo baixo por dentro do galpão, que entra e gira em cada setor ----------
+  pg = await g.pagina({passo: true, tam: {width: 640, height: 600}, busca: Object.assign({vista: 'B'}, LEVE)});
+  const rota = await pg.evaluate(() => {
+    const S = {recebimento: [36, -40, 48, -30], flow: [6, -40, 36, -29], esteira: [12, -28, 17, 33], ladoB: [-13, -28, 14, 25], xpt: [-13, 25, 42, 40], ladoA: [15, -28, 42, 25], ps: [-25, -40, -14, -30], veiculos: [-49, -41, -26, -30], big: [-49, -28, -26, 8], tintas: [-49, 9, -26, 29], reatribuicao: [-49, 30, -17, 40]};
+    const DE_PASSAGEM = ['recebimento', 'ps', 'veiculos', 'reatribuicao'], r = {setores: {}, alto: 0, baixo: 99, deCima: 0, fora: 0, rapida: 0, gira: 0, picos: 0, calma: 0, volta: +V3.rotaDoPasseio.volta.toFixed(1)}, passo = 0.02, {X0, X1, Z0, Z1} = V3.CASA; let antes = null, noPico = false;
+    for (let t = 0; t <= V3.rotaDoPasseio.volta; t += passo) {
+      const [p, a] = V3.rotaDoPasseio.onde(t), d = Math.hypot(p[0] - a[0], p[2] - a[2]), g = Math.atan2(p[0] - a[0], p[2] - a[2]) * 180 / Math.PI; r.alto = Math.max(r.alto, p[1]); r.baixo = Math.min(r.baixo, p[1]); r.deCima = Math.max(r.deCima, Math.atan2(p[1] - a[1], d) * 180 / Math.PI); if (p[0] < X0 + 1 || p[0] > X1 - 1 || p[2] < Z0 + 1 || p[2] > Z1 - 1) r.fora++;
+      const dg = antes ? Math.abs((g - antes.g + 540) % 360 - 180) : 0; if (antes) { const v = Math.hypot(...p.map((v, i) => v - antes.p[i])) / passo; r.rapida = Math.max(r.rapida, v); r.gira = Math.max(r.gira, dg / passo); if (v < 7) { r.calma += passo; noPico = false; } else if (v > 20 && !noPico) { noPico = true; r.picos++; } }
+      for (const n in S) { const [x0, z0, x1, z1] = S[n]; if (a[0] < x0 || a[0] > x1 || a[2] < z0 || a[2] > z1) continue; const s = r.setores[n] = r.setores[n] || {seg: 0, giro: 0, perto: 99}; s.seg += passo; s.giro += dg; s.perto = Math.min(s.perto, d); } antes = {p, g};
+    }
+    r.faltam = Object.keys(S).filter(n => { const s = r.setores[n]; return !s || (DE_PASSAGEM.includes(n) ? s.seg > 1.2 || s.perto > 15 : s.seg < 1.5 || s.giro < 14 || s.perto > 14); }); r.comeca = V3.rotaDoPasseio.onde(0)[2]; r.calma = Math.round(r.calma); for (const n in r.setores) r.setores[n] = Object.values(r.setores[n]).map(v => +v.toFixed(1)).join(' '); const [p0] = V3.rotaDoPasseio.onde(0), [p1] = V3.rotaDoPasseio.onde(V3.rotaDoPasseio.volta - 1e-6); r.emenda = Math.hypot(...p0.map((v, i) => v - p1[i])); return r;
+  });
+  chk('o passeio entra e gira no Lado A, no Lado B, no XPT, na esteira, no Flow, na BIG e nas tintas, e só passa pelo recebimento, PS, veículos e reatribuição', rota.faltam.length === 0 && rota.comeca === 'B', rota);
+  chk('o passeio é uma volta só e rápida: dispara de um setor para o outro e freia em cada um', rota.volta > 20 && rota.volta < 28 && rota.picos >= 9 && rota.calma >= 12, rota);
+  chk('o passeio é baixo e por dentro: nunca de cima, nunca por fora, sem emenda', rota.alto < 10 && rota.baixo > 4.9 && rota.deCima < 38 && rota.fora === 0 && rota.rapida < 60 && rota.gira < 110 && rota.emenda < 0.01, rota);
+
+  // ---------- modo standby: 10 minutos parado no mapa, e o passeio começa sozinho ----------
+  const descanso = await pg.evaluate(async () => {
+    const r = {}, placa = () => { const e = document.querySelector('#standby'), b = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && e.textContent === 'Modo standby' && b.left < 40 && b.top < 40; }, parado = async (ms, seg = 0.2) => { V3.fluidez.semToque(ms); await V3.adiantar(seg, 0.05); return V3.descansando(); };
+    V3.cena.visible = false; await V3.adiantar(0.5, 0.05); V3.cam.position.x += 3.21; V3.ctl.target.x += 3.21; V3.mexeram(); await V3.adiantar(0.2, 0.05); r.cedo = await parado(590000) || placa();
+    const ocioso = V3.ponte.ocioso; V3.ponte.ocioso = () => false; r.comJanela = await parado(600001); V3.ponte.ocioso = ocioso; const toca = V3.cenas.tocando; V3.cenas.tocando = n => n === 'saida' || toca(n); r.comCena = await parado(600001); V3.cenas.tocando = toca;
+    window.ANTES = [...V3.cam.position.toArray(), ...V3.ctl.target.toArray(), V3.cam.fov]; r.comecou = await parado(600001) && document.body.classList.contains('filme') && placa(); await parado(600001, 2.2); r.anda = 0; let p = V3.cam.position.clone();
+    for (let i = 0; i < 30; i++) { await parado(600001, 1); if (V3.cam.position.distanceTo(p) > 0.5) r.anda++; p.copy(V3.cam.position); } r.segue = V3.descansando(); return r;
+  });
+  await pg.mouse.move(300, 300); await pg.evaluate(() => V3.adiantar(1, 0.05)); await pg.evaluate(async () => { V3.fluidez.semToque(600001); await V3.adiantar(0.3, 0.05); }); await pg.mouse.move(302, 300); const treme = await pg.evaluate(async () => { await V3.adiantar(0.2, 0.05); return V3.descansando(); });
+  await pg.mouse.move(330, 300); const acordou = await pg.evaluate(async () => { await V3.adiantar(0.1, 0.05); const r = {naHora: !V3.descansando() && getComputedStyle(document.querySelector('#standby')).display === 'none'}; await V3.adiantar(0.6, 0.05); const c = [...V3.cam.position.toArray(), ...V3.ctl.target.toArray(), V3.cam.fov]; r.longe = Math.max(...c.map((v, i) => Math.abs(v - ANTES[i]))); return Object.assign(r, {barras: !document.body.classList.contains('filme'), cartao: !document.querySelector('#info').hidden, livre: V3.ctl.enabled}); });
+  chk('modo standby: começa sozinho com 10 minutos parado no mapa, com o aviso no canto, e não para', !descanso.cedo && descanso.comecou && descanso.anda > 28 && descanso.segue, descanso); chk('modo standby: não começa com uma janela aberta nem no meio de uma cena', !descanso.comJanela && !descanso.comCena, descanso);
+  chk('modo standby: mexeu o mouse, para na hora e volta ao ponto exato, sem abrir nada; mesa que treme não acorda', treme && acordou.naHora && acordou.longe < 0.02 && acordou.barras && !acordou.cartao && acordou.livre, [treme, acordou]); await pg.context().close();
+
+  // ---------- bugs que já aconteceram e não podem voltar ----------
+  pg = await g.pagina({passo: true, tam: {width: 1280, height: 720}, busca: {}}); await pg.evaluate(() => V3.adiantar(0.5));
+  const peca = () => pg.evaluate(async () => {
+    const im = V3.cena.children.filter(o => o.isInstancedMesh && o.name.startsWith('lote:') && o.geometry.attributes.pele && o.count > 40)[0], v = {}, p = im.geometry.attributes.pele.array, m = im.instanceMatrix.array;
+    for (let k = 0; k < im.count; k++) v[[12, 13, 14].map(j => m[k * 16 + j].toFixed(3)).join()] = [0, 1, 2, 3].map(j => p[k * 4 + j].toFixed(4)).join(); return v;
+  });
+  const cx1 = await peca(); await pg.evaluate(async () => { V3.irPara('B', 1); await V3.adiantar(0.3); }); const cx2 = await peca(), comuns = Object.keys(cx1).filter(k => cx2[k]);
+  chk('a caixa é a mesma de qualquer lugar: nem o tom nem a forma mudam quando a câmera anda', comuns.length > 20 && comuns.every(k => cx1[k] === cx2[k]), [comuns.length, comuns.filter(k => cx1[k] !== cx2[k]).length]);
+  await pg.evaluate(async () => { V3.irPara('geral', 1); await V3.adiantar(0.2); V3.mexeram(); window.refez = 0; const tam = V3.imagem.tamanho; V3.imagem.tamanho = (...o) => { window.refez++; return tam(...o); }; document.querySelector('#bSaida').click(); await V3.adiantar(1.5, 1 / 15); });
+  await pg.mouse.click(420, 330); const cenaBotao = await pg.evaluate(async () => {
+    await V3.adiantar(0.3, 1 / 15); const r = {fechar: getComputedStyle(document.querySelector('#bFechar')).display, camera: V3.naMao(), ficha: !!document.querySelector('#info:not([hidden])'), refez: window.refez};
+    document.querySelector('#bFechar').click(); await V3.adiantar(4, 1 / 15); r.voltou = V3.vistas.atual().tipo === 'geral' && !V3.voando(); r.limpo = !document.body.classList.contains('comtela'); return r;
+  });
+  chk('durante a cena, um toque no galpão não rouba a câmera nem abre ficha, e Fechar volta para a visão geral', cenaBotao.fechar === 'block' && !cenaBotao.camera && !cenaBotao.ficha && cenaBotao.voltou && cenaBotao.limpo, cenaBotao);
+  chk('abrir a ficha ao lado não refaz a imagem inteira a cada quadro', cenaBotao.refez === 0, cenaBotao.refez);
+  await pg.route('**/replica/**', r => r.abort()); const semRede = await pg.evaluate(async () => {
+    const r = {}; document.querySelector('#bSaida').click(); await V3.adiantar(8, 1 / 15); r.gente = V3.cenas.tocando('saida'); r.fechar = getComputedStyle(document.querySelector('#bFechar')).display; r.semFicha = !document.querySelector('.replica.on');
+    document.querySelector('#bFechar').click(); await V3.adiantar(2.5, 1 / 15); r.acabou = !V3.cenas.tocando('saida') && !document.body.classList.contains('comtela'); return r;
+  });
+  chk('sem rede, a cena segue sem a ficha, e o Fechar continua na tela', semRede.gente && semRede.fechar === 'block' && semRede.semFicha && semRede.acabou, semRede);
+  g.sujeira.splice(0, g.sujeira.length, ...g.sujeira.filter(t => !/ERR_FAILED|Failed to load resource/.test(String(t)))); await pg.context().close();
 
   chk('nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira);
   await g.fechar();

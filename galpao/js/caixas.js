@@ -8,7 +8,7 @@ V3.modulo('caixas', V3 => {
   // ===================== peles das caixas: um quadro 4 x 4, cada pele com topo, frente, lado e costas =====================
   // Duas texturas iguais no desenho: a da cor e a do relevo (vermelho = altura, verde = quanto brilha).
   const PELES = {parda: [0, 1, 2, 3, 4, 5, 6], branca: [7, 8, 9], vermelha: [10], engradado: [11, 12], tampa: [13], lisa: [14], filme: [15]};
-  const L = leve || V3.cfg.rapido ? 2048 : 4096, S = L / 4, F = S / 2, cv = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = L; return c; }), [g, d] = cv.map(c => c.getContext('2d'));
+  const L = leve || V3.cfg.rapido ? 2048 : 4096, S = L / 4, F = S / 2, cv = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = L; return c; }), [g, d] = cv.map(V3.pincel);
   const r = semente(77), cz = (alt, rug) => `rgb(${alt},${rug},0)`;
   const rosto = (i, k, f) => { for (const c of [g, d]) { c.save(); c.translate((i % 4) * S + (k % 2) * F, Math.floor(i / 4) * S + (k > 1 ? F : 0)); c.beginPath(); c.rect(0, 0, F, F); c.clip(); } f(F); for (const c of [g, d]) c.restore(); };
   // pinta o mesmo retângulo nas duas texturas (medidas de 0 a 1 do lado da caixa)
@@ -137,14 +137,14 @@ V3.modulo('caixas', V3 => {
   V3.pele = (tipo, r) => { const l = PELES[tipo] || PELES.parda, i = l[Math.floor((r ? r() : 0) * l.length) % l.length]; return [(i % 4) / 4, -Math.floor(i / 4) / 4]; };
 
   // ---------- caixa, saco, filme ----------
-  const loteCaixa = V3.lote('caixa', V3.geoCaixa, V3.M.caixa);
+  const loteCaixa = V3.lote('caixa', V3.geoCaixa, V3.M.caixa, {longe: V3.geoCaixaLonge, matLonge: V3.M.caixaLonge, lim: leve ? 26 : 46});
   const rC = semente(41);
   V3.caixa = (x, y, z, w, h, d, o = {}) => loteCaixa.add(mtx(x, y + h / 2, z, o.ry || 0, w, h, d), null, V3.pele(o.tipo || 'parda', o.r || rC));
   const geoSaco = nome => {                                               // saco plástico cheio, com pregas; a etiqueta fica em cima
     const g = V3.modelo(nome).clone(), p = g.attributes.position, n = p.count, uv = new Float32Array(n * 2), c = new Float32Array(n * 3), a = g.attributes.ao; for (let i = 0; i < n; i++) { uv[i * 2] = p.getX(i) + 0.5; uv[i * 2 + 1] = 0.5 - p.getZ(i); const k = 0.42 + 0.58 * a.getX(i); c[i * 3] = k; c[i * 3 + 1] = k * (0.94 + 0.06 * k); c[i * 3 + 2] = k * 0.9; }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
   };
-  V3.geoSacoLonge = geoSaco(leve ? 'sacoMini' : 'sacoLeve'); V3.geoSaco = geoSaco(leve ? 'sacoLeve' : 'saco');
+  V3.geoSacoLonge = geoSaco(leve ? 'sacoMini' : 'sacoLeve'); V3.geoSacoErmo = geoSaco('sacoMini'); V3.geoSaco = geoSaco(leve ? 'sacoLeve' : 'saco');
   V3.M.saco = V3.mat('#ffffff', {vertexColors: true, roughness: 0.3, envMapIntensity: 1, map: V3.tela(256, 256, (g, w) => {
     g.fillStyle = '#f2c018'; g.fillRect(0, 0, w, w); const q = semente(9); for (let i = 0; i < 60; i++) { g.strokeStyle = q() < 0.5 ? 'rgba(255,240,150,.18)' : 'rgba(150,96,0,.12)'; g.lineWidth = 1 + q() * 5; g.beginPath(); const x = q() * w, y = q() * w; g.moveTo(x, y); g.quadraticCurveTo(x + (q() - 0.5) * 90, y + (q() - 0.5) * 90, x + (q() - 0.5) * 150, y + (q() - 0.5) * 150); g.stroke(); }
     g.fillStyle = 'rgba(90,60,0,.25)'; g.fillRect(w * 0.315, w * 0.39, w * 0.38, w * 0.24); g.fillStyle = '#fbfaf5'; g.fillRect(w * 0.31, w * 0.38, w * 0.38, w * 0.24); g.fillStyle = '#17191e'; g.fillRect(w * 0.33, w * 0.4, w * 0.2, w * 0.03); for (let i = 0; i < 3; i++) g.fillRect(w * 0.33, w * (0.45 + i * 0.02), w * (0.12 + i * 0.03), 2); for (let x = 0.33; x < 0.66; x += 0.014) g.fillRect(w * x, w * 0.53, w * (0.004 + q() * 0.006), w * 0.065); g.fillRect(w * 0.58, w * 0.4, w * 0.09, w * 0.09);
@@ -209,11 +209,11 @@ V3.modulo('caixas', V3 => {
 
   // ---------- tambor azul, latas de tinta, pneus, rolo de plástico ----------
   const sg = leve ? 16 : 26;
-  const loteTambor = V3.lote('tambor', junta([torno([[0, 0.02], [0.4, 0.02], [0.44, 0], [0.465, 0.03], [0.47, 0.08], [0.468, 0.4], [0.488, 0.43], [0.488, 0.47], [0.468, 0.5], [0.468, 0.9], [0.488, 0.93], [0.488, 0.97], [0.468, 1.0], [0.465, 1.3], [0.478, 1.33], [0.478, 1.38], [0.45, 1.42], [0.41, 1.42], [0.4, 1.385], [0, 1.385]], sg), torno([[0, 1.385], [0.075, 1.385], [0.075, 1.425], [0.05, 1.44], [0, 1.44]], 12).translate(0.24, 0, 0), torno([[0, 1.385], [0.05, 1.385], [0.05, 1.42], [0, 1.43]], 10).translate(-0.26, 0, 0.05)]), V3.mat('#0d4a96', {roughness: 0.36, envMapIntensity: 1}));
+  const loteTambor = V3.lote('tambor', junta([torno([[0, 0.02], [0.4, 0.02], [0.44, 0], [0.465, 0.03], [0.47, 0.08], [0.468, 0.4], [0.488, 0.43], [0.488, 0.47], [0.468, 0.5], [0.468, 0.9], [0.488, 0.93], [0.488, 0.97], [0.468, 1.0], [0.465, 1.3], [0.478, 1.33], [0.478, 1.38], [0.45, 1.42], [0.41, 1.42], [0.4, 1.385], [0, 1.385]], sg), torno([[0, 1.385], [0.075, 1.385], [0.075, 1.425], [0.05, 1.44], [0, 1.44]], 12).translate(0.24, 0, 0), torno([[0, 1.385], [0.05, 1.385], [0.05, 1.42], [0, 1.43]], 10).translate(-0.26, 0, 0.05)]), V3.mat('#0d4a96', {roughness: 0.36, envMapIntensity: 1}), {longe: torno([[0, 0.02], [0.44, 0], [0.468, 0.08], [0.488, 0.45], [0.468, 0.5], [0.468, 0.9], [0.488, 0.95], [0.468, 1], [0.478, 1.36], [0.43, 1.42], [0.4, 1.385], [0, 1.385]], leve ? 12 : 16)});
   V3.tambor = (x, y, z, s = 1) => loteTambor.add(mtx(x, y, z, rC() * 6, s, s, s));
   const sl = leve ? 14 : 22, lataCorpo = V3.lote('lata', torno([[0, 0.01], [0.25, 0.01], [0.27, 0], [0.292, 0.012], [0.292, 0.035], [0.28, 0.05], [0.28, 0.6], [0.292, 0.615], [0.296, 0.64], [0.285, 0.665], [0.262, 0.665], [0.255, 0.64], [0, 0.64]], sl), V3.mat('#e9ebef', {roughness: 0.32, metalness: 0.55, envMapIntensity: 1.1}), {longe: torno([[0, 0.01], [0.285, 0], [0.281, 0.06], [0.281, 0.6], [0.295, 0.63], [0.262, 0.665], [0, 0.64]], 12)});
   const lataCor = V3.lote('lata-cor', V3.geoDe(o => { o.geo(torno([[0.2815, 0.085], [0.2835, 0.09], [0.2835, 0.565], [0.2815, 0.57]], sl), '#ffffff', mtx(0, 0, 0)); o.geo(torno([[0, 0.655], [0.2, 0.655], [0.215, 0.668], [0.24, 0.668], [0.248, 0.65]], sl), '#ffffff', mtx(0, 0, 0)); }), M.lustro, {longe: V3.geoDe(o => { o.geo(torno([[0.2835, 0.09], [0.2835, 0.565]], 12), '#ffffff', mtx(0, 0, 0)); o.geo(torno([[0, 0.655], [0.215, 0.668], [0.248, 0.65]], 12), '#ffffff', mtx(0, 0, 0)); })});
-  const lataFaixa = V3.lote('lata-faixa', torno([[0.284, 0.25], [0.2855, 0.255], [0.2855, 0.43], [0.284, 0.435]], sl), V3.mat('#f7f8fa', {roughness: 0.5}), {sombra: false});
+  const lataFaixa = V3.lote('lata-faixa', torno([[0.284, 0.25], [0.2855, 0.255], [0.2855, 0.43], [0.284, 0.435]], sl), V3.mat('#f7f8fa', {roughness: 0.5}), {sombra: false, longe: torno([[0.2855, 0.253], [0.2855, 0.432]], 12)});
   const alca = V3.lote('lata-alca', new THREE.TorusGeometry(0.235, 0.012, 5, 12, Math.PI), V3.mat('#8a9099', {metalness: 0.8, roughness: 0.35}), {sombra: false, longe: new THREE.TorusGeometry(0.235, 0.012, 3, 6, Math.PI)});
   V3.CORES_TINTA = ['#c4141f', '#0f7d43', '#1156bd', '#5e35a5', '#e2b110', '#e67b12', '#474c57'];
   V3.lata = (x, y, z, cor) => { const a = rC() * 6; lataCorpo.add(mtx(x, y, z, a)); lataCor.add(mtx(x, y, z, a), cor); lataFaixa.add(mtx(x, y, z, a)); alca.add(mtx(x, y + 0.6, z, a, 1.2, 1, 1, 1.15)); };
@@ -222,9 +222,9 @@ V3.modulo('caixas', V3 => {
     if (!leve) for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; for (const s of [-1, 1]) o.cubo('#1d1f24', Math.cos(a + s * 0.06) * 0.652, 0.2 + s * 0.095, Math.sin(a + s * 0.06) * 0.652, 0.026, 0.075, 0.1, {ry: -a, b: 0.008}); }
   });
   const geoPneuLonge = V3.geoDe(o => o.geo(torno(leve ? [[0.36, 0.1], [0.47, 0.012], [0.61, 0.03], [0.662, 0.2], [0.61, 0.37], [0.47, 0.388], [0.36, 0.3]] : [[0.37, 0.075], [0.47, 0.012], [0.6, 0.026], [0.65, 0.1], [0.662, 0.2], [0.65, 0.3], [0.6, 0.374], [0.47, 0.388], [0.37, 0.325], [0.348, 0.2], [0.37, 0.075]], leve ? 18 : 24), '#24262c', mtx(0, 0, 0)));
-  const lotePneu = V3.lote('pneu', geoPneu, V3.mat('#ffffff', {vertexColors: true, roughness: 0.66, envMapIntensity: 0.9}), {longe: geoPneuLonge});
+  const lotePneu = V3.lote('pneu', geoPneu, V3.mat('#ffffff', {vertexColors: true, roughness: 0.66, envMapIntensity: 0.9}), {longe: geoPneuLonge, ermo: V3.geoDe(o => o.geo(torno([[0.36, 0.08], [0.47, 0.012], [0.625, 0.05], [0.662, 0.2], [0.625, 0.35], [0.47, 0.388], [0.36, 0.32], [0.36, 0.08]], 12), '#24262c', mtx(0, 0, 0)))});
   V3.pneu = (x, y, z, s = 1) => lotePneu.add(mtx(x, y, z, rC() * 6, s, s, s));
-  const loteRolo = V3.lote('rolo', V3.geoDe(o => { const p = [[0.13, -0.498], [0.44, -0.498], [0.475, -0.492]]; for (let i = 0; i < 9; i++) { const y = -0.48 + i * 0.12; p.push([0.496, y + 0.008], [0.5, y + 0.06], [0.494, y + 0.112]); } p.push([0.475, 0.492], [0.44, 0.498], [0.13, 0.498]); o.geo(torno(p, leve ? 18 : 28), '#dfebf6', mtx(0, 0, 0, 0, 1, 1, 1, 0, Math.PI / 2)); o.cil('#c8a77c', 0, 0, 0, 0.13, 1.02, {eixo: 'x', seg: 16}); o.cil('#3c2c1a', 0, 0, 0, 0.1, 1.024, {eixo: 'x', seg: 14, b: 0.002}); }), V3.mat('#ffffff', {vertexColors: true, roughness: 0.16, envMapIntensity: 1.4}));
+  const loteRolo = V3.lote('rolo', V3.geoDe(o => { const p = [[0.13, -0.498], [0.44, -0.498], [0.475, -0.492]]; for (let i = 0; i < 9; i++) { const y = -0.48 + i * 0.12; p.push([0.496, y + 0.008], [0.5, y + 0.06], [0.494, y + 0.112]); } p.push([0.475, 0.492], [0.44, 0.498], [0.13, 0.498]); o.geo(torno(p, leve ? 18 : 28), '#dfebf6', mtx(0, 0, 0, 0, 1, 1, 1, 0, Math.PI / 2)); o.cil('#c8a77c', 0, 0, 0, 0.13, 1.02, {eixo: 'x', seg: 16}); o.cil('#3c2c1a', 0, 0, 0, 0.1, 1.024, {eixo: 'x', seg: 14, b: 0.002}); }), V3.mat('#ffffff', {vertexColors: true, roughness: 0.16, envMapIntensity: 1.4}), {longe: V3.geoDe(o => { o.geo(torno([[0.13, -0.498], [0.44, -0.498], [0.495, -0.48], [0.498, 0], [0.495, 0.48], [0.44, 0.498], [0.13, 0.498]], 14), '#dfebf6', mtx(0, 0, 0, 0, 1, 1, 1, 0, Math.PI / 2)); o.cil('#c8a77c', 0, 0, 0, 0.13, 1.02, {eixo: 'x', seg: 8}); })});
   V3.rolo = (x, y, z, comp, r = 0.42, ry = 0) => loteRolo.add(mtx(x, y + r, z, ry, comp, r * 2, r * 2));
 
   // Pilha de caixas arqueadas num palete (as grandes da Área BIG) e pilha sob filme (flow)

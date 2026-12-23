@@ -91,7 +91,7 @@ V3.modulo('cenas', V3 => {
     /** Volta andando para o lugar e a pose de quem mora no galpão. */
     async volta(pts = [], o) { const l = this.p.casa; await this.anda([...pts, [l.x, l.z]], o); await this.vira(l.ry); await this.pose(l.pose, 0.4); }
     async entraPor(nome, pts = [], o) {
-      const q = PASSAGENS[nome], p = this.p; p.some = p.espera = true; p.x = q.fora; p.z = q.pe; p.ry = -q.lado * Math.PI / 2; await this.c.quando(() => livre(q, p)).finally(() => { p.espera = false; }); p.some = false; await this.anda([[q.x - q.lado * 3, q.pe], ...pts], o);
+      const q = PASSAGENS[nome], p = this.p; p.some = p.espera = true; p.x = q.fora; p.z = q.pe; p.ry = -q.lado * Math.PI / 2; await this.c.quando(() => { if (!livre(q, p)) return false; p.some = p.espera = false; return true; }).catch(e => { p.espera = false; throw e; }); await this.anda([[q.x - q.lado * 3, q.pe], ...pts], o);
     }
     async saiPor(nome, pts = [], o) { const q = PASSAGENS[nome], p = this.p; await this.anda([...pts, [q.x - q.lado * 3, q.pe, () => livre(q, p)], [q.fora, q.pe]], o); this.sai(); }
     /** Vai embora sozinho, por este caminho e pela passagem, enquanto a cena segue ou já acabou. */
@@ -124,7 +124,7 @@ V3.modulo('cenas', V3 => {
     depoisDeTudo(f) { let c = this; while (c.pai) c = c.pai; c.depois(f); }
     traz(o) { V3.cena.add(o); this.depois(() => V3.cena.remove(o)); return o; }
     /** Acabou, mas ninguém some: a cena fica como está, com a pessoa ali, até alguém fechar. */
-    async ficar(a) { this.fica = true; const f = a.frente || {}; for (;;) await a.gesto('espera', {rua: f.alvo, ry: f.ry}); }
+    async ficar(a) { this.fica = true; for (;;) await a.gesto('espera', {rua: a.frente && a.frente.alvo}); }
     async tela(nome, o) { const t = V3.replica.abrir(nome, o); this.depois(() => t.fechar()); await this.quando(() => t.pronta() || t.falhou()); if (t.falhou()) t.fechar(); else t.comecar(); return t; }      // sem a página do sistema, a cena segue sem ela (ver cenas/replica.js)
     /** Um clarão que abre e apaga num ponto do galpão. */
     acende(o, tam) { const f = clarao(); let t = 0; f.position.set(o.x, o.y, o.z); f.renderOrder = 7; this.traz(f); this.tarefa(dt => { t = Math.min(1, t + dt / 0.55); f.scale.setScalar(tam * (0.25 + 0.75 * Math.sqrt(t))); f.material.opacity = 0.95 * (1 - t) ** 1.4; return t >= 1; }).then(() => V3.cena.remove(f), () => {}); }
@@ -169,7 +169,7 @@ V3.modulo('cenas', V3 => {
     lista: cenas, diario: [],                                          // diario: os passos que já aconteceram (o teste confere)
     tocar(nome, dados, o = {}) {                                       // promessa (true = foi até o fim), ou null quando a cena não está pronta, não pode agora ou o aparelho pede pouco movimento
       const d = cenas.get(nome); if (!d || V3.calmo || (!d.pronta && !o.ensaio) || (d.pode && !d.pode())) return null;
-      const ja = [...rodadas].find(c => c.nome === nome); if (ja) return ja.fim; for (const c of [...rodadas]) if (c.principal) c.limpar();      // uma cena com câmera de cada vez
+      const ja = [...rodadas].find(c => c.nome === nome); if (ja && !ja.fica) return ja.fim; for (const c of [...rodadas]) if (c.principal) c.limpar();      // uma cena com câmera de cada vez
       const c = rodar(nome, dados, Object.assign({camera: true}, o)); let t = 0; c.principal = true;
       c.tarefa(dt => !c.fica && (t += dt) > (d.limite || 150)).then(() => c.limpar(), () => {}); return c.fim;      // nenhuma cena prende a tela: se passar do limite, em segundos, ela se desfaz
     },
@@ -177,6 +177,7 @@ V3.modulo('cenas', V3 => {
     abrir(nome) { const c = new Rodada(nome, {}); rodadas.add(c); return c; },
     parar(nome) { for (const c of [...rodadas]) if (!nome || c.nome === nome) c.limpar(); },
     tocando: nome => [...rodadas].some(c => c.nome === nome),
+    ocupado: () => { for (const c of rodadas) if (!c.sempre && !c.fica) return true; return false; },      // alguma cena andando, fora as que rodam sempre e as que já acabaram e esperam o Fechar
     soltarCamera() { for (const c of rodadas) { c.comCamera = false; c.alvo = null; } },      // quem está olhando mexeu na câmera: ela é dele
   };
   let comecou = false;

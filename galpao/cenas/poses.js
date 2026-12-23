@@ -26,8 +26,8 @@ V3.modulo('poses', V3 => {
     const estica = Math.max(0, Math.hypot(O.x + 0.42, O.y - 3.42, O.z - 0.06) - 0.85); return V3.pose(base, {pega: {E: Object.assign(V3.maoNoObjeto('coletor', m), {abre: 1.1})}, t: 5 + estica * 22, k: 20, cE: [10, 9], cD: [-8, 6]});
   };
 
-  // quem leva uma gaiola: o corpo inclinado e as mãos na altura do tubo de cima, com os cotovelos juntos, já antes de segurar
-  const noTubo = l => Object.assign(mao(l * 0.34, 2.84, 0.86, [-l * 0.08, 0.36, 0.93], [0, -0.93, 0.36], 0.042, 0.5, 0), {abre: 0.4, asa: 0.9}); pose('leva', 'parado', {D: noTubo(1), E: noTubo(-1)}, {luva: true, cE: [0, 0], cD: [0, 0], t: 9, k: -5, pesa: 0});
+  // quem leva uma gaiola: o corpo inclinado e as mãos na altura do tubo de cima, com os cotovelos para baixo, junto do corpo, já antes de segurar
+  const noTubo = l => Object.assign(mao(l * 0.34, 2.84, 0.86, [-l * 0.08, 0.14, 0.99], [0, -0.99, 0.14], 0.042, 0.5, 0), {abre: 0.28}); pose('leva', 'parado', {D: noTubo(1), E: noTubo(-1)}, {luva: true, cE: [0, 0], cD: [0, 0], t: 9, k: -5, pesa: 0});
 
   // conversa, bancada e recebimento
   pose('explica', 'parado', {D: mao(0.42, 2.86, 0.86, [0.1, 0.25, 0.96], [-0.25, 0.95, -0.15], 0, 0.15, 0.05), E: mao(-0.34, 2.72, 0.8, [0.1, 0.2, 0.97], [0.3, 0.92, -0.2], 0, 0.2, 0.05)}, {k: 4});
@@ -57,10 +57,10 @@ V3.modulo('poses', V3 => {
       await a.pose('ergueSaida', 0.28, {antes: 0.1, depois: 0.15}); a.mira(null, 0.26); await a.pose('saida', 0.32, {antes: 0.05, depois: 0.4});
     },
     /** Quem espera o próximo bip: confere a prancheta, olha para a rua ou muda de lado, cada um no seu tempo. rua: para onde olhar ({x, y, z});
-     *  ry: o rumo de onde não se afasta muito; ate(): chegou serviço, larga a espera. */
-    async espera(a, {rua, ry, ate} = {}) {
+     *  ate(): chegou serviço, larga a espera. */
+    async espera(a, {rua, ate} = {}) {
       const c = a.c, p = a.p, q = c.acaso(0, 1); if (q < 0.4) { a.mira({get x() { return naPrancheta(p, 'x'); }, get y() { return naPrancheta(p, 'y') + 0.2; }, get z() { return naPrancheta(p, 'z'); }}, 0.35); await c.espera(c.acaso(0.7, 1.2), ate); }
-      else if (q < 0.8 && rua) { a.mira(rua, 0.4); await c.espera(c.acaso(0.6, 1.2), ate); } else await a.vira((ry === undefined ? p.ry : ry) + c.sorteia([-0.22, 0, 0.22]), 1.4);
+      else if (q < 0.8 && rua) { a.mira(rua, 0.4); await c.espera(c.acaso(0.6, 1.2), ate); } else await a.vira((a.frente ? a.frente.ry : p.ry) + (c.acaso(0, 1) < 0.5 ? -0.22 : 0.22), 1.4);
       a.mira(null, 0.4); await c.espera(c.acaso(0.4, 1), ate);
     },
   };
