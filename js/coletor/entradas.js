@@ -5,16 +5,21 @@
 // O leitor "digita" o QR e manda Enter (ou Tab). Sem Enter, uma pausa curta encerra a leitura.
 const wedge = $('#wedge');
 let wT = 0, keyTs = [];
-const algumaFolha = () => !$('#cfg').hidden || !$('#dig').hidden || !$('#rota').hidden;
+const algumaFolha = () => $('#tarde').hidden && (!$('#cfg').hidden || !$('#dig').hidden || !$('#rota').hidden);      // com o aviso da planilha por cima, o leitor volta para o coletor
 function focusWedge() { if (MODO !== 'leitor' || algumaFolha()) return; if (document.activeElement !== wedge) try { wedge.focus({preventScroll: true}); } catch (_) {} }
 function flushWedge() { clearTimeout(wT); const v = wedge.value; wedge.value = ''; const fast = keyTs.length >= 4 && (keyTs[keyTs.length - 1] - keyTs[0]) / (keyTs.length - 1) < 40; keyTs = []; if (v.trim().length >= 2) aoBipar(v, fast ? 'leitor-rapido' : 'leitor'); }
 wedge.addEventListener('keydown', e => { keyTs.push(performance.now()); if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); flushWedge(); } });
 wedge.addEventListener('input', () => { clearTimeout(wT); wT = setTimeout(flushWedge, 140); });
 let kbuf = '', kT = 0, kts = [];
-document.addEventListener('keydown', e => {
-  if (e.target === wedge || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || algumaFolha()) return;
-  if (e.key === 'Enter' || e.key === 'Tab') { if (kbuf.length >= 2) { e.preventDefault(); aoBipar(kbuf, kts.length >= 4 ? 'leitor-rapido' : 'leitor'); } kbuf = ''; kts = []; return; }
-  if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey) { const n = performance.now(); if (kts.length && n - kts[kts.length - 1] > 80) { kbuf = ''; kts = []; } kbuf += e.key; kts.push(n); clearTimeout(kT); kT = setTimeout(() => { if (kbuf.length >= 4 && kts.length >= 4) aoBipar(kbuf, 'leitor-rapido'); kbuf = ''; kts = []; }, 160); }
+document.addEventListener('keydown', e => {                // foco fora do campo do leitor: as teclas do bip são juntadas aqui
+  if (e.target === wedge || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const folha = algumaFolha();
+  const fim = min => { const v = kbuf; kbuf = ''; kts = []; if (v.length >= min && !folha) aoBipar(v, v.length >= 4 ? 'leitor-rapido' : 'leitor'); };
+  if (e.key === 'Enter' || e.key === 'Tab') { if (kbuf.length >= 2) e.preventDefault(); return fim(2); }      // o Enter do leitor nunca aperta um botão
+  if (!e.key || e.key.length !== 1 || e.ctrlKey || e.metaKey) return;
+  const n = performance.now();
+  if (kts.length && n - kts[kts.length - 1] > 80) { kbuf = ''; kts = []; }
+  kbuf += e.key; kts.push(n); clearTimeout(kT); kT = setTimeout(() => fim(4), 160);
 });
 document.addEventListener('pointerup', () => setTimeout(focusWedge, 30));
 // se outro app ou aviso do aparelho tirar o foco da página, o leitor só volta a escrever aqui depois de um toque na tela
@@ -56,9 +61,10 @@ async function camStart() {
   cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
 }
 function camStop() { cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; $('#view').classList.remove('cam'); $('#torch').hidden = true; }
+const lendo = () => (M.view === 'scan' || M.view === 'ok') && $('#rota').hidden && $('#tarde').hidden && !document.hidden;      // no resultado também: a próxima gaiola não espera
 async function loop(t) {
   raf = requestAnimationFrame(loop);
-  if (!stream || decoding || !scanning() || document.hidden || video.readyState < 2 || t - lastTry < 150) return;
+  if (!stream || decoding || !lendo() || video.readyState < 2 || t - lastTry < 120) return;
   lastTry = t; decoding = true;
   try { const raw = await decodificar(video, video.videoWidth, video.videoHeight); if (raw) aoBipar(raw, 'camera'); } catch (_) {} finally { decoding = false; }
 }

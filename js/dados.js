@@ -92,15 +92,33 @@
     for (var i = 0; i < cs.length; i++) if (daRota(cs[i], rotas)) return cs[i].vg;
     return 0;
   }
-  /** Antes de confirmar: a rota já chegou em outra vaga, ou a vaga já tem outra rota. Texto vazio quando está tudo certo. */
-  function avisoVaga(cages, rotas, vaga) {
-    var longe = [], outras = [];
+  /** As vagas onde as rotas da gaiola já chegaram hoje, da mais recente para a mais antiga: [{vg, r: a rota, n: quantas gaiolas}]. */
+  function vagasDaRota(cages, rotas) {
+    var vs = [];
     chegadas(cages).forEach(function (c) {
-      if (daRota(c, rotas)) { if (c.vg !== vaga && longe.indexOf(c.vg) < 0) longe.push(c.vg); }
+      if (!daRota(c, rotas)) return;
+      var v = vs.filter(function (x) { return x.vg === c.vg; })[0];
+      if (v) v.n++; else vs.push({vg: c.vg, r: window.rotulo(c.r), n: 1});
+    });
+    return vs;
+  }
+  /** A vaga que a gaiola já tem, sem perguntar: outra com as mesmas rotas (ou cada rota dela, sozinha) já chegou, e tudo na mesma
+   *  vaga. 0 quando é a primeira da rota, quando a rota está em mais de uma vaga ou quando só uma mista diferente chegou. */
+  function vagaCerta(cages, rotas) {
+    var cs = chegadas(cages).filter(function (c) { return daRota(c, rotas); }), v = cs.length ? cs[0].vg : 0;
+    if (cs.some(function (c) { return c.vg !== v; })) return 0;
+    var iguais = cs.some(function (c) { return c.r.length === rotas.length && c.r.every(function (x) { return rotas.indexOf(x) >= 0; }); });
+    return iguais || rotas.every(function (x) { return cs.some(function (c) { return c.r.length === 1 && c.r[0] === x; }); }) ? v : 0;
+  }
+  /** Antes de confirmar: a rota já chegou em outra vaga (e ainda não nesta), ou a vaga já tem outra rota. Texto vazio quando está tudo certo. */
+  function avisoVaga(cages, rotas, vaga) {
+    var longe = [], outras = [], aqui = false;
+    chegadas(cages).forEach(function (c) {
+      if (daRota(c, rotas)) { if (c.vg === vaga) aqui = true; else if (longe.indexOf(c.vg) < 0) longe.push(c.vg); }
       else if (c.vg === vaga) c.r.forEach(function (x) { if (outras.indexOf(x) < 0) outras.push(x); });
     });
     var t = [];
-    if (longe.length) t.push(rotas.join(' · ') + ' já chegou na vaga ' + longe.sort(function (a, b) { return a - b; }).join(', ') + '.');
+    if (longe.length && !aqui) t.push(rotas.join(' · ') + ' já chegou na vaga ' + longe.sort(function (a, b) { return a - b; }).join(', ') + '.');
     if (outras.length) t.push('A vaga ' + vaga + ' já tem ' + outras.join(' · ') + '.');
     return t.join(' ');
   }
@@ -133,6 +151,8 @@
   window.CORREDORES = CORREDORES;
   window.corredorDa = corredorDa;
   window.vagaSugerida = vagaSugerida;
+  window.vagasDaRota = vagasDaRota;
+  window.vagaCerta = vagaCerta;
   window.avisoVaga = avisoVaga;
   window.saidaDe = saidaDe;
   window.faltamNaRua = faltamNaRua;

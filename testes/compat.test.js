@@ -53,7 +53,7 @@ for (const p of DE_APARELHO) {
 
 // ---------- JavaScript dos aparelhos ----------
 const JS_APARELHO = [...new Set([].concat(...DE_APARELHO.filter(p => fs.existsSync(path.join(RAIZ, p))).map(scriptsDe), 'lib/jsQR.js'))];
-const JS_ES5 = [...new Set(['js/aparelho.js', 'js/config.js', 'js/api.js', 'js/dados.js', 'js/etiqueta.js'].concat(fs.existsSync(path.join(RAIZ, 'teste/index.html')) ? scriptsDe('teste/index.html') : []))];
+const JS_ES5 = [...new Set(['js/aparelho.js', 'js/config.js', 'js/api.js', 'js/dados.js', 'js/etiqueta.js', 'js/previsao.js'].concat(fs.existsSync(path.join(RAIZ, 'teste/index.html')) ? scriptsDe('teste/index.html') : []))];
 const BIN = path.join(__dirname, 'node_modules', '.bin', 'es-check');
 function esCheck(args) {
   const r = spawnSync(BIN, args, {cwd: RAIZ, encoding: 'utf8'});
@@ -141,6 +141,7 @@ const IGNORADOS = [
 async function stylelintar() {
   const stylelint = (await import('stylelint')).default;
   const res = await stylelint.lint({
+    configBasedir: __dirname,
     files: CSS_APARELHO.map(f => path.join(RAIZ, f)),
     config: {plugins: ['stylelint-no-unsupported-browser-features'],
              rules: {'plugin/no-unsupported-browser-features': [true, {browsers: ['Chrome >= 55'], ignore: IGNORADOS, severity: 'error'}]}},

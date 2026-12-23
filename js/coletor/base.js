@@ -1,6 +1,6 @@
 // Coletor · base: utilidades, ícones, ilustrações, preferências do aparelho, som e aviso rápido.
 // Os arquivos do coletor são scripts comuns (sem módulos) e dividem os mesmos nomes, nesta ordem:
-// base → rede → fluxo → gaiola → lista → entradas → ajustes. Feito para Chrome 55 (coletores Zebra e Honeywell antigos).
+// base → rede → fila → fluxo → gaiola → lista → entradas → ajustes. Feito para Chrome 55 (coletores Zebra e Honeywell antigos).
 'use strict';
 const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -36,9 +36,6 @@ const ART = {
   rua: () => `<svg viewBox="0 0 240 230" aria-hidden="true"><rect x="40" y="6" width="160" height="214" rx="12" fill="#fff"/><rect x="40" y="6" width="160" height="48" rx="12" fill="#2D3277"/><rect x="40" y="40" width="160" height="14" fill="#2D3277"/><rect x="40" y="54" width="160" height="6" fill="#FFE600"/><text x="62" y="40" fill="#fff" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="18" letter-spacing="2">RUA</text><text x="168" y="44" fill="#fff" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="34" text-anchor="middle">?</text>${fakeQR(66, 76, 108, 23)}<text x="120" y="206" fill="#2D3277" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="15" text-anchor="middle">SR1-3-1-…</text></svg>`
 };
 
-/** Onde a gaiola está, do jeito que o script escreve. */
-const onde = c => !c.side ? 'Sem stage' : c.area === 's' ? (c.side === 'A' ? `Área de sombras · Lado A (rua ${c.rua})` : `Sombra da rua ${c.rua} · Lado ${c.side}`) : c.area === 'i' ? `Ilhota da rua ${c.rua} · Lado ${c.side}` : `Rua ${c.rua} · Lado ${c.side}`;
-
 // ---------- aparelho, preferências ----------
 let DEV = ls.get('vol-dev', null); if (!DEV) { DEV = Math.random().toString(36).slice(2, 8).toUpperCase(); ls.set('vol-dev', DEV); }
 let NOME = ls.get('vol-nome', (IS_COLETOR ? 'Coletor ' : 'Celular ') + DEV.slice(0, 4));
@@ -59,5 +56,21 @@ function beep(kind) {
     o.frequency.setValueAtTime(kind === 'bad' ? 180 : kind === 'ok' ? 2400 : 1700, t); if (kind === 'ok') o.frequency.setValueAtTime(3000, t + .07);
     o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(.04, t); g.gain.exponentialRampToValueAtTime(.0001, t + (kind === 'bad' ? .3 : .14)); o.start(t); o.stop(t + .32); } catch (_) {}
 }
+
+// ---------- toque duplo ----------
+// A tela responde na hora, e o segundo toque de um toque duplo cairia no botão novo que abriu no mesmo lugar (Desfazer, Outra
+// vaga, Cancelar). Ele não conta quando vem logo em seguida, no mesmo ponto, e o botão do primeiro toque já não está mais ali.
+// Nenhum outro toque espera.
+const TOQUE = {ate: 0, x: 0, y: 0, b: null};
+document.addEventListener('click', e => {
+  if (!e.detail) return;                                  // pelo teclado ou pelo próprio código: não é toque
+  const perto = Math.abs(e.clientX - TOQUE.x) < 36 && Math.abs(e.clientY - TOQUE.y) < 36;
+  if (TOQUE.b && perto && e.timeStamp < TOQUE.ate && !TOQUE.b.contains(document.elementFromPoint(TOQUE.x, TOQUE.y))) {
+    TOQUE.ate = e.timeStamp + 400; e.preventDefault(); e.stopPropagation(); return;
+  }
+  TOQUE.x = e.clientX; TOQUE.y = e.clientY; TOQUE.b = e.target.closest('button,input,label,.sheet'); TOQUE.ate = Infinity;
+  requestAnimationFrame(() => setTimeout(() => { TOQUE.ate = performance.now() + 400; }));      // conta de quando a tela nova apareceu
+}, true);
+
 let tt = 0;
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3200); }
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2800); }

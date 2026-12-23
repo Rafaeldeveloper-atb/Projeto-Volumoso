@@ -45,25 +45,30 @@ $('#alerta').addEventListener('click', e => {
 // ---------- gravar sem esperar: o painel mostra na hora e o script confirma por trás ----------
 // As gravações vão uma de cada vez, na ordem. Enquanto alguma está no caminho, a consulta de 2 s espera, e o que o painel
 // já mostrou ("previsões") é refeito em cima de cada resposta do script, para o mapa não piscar.
+// t0: o dia da tela em que a pessoa tocou. Se outro computador já começou um novo dia, o script não aceita: não mexe no dia novo.
 let gravando = 0, filaGravar = Promise.resolve();
 const previsoes = new Set();
 function gravar(pedidos, prever) {
+  const dia = S ? S.ini : 0;
   gravando++;
   if (prever) { previsoes.add(prever); prever(); }
   const feito = filaGravar.then(async () => {
     let r = null;
-    for (const [acao, dados] of pedidos) { r = await api(acao, Object.assign({comEstado: true}, dados)); if (!r || r.status !== 'ok') break; }
+    for (const [acao, dados] of pedidos) { r = await api(acao, Object.assign({comEstado: true, t0: dia || ''}, dados)); if (!r || r.status !== 'ok') break; }
     return r;
   });
   filaGravar = feito;
-  return feito.then(r => {
+  return feito.then(async r => {
+    await soltar();
     gravando--; if (prever) previsoes.delete(prever);
-    if (r && r.estado) aplicarEstado(r.estado); else S.seq = -1;   // sem resposta: a próxima consulta traz o dia inteiro de novo
+    if (r && r.estado) (mudouDia(r.estado) ? recomecarDia : aplicarEstado)(r.estado); else S.seq = -1;   // sem resposta: a próxima consulta traz o dia inteiro de novo
     for (const f of previsoes) f();
     if (!gravando) agendar(0);
     return r;
   });
 }
+/** O script não aceitou: diz por quê. */
+function recusado(r) { toast(r.motivo === 'outro-dia' ? 'Novo dia: mapa limpo. O que você tocou era do dia que acabou e ficou fora.' : r.msg, '', null, true); }
 /** Aviso de uma gravação: sai na hora com o que o painel já sabe e troca pelo texto do script quando ele responde. */
 function aviso(msg) {
   const a = {msg, evento: 0, pend: null};
@@ -77,26 +82,11 @@ function aviso(msg) {
 }
 
 // O motor do script decide fileira, ilhota ou sombra. Para não esperar a resposta, o painel prevê com a mesma regra
-// (motorStage em servidor/Codigo.gs) e já mostra a gaiola; a resposta do script confirma ou corrige o lugar.
-const FILL_R = [8, 7, 6, 5, 4, 3, 2, 1, 0, 17, 16, 15, 14, 13, 12, 11, 10, 9], FILL_I = [4, 3, 2, 1, 0];
-/** Onde a gaiola vai cair: {area, pos, prev}. null quando o script vai perguntar antes (rota ou letra em outra rua). */
-function preverStage(codes, z, confirmado) {
-  const arm = S.cages.filter(c => c.st === 'arm'), fam = arm.filter(c => c.side === z.side && c.rua === z.rua);
-  const tem = c => c.r.some(x => codes.indexOf(x) >= 0), letra = codes[0].replace(/\d+$/, ''), temLetra = c => c.r.some(x => x.replace(/\d+$/, '') === letra);
-  if (!confirmado && arm.some(c => tem(c) && fam.indexOf(c) < 0)) return null;
-  if (!confirmado && !arm.some(tem) && !fam.some(temLetra) && arm.some(temLetra)) return null;
-  const sombra = () => { let p = 0; while (fam.some(c => c.area === 's' && c.pos === p)) p++; return p; };
-  const livre = (area, ordem) => ordem.find(p => !fam.some(c => c.area === area && c.pos === p));
-  const prev = fam.find(c => (c.area === 'r' || c.area === 'i') && tem(c));
-  if (prev) return {area: 's', pos: sombra(), prev};
-  const r = livre('r', FILL_R); if (r !== undefined) return {area: 'r', pos: r};
-  const i = livre('i', FILL_I); if (i !== undefined) return {area: 'i', pos: i};
-  return {area: 's', pos: sombra()};
-}
+// (js/previsao.js) e já mostra a gaiola; a resposta do script confirma ou corrige o lugar.
 async function stageAoVivo(codes, z, confirmar) {
   if (stageEnviando) return;                                     // Enter duas vezes não grava duas gaiolas
   const zona = qrDaRua(z.side, z.rua); if (!zona) { toast('Stage zone da rua não encontrado.', '', null, true); return; }
-  const raw = codes.join(' '), p = preverStage(codes, z, confirmar);
+  const raw = codes.join(' '), p = preverStage(S.cages, codes, {tipo: 'rua', lado: z.side, rua: z.rua}, confirmar);
   let temp = null, av = null;
   if (p) {                                                       // mostra na hora; a janela fecha já
     temp = {id: -Date.now(), r: codes, side: z.side, rua: z.rua, area: p.area, pos: p.pos, st: 'arm', t: Date.now() + DRIFT, ts: 0, tc: 0,
@@ -113,7 +103,7 @@ async function stageAoVivo(codes, z, confirmar) {
   if (temp && (!r || r.status !== 'ok')) S.cages = S.cages.filter(c => c !== temp);   // não gravou: a gaiola mostrada antes sai do mapa
   if (!r) { if (temp) { render(); syncSprites('anim'); } avisarFalha(); return; }
   if (r.status === 'confirmar') { render(); syncSprites('anim'); closeStage(); abrirAlerta(r, () => stageAoVivo(codes, z, true)); return; }
-  if (r.status !== 'ok') { render(); syncSprites('anim'); toast(r.msg, '', null, true); return; }
+  if (r.status !== 'ok') { render(); syncSprites('anim'); recusado(r); return; }
   const texto = r.detalhe ? `${r.msg} · ${r.detalhe}` : r.msg;
   if (av) { render(); if (av.visto) syncSprites('anim'); av.atualizar(texto, r.evento); return; }
   closeStage();
@@ -149,7 +139,7 @@ async function saidaAoVivo(cs, code) {
   const r = await pend;
   render(); syncSprites('anim'); redesenharFolhas();
   if (!r) { avisarFalha(); return; }
-  if (r.status !== 'ok') { toast(r.msg, '', null, true); return; }
+  if (r.status !== 'ok') { recusado(r); return; }
   if (cs.length === 1) av.atualizar(`${r.msg} · ${r.detalhe}`, r.evento);
 }
 // Chegada com a vaga escolhida na janela "Chegou". Pelo QR da gaiola quando ela tem um (vale também no script publicado
@@ -170,7 +160,7 @@ async function chegadaAoVivo(c0, vaga) {
   const r = await pend;
   render(); syncSprites('anim'); redesenharFolhas();
   if (!r) { avisarFalha(); return; }
-  if (r.status !== 'ok') { toast(r.msg, '', null, true); return; }
+  if (r.status !== 'ok') { recusado(r); return; }
   av.atualizar(`${r.msg} · ${r.detalhe}`, r.evento);
 }
 async function desfazerAoVivo(ev) {
@@ -178,7 +168,7 @@ async function desfazerAoVivo(ev) {
   const r = await gravar([['desfazer', {evento: ev}]]);
   render(); syncSprites('anim'); redesenharFolhas();
   if (!r) { avisarFalha(); return; }
-  toast(r.status === 'ok' ? 'Desfeito' : r.msg, '', null, r.status !== 'ok');
+  if (r.status === 'ok') toast('Desfeito'); else recusado(r);
 }
 
 // ================= área em construção (XPT, Big, Tintas e pneus) =================

@@ -39,4 +39,7 @@ function criarVideo(cenas) {
   return arq;
 }
 
-module.exports = {criarVideo, criarFoto};
+/** Opções do Chromium para ele usar o vídeo no lugar da câmera, sem perguntar. */
+const cameraFalsa = video => ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video}`];
+
+module.exports = {criarVideo, criarFoto, cameraFalsa};

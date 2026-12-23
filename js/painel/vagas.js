@@ -8,6 +8,10 @@ const todasGaiolas = () => S.cages.concat(SEM);
 const camPorId = id => todasGaiolas().find(c => c.id === id && c.st === 'cam');
 const lerLocal = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* navegador sem armazenamento: só não lembra */ } };
+/** O corredor da última chegada dada neste computador: a janela Chegou já abre nele. Vale só no dia em que foi usado. */
+const lembrarCorredor = i => gravarLocal('vol-corredor-painel', {i, ini: S.ini});
+const corredorLembrado = () => { const u = lerLocal('vol-corredor-painel', null); return u && u.ini === S.ini && CORREDORES[u.i] ? u.i : -1; };
+function esquecerCorredor() { try { localStorage.removeItem('vol-corredor-painel'); } catch (_) { /* navegador sem armazenamento */ } }
 /** vaga → as rotas que chegaram nela hoje */
 function rotasPorVaga() {
   const m = new Map();
@@ -17,8 +21,8 @@ function rotasPorVaga() {
 
 // ---------- Chegou: em qual vaga? ----------
 function abrirChegada(c, vaga = 0) {
-  const sug = vaga || vagaSugerida(todasGaiolas(), c.r), ult = lerLocal('vol-corredor-painel', -1);
-  CH = {id: c.id, r: c.r.slice(), corredor: sug ? corredorDa(sug) : ult >= 0 && ult < CORREDORES.length ? ult : -1, vaga: sug, sugerida: !vaga && !!sug};
+  const sug = vaga || vagaSugerida(todasGaiolas(), c.r);
+  CH = {id: c.id, r: c.r.slice(), corredor: sug ? corredorDa(sug) : corredorLembrado(), vaga: sug, sugerida: !vaga && !!sug};
   $('#cheg').hidden = false; chDesde = Date.now(); $('#chegB').classList.remove('quieto'); drawChegada();
   setTimeout(() => focarCh(CH && CH.vaga ? '[data-confirmar]' : CH && CH.corredor >= 0 ? '[data-vaga]' : '[data-corredor]'), 60);
 }
@@ -59,7 +63,7 @@ function escolherVaga(v) { CH.vaga = v; CH.corredor = corredorDa(v); CH.sugerida
 function confirmarChegada() {
   if (!CH || !CH.vaga) return;
   const c = camPorId(CH.id), vaga = CH.vaga;
-  gravarLocal('vol-corredor-painel', corredorDa(vaga));
+  lembrarCorredor(corredorDa(vaga));
   fecharChegada();
   if (!c) { toast('Essa gaiola já chegou.', '', null, true); return; }
   chegadaAoVivo(c, vaga);

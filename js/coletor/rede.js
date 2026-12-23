@@ -1,10 +1,10 @@
-// Coletor · rede: conversa com a planilha só por js/api.js; fila quando a rede cai; estado para as listas.
+// Coletor · rede: conversa com a planilha só por js/api.js; o selo da conexão, a lista do dia, o novo dia e a presença.
 'use strict';
-let FILA = ls.get('vol-fila', []), online = null, enviandoFila = false, parado = false;   // parado: desconectado (aqui ou pelo painel)
+let online = null, parado = false, ultimaFalha = null;   // parado: desconectado (aqui ou pelo painel)
 function setNet(s) {
-  online = s; const n = $('#net'), q = FILA.length;
+  online = s; const n = $('#net'), q = guardados(), m = FILA.length;
   n.className = 'net ' + (q ? 'fila' : s ? 'ok' : s === null ? '' : 'off');
-  $('#netT').textContent = q ? `${q} na fila` : s ? 'conectado' : s === null ? 'conectando…' : 'sem conexão';
+  $('#netT').textContent = q ? `${q} na fila` : s === null ? 'conectando…' : !s ? 'sem conexão' : m > 1 ? `salvando ${m}` : 'conectado';
 }
 /** Problema que não se resolve sozinho (chave, endereço do script, script fora do ar): fica à vista até a próxima resposta boa. */
 function mostrarAviso(e) {
@@ -12,85 +12,81 @@ function mostrarAviso(e) {
   $('#aviso').hidden = !fixo;
   if (fixo) $('#avisoT').textContent = e.message;
 }
-const LEITURAS = {estado: 1, rota: 1, gaiola: 1};
-async function api(acao, body, tries = 1) {
+async function api(acao, body) {
   // o painel mostra cada aparelho conectado: o nome, se é coletor (leitor de QR) ou celular, e o modo em que está
   const dados = Object.assign({dev: DEV, nome: NOME, nt: NT, origem: 'coletor', tipo: IS_COLETOR || MODO === 'leitor' ? 'coletor' : 'celular', modo: M.mode,
-    vis: document.hidden ? 0 : 1, fila: FILA.length}, body || {}), uid = dados.uid;
+    vis: document.hidden ? 0 : 1, fila: guardados()}, body || {}), uid = dados.uid;
   delete dados.uid;
   try {
-    const r = LEITURAS[acao] ? await API.consultar(acao, dados) : await API.gravar(acao, dados, uid);
-    setNet(true); mostrarAviso(null);
-    if (r && r.agora) DRIFT = r.agora - Date.now();
+    const r = acao === 'estado' ? await API.consultar(acao, dados) : await API.gravar(acao, dados, uid);
+    ultimaFalha = null; setNet(true); mostrarAviso(null);
+    if (r && (r.agora || acao === 'estado')) acertarHora(r.agora || Date.now());
     if (r && r.eu) nomeDoPainel(r.eu);
     return r;
   } catch (e) {
-    setNet(false); mostrarAviso(e);
+    ultimaFalha = e; setNet(false); mostrarAviso(e);
     if (e.tipo === 'limite' && !FILA.length) $('#netT').textContent = 'esperando vaga';   // 10 aparelhos já conectados
     if (e.tipo === 'desligado') desconectado('painel');                                 // o gestor desconectou este aparelho
-    if (tries > 1 && e.tipo !== 'chave' && e.tipo !== 'config' && e.tipo !== 'limite' && e.tipo !== 'desligado') { await new Promise(r => setTimeout(r, 900)); return api(acao, body, tries - 1); }
     throw e;
   }
 }
-/** Envia a fila, um bip por vez e nunca duas vezes ao mesmo tempo. O reenvio leva o mesmo uid: a planilha não duplica. */
-async function filaEnviar() {
-  if (enviandoFila || !FILA.length || parado) return;
-  enviandoFila = true;
-  const item = FILA[0];
-  try {
-    let r = await api(item.acao, item.body);
-    // bip guardado antes do QR da gaiola (saída pela placa, rota em dois lugares): sai a primeira gaiola da fila da rota
-    if (r && r.status === 'escolher' && r.opcoes && r.opcoes.length) r = await api(item.acao, Object.assign({}, item.body, {id: r.opcoes[0].id}));
-    // stage guardado que a planilha quer confirmar (letra em outra rua, sombra com vaga): a gaiola já está lá, fica registrada
-    if (r && r.status === 'confirmar' && item.acao === 'stage' && !item.body.confirmar) r = await api(item.acao, Object.assign({}, item.body, {confirmar: true}));
-    FILA = FILA.filter(x => x !== item); ls.set('vol-fila', FILA);
-    histMark(item.hid, r); if (r.status !== 'ok') toast(`Da fila: ${r.msg}`); setNet(true);
-    enviandoFila = false; filaEnviar();
-  } catch (_) { enviandoFila = false; setNet(false); }
-}
-setInterval(() => { if (FILA.length) filaEnviar(); }, 5000);
-addEventListener('online', filaEnviar);
 
-// ---------- estado da operação (para as listas de saída e chegada) ----------
-// Saída e Chegada consultam a cada 3 s (resposta mínima quando nada mudou); no Stage, um sinal de vida a cada 5 s.
+// ---------- a lista do dia: as gaiolas de todos os aparelhos, para as listas e para o resultado do bip aparecer na hora ----------
+// Saída e Chegada consultam a cada 3 s (resposta mínima quando nada mudou); no Stage, a cada 5 s.
 // Com a tela apagada ou outro app na frente, para de consultar e volta sozinho.
-let EST = null, DRIFT = 0, pollT = 0, pollBusy = false, pingT = Date.now();
-async function atualizar(forcar) {
-  if (pollBusy || parado) return; pollBusy = true;
-  try {
-    const r = await api('estado', {desde: forcar || !EST ? null : EST.seq});
-    if (r && !r.igual && Array.isArray(r.cages)) novoEstado(r);
-    else if (r && r.igual && EST) EST.devs = r.devs;
-  } catch (_) {} finally { pollBusy = false; }
+let EST = null, DRIFT = 0, HORA = 0, pollT = 0, pollP = null, pingT = Date.now();       // pollP: a consulta em andamento
+/** A hora que vale é a da planilha (o relógio do aparelho pode estar errado). O que foi bipado antes da primeira resposta é acertado aqui. */
+function acertarHora(agora) {
+  DRIFT = agora - Date.now();
+  if (HORA) return;
+  HORA = 1;
+  for (const x of FILA) if (!x.hora) { x.t0 += DRIFT; x.hora = 1; }
+  guardarFila();
+}
+function atualizar() {
+  if (parado) return Promise.resolve();
+  if (!pollP) pollP = api('estado', {desde: EST ? EST.seq : null}).then(r => {
+    if (!r.igual && Array.isArray(r.cages)) novoEstado(r);
+    filaEnviar();                                              // a rede respondeu: o que ficou guardado vai agora
+  }).catch(() => {}).then(() => { pollP = null; });
+  return pollP;
 }
 function agendar() {
   clearTimeout(pollT);
   if (document.hidden || parado) return;
-  const ms = M.mode === 'stage' ? 5000 : 3000;               // no Stage, um sinal de vida a cada 5 s: online no painel, novo dia e nome ao vivo
+  const ms = M.mode === 'stage' ? 5000 : 3000;
   pollT = setTimeout(async () => { if (M.mode !== 'stage' || Date.now() - pingT > 4500) { pingT = Date.now(); await atualizar(); } agendar(); }, ms);
 }
-function aplicarEstado(e) { if (e && Array.isArray(e.cages)) novoEstado(e); }
-// Corredor e vagas abertos: as rotas de cada vaga acompanham os outros aparelhos, redesenhando só o que mudou.
-// A tela do "chegou?" não muda com a consulta: um botão trocando debaixo do dedo gravaria sem querer.
 function novoEstado(e) {
-  EST = e; conferirDia(e); drawLista(); drawFaltam();
-  const v = M.view === 'corredor' ? viewCorredor : M.view === 'vaga' ? viewVaga : null;
-  if (v) { const h = v(); if (h !== M.telaChegada) $('#body').innerHTML = M.telaChegada = h; }
+  if (EST && e.seq < EST.seq && (e.ini || 0) < (EST.ini || 0)) return;       // resposta de antes do novo dia, que chegou atrasada
+  // saiu da planilha antes do último bip daqui ser gravado: chegou velha, a próxima consulta traz a certa
+  if (EST && e.seq < MEU.seq && e.dia === EST.dia && (e.ini || 0) === (EST.ini || 0) && Date.now() - MEU.t < 10000) return;
+  const jaTinha = !!EST;
+  EST = e; conferirDia(e, jaTinha); drawLista(); drawFaltam(); acompanhar();
 }
 
-// ---------- novo dia no painel: o coletor recomeça também (na hora, ou quando voltar a se conectar) ----------
-// Sai o que é de antes do dia começar: as últimas bipagens, a última saída e os bips guardados sem rede (não entram no dia novo).
-function conferirDia(e) {
+// ---------- novo dia no painel: o coletor recomeça do zero (na hora, ou quando voltar a se conectar) ----------
+// Sai tudo o que é de antes do dia começar: a tela e as janelas que estavam abertas, as últimas bipagens, a última saída, o último
+// corredor usado, o lado escolhido na lista e os bips guardados sem rede (não entram no dia novo).
+let DIA = ls.get('vol-dia', 0);                          // a hora em que o dia de agora começou (vem da planilha)
+function conferirDia(e, jaTinha) {                       // jaTinha: já havia uma lista do dia na tela (conta no primeiro novo dia da planilha)
   const nd = (e.ev || []).filter(x => x.tipo === 'novo-dia').pop();      // script antigo, sem "ini": o aviso de novo dia nos eventos
   const ini = e.ini || (nd ? nd.t : 0);
-  if (!ini) return;
-  const h0 = HIST.length, f0 = FILA.length, s0 = !!SAIDA;
+  if (!ini || ini === DIA) return;
+  const virou = DIA > 0 || jaTinha, tinha = HIST.length + (SAIDA ? 1 : 0), f0 = FILA.length;
+  DIA = ini; ls.set('vol-dia', DIA);
   HIST = HIST.filter(h => h.t + DRIFT >= ini);
-  FILA = FILA.filter(x => !(x.body && x.body.t0 < ini));
+  FILA = FILA.filter(x => !(x.t0 < ini));
   if (SAIDA && !(SAIDA.t >= ini)) SAIDA = null;
   const fora = f0 - FILA.length;
-  if (HIST.length === h0 && !fora && s0 === !!SAIDA) return;
-  ls.set('vol-hist', HIST); ls.set('vol-fila', FILA); ls.set('vol-saida', SAIDA);
+  if (!virou && !fora && tinha === HIST.length + (SAIDA ? 1 : 0)) return;   // aparelho novo: não tem nada de antes
+  ls.set('vol-hist', HIST); ls.set('vol-saida', SAIDA); guardarFila();
+  cool.clear(); placa = lido = {raw: '', t: 0}; ULT = null; RECUSAS = [];
+  PREF.lado = 'B'; ls.set('vol-pref', PREF);
+  if (!$('#cfg').hidden) fecharCfg();
+  $('#dig').hidden = true;
+  if (!$('#tarde').hidden) avisarTarde();                // fecha (ou fica só com a pergunta de um bip que já é do dia novo)
+  if (!(M.g && M.g.t + DRIFT >= ini)) reset();
   drawHist(); setNet(online);
   toast('Novo dia: o coletor recomeçou.' + (fora ? ` ${fora} ${fora === 1 ? 'bip guardado de antes ficou' : 'bips guardados de antes ficaram'} fora.` : ''));
 }
@@ -100,7 +96,9 @@ function conferirDia(e) {
 // O aviso sai sem esperar resposta, porque a página pode estar fechando.
 function presenca(ev) { API.avisar('presenca', {dev: DEV, origem: 'coletor', ev}); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && !parado) presenca('fora'); });
-addEventListener('pagehide', e => { if (!parado) presenca(e.persisted ? 'fora' : 'sair'); });
+let saindo = false;                                      // a página está fechando (ou recarregando)
+addEventListener('pagehide', e => { saindo = true; if (!parado) presenca(e.persisted ? 'fora' : 'sair'); });
+addEventListener('pageshow', () => { saindo = false; });
 /** O painel renomeou este aparelho: o nome novo vale aqui também (vale o nome mais recente). */
 function nomeDoPainel(eu) {
   if (!eu.n || eu.n === NOME || !(eu.nt > NT)) return;

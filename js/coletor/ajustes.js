@@ -1,4 +1,4 @@
-// Coletor · ajustes, detalhes de um bip, desfazer e a partida da tela.
+// Coletor · ajustes, detalhes de um bip, desconectar e a partida da tela.
 'use strict';
 function abrirCfg() {
   const ultimo = HIST[0];
@@ -10,7 +10,7 @@ function abrirCfg() {
     ${ultimo && ultimo.raw ? `<label>Conteúdo bruto do último QR de gaiola<pre>${esc(ultimo.raw)}</pre></label>` : ''}
     <small>Dia ${esc(EST && EST.dia ? EST.dia.split('-').reverse().join('/') : '—')} · versão ${esc((EST && EST.versao) || '—')}</small>
     <button type="button" class="big n desc" data-desc>Desconectar este aparelho</button>`;
-  $('#cfg').hidden = false;
+  $('#cfg').dataset.h = ''; $('#cfg').hidden = false;
 }
 function fecharCfg() {
   const n = $('#cfgNome'), novo = n ? n.value.replace(/\s+/g, ' ').trim().slice(0, 30) : '';
@@ -28,16 +28,11 @@ function abrirDetalhe(h) {
     <p class="dmsg">${esc(h.msg || '')}</p>
     <small>${new Date(h.t).toLocaleString('pt-BR')}</small>
     ${h.raw ? `<label>QR da gaiola (bruto)<pre>${esc(h.raw)}</pre></label>` : ''}${h.zona ? `<label>QR do stage zone (bruto)<pre>${esc(h.zona)}</pre></label>` : ''}
-    ${h.evento && ['stage', 'saida', 'chegada'].includes(h.st) && Date.now() - h.t < 10 * 60e3 ? `<button type="button" class="big n" data-undo="${h.evento}">Desfazer</button>` : ''}`;
-  $('#cfg').hidden = false;
+    ${h.st !== 'w' && (h.st === 'fila' || Date.now() - h.t < 10 * 60e3) ? `${h.kind === 'chegada' ? `<button type="button" class="big n" data-outra="${h.id}">Outra vaga</button>` : ''}<button type="button" class="big n" data-undo="${h.id}">Desfazer</button>` : ''}`;
+  $('#cfg').dataset.h = h.id; $('#cfg').hidden = false;
 }
-async function desfazer(ev) {
-  if (!ev) return;
-  try { const r = await api('desfazer', {evento: ev, comEstado: M.mode !== 'stage'}); toast(r.msg); if (r.estado) aplicarEstado(r.estado);
-    if (r.status === 'ok') { const h = HIST.find(x => x.evento === ev); if (h) { h.st = 'w'; h.msg = 'desfeito'; ls.set('vol-hist', HIST); drawHist(); } } }
-  catch (e) { toast(e && (e.tipo === 'chave' || e.tipo === 'config') ? e.message : 'Sem conexão: não deu para desfazer'); }
-}
-$('#cfg').addEventListener('click', e => { const u = e.target.closest('[data-undo]'); if (u) { fecharCfg(); return desfazer(+u.dataset.undo); }
+$('#cfg').addEventListener('click', e => { const u = e.target.closest('[data-undo]'); if (u) { fecharCfg(); return desfazer(u.dataset.undo); }
+  const o = e.target.closest('[data-outra]'); if (o) { fecharCfg(); return trocarVaga(HIST.find(h => h.id === o.dataset.outra)); }
   if (e.target.closest('[data-desc]')) return perguntarDesconectar();
   if (e.target.closest('[data-desc-sim]')) return desconectado('aparelho');
   if (e.target === $('#cfg') || e.target.closest('[data-close]')) fecharCfg(); });
@@ -52,7 +47,7 @@ function desconectado(quem) {
   if (parado) return;
   parado = true; clearTimeout(pollT); camStop();
   if (quem === 'aparelho') presenca('desconectar');
-  $('#cfg').hidden = true; $('#rota').hidden = true; $('#dig').hidden = true;
+  $('#cfg').hidden = true; $('#rota').hidden = true; $('#dig').hidden = true; $('#tarde').hidden = true;
   $('#fimT').textContent = quem === 'painel' ? 'Desconectado pelo painel' : 'Desconectado';
   $('#fimP').textContent = quem === 'painel' ? 'O gestor desconectou este aparelho no painel. Para voltar, toque em Conectar de novo.' : 'Este aparelho saiu do sistema. Pode fechar esta página.';
   $('#fim').hidden = false; $('#fimB').focus();
@@ -61,16 +56,17 @@ function desconectado(quem) {
 }
 $('#fimB').onclick = () => location.reload();
 $('#net').onclick = () => {
-  if (FILA.length) { filaEnviar(); toast('Tentando enviar a fila…'); }
+  if (guardados()) { filaEnviar(); toast('Tentando enviar a fila…'); }
   else if (!$('#aviso').hidden) toast($('#avisoT').textContent);
   else toast(online ? 'Conectado à planilha do volumoso' : 'Sem conexão. Confira a internet do aparelho.');
 };
-addEventListener('keydown', e => { if (e.key === 'Escape' && !parado) { if (!$('#cfg').hidden) fecharCfg(); else if (!$('#dig').hidden) fecharDig(); else if (!$('#rota').hidden) fecharRota(); else if (!M.busy && (M.view !== 'scan' || M.step > 1)) reset(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !parado && $('#tarde').hidden) { if (!$('#cfg').hidden) fecharCfg(); else if (!$('#dig').hidden) fecharDig(); else if (!$('#rota').hidden || M.view !== 'scan' || M.step > 1) reset(); } });
 
 // ---------- partida ----------
 $('#foot').textContent = NOME;
 for (const b of document.querySelectorAll('.modes button')) b.setAttribute('aria-pressed', b.dataset.mode === M.mode);
 setNet(null); drawHist(); render(); drawLista();
-atualizar(true).then(() => { if (online === null) setNet(false); });
+atualizar().then(() => { if (online === null) setNet(false); });
 agendar();
+if (FILA.some(x => x.perg)) avisarTarde();                    // a página fechou com a pergunta aberta: ela volta
 if (FILA.length) setTimeout(filaEnviar, 800);

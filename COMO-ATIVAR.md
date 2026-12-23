@@ -62,15 +62,20 @@ Cada gaiola ganha um QR só dela.
 
 Como fica o trabalho:
 
+- **Sem espera entre um bip e outro:** o resultado aparece na hora e a próxima gaiola já pode ser bipada. O coletor manda tudo para a planilha por trás, na ordem (no alto aparece "salvando 2").
+  - Se a planilha recusar um bip que já tinha aparecido (outro coletor usou a mesma gaiola, por exemplo), abre um aviso vermelho: "Não entrou na planilha", com o motivo.
 - **Stage:** bipe o QR da gaiola, digite a rota (ex.: VC1) e bipe o QR da rua ou da sombra.
 - **Saída:** bipe o QR da gaiola e depois o QR da expedição. A gaiola aparece "a caminho" na Expedição, sem precisar avisar no rádio.
   - O coletor mostra "VG6 expedida!" e, no pé do cartão, numa linha só: "Faltam 3 gaiolas da VG na Rua 2 · Lado B" (as gaiolas daquela letra que ainda estão no stage daquela rua).
   - Essa linha fica lá e se atualiza sozinha (outro coletor também pode estar expedindo). Ela só troca de rua quando a pessoa expede uma gaiola de outra rua. Quando acaba a letra ali, fica verde: "Não faltam gaiolas da VG na Rua 2 · Lado B".
-- **Chegada pelo coletor:** quem está na vaga bipa o QR da gaiola. Depois toca **Sim, chegou**, escolhe o corredor (1–15, 16–44, 45–54 ou 55–64) e toca na vaga. A tela fica verde e a gaiola sai da planta e da Expedição, como expedida.
-  - Se a rota já chegou numa vaga hoje, aparece **Sim, na vaga 34**: um toque só.
+- **Chegada pelo coletor:** quem está na vaga bipa o QR da gaiola.
+  - **Na primeira gaiola da rota,** escolhe o corredor (1–15, 16–44, 45–54 ou 55–64) e toca na vaga. Exemplo: VF4 na vaga 45. A tela fica verde e a gaiola sai da planta e da Expedição, como expedida.
+  - **Nas próximas gaiolas da rota,** é só bipar. O sistema já aprendeu: a tela fica verde sozinha, com "Na vaga 45 · expedida". Vale em todos os coletores.
+  - **Ficou em outra vaga?** Toque em **Outra vaga** na tela verde, ou na gaiola em **Últimas bipagens**. Com a rota em duas vagas, o coletor pergunta em qual das duas.
   - Vaga que parece engano (a rota já está em outra vaga, ou a vaga já tem outra rota) pede confirmação.
 - **Chegada pelo painel:** na **Expedição**, toque em **Chegou** na gaiola. Escolha o corredor, toque na vaga (os quadradinhos) e em **Confirmar**. Se a rota já chegou numa vaga hoje, a janela já abre com ela marcada.
-- **Ordenar por:** na Expedição, o botão **Ordenar por** organiza a lista por rota (A → Z), pela saída mais recente ou mais antiga, pela vaga de destino (1 → 64), pela rota que falta menos para completar, ou põe uma letra primeiro (VC, VF…). As letras aparecem sozinhas conforme as gaiolas saem.
+- **Ordenar por:** na Expedição, o botão **Ordenar por** organiza a lista por rota (A → Z), pela saída mais recente ou mais antiga, pela vaga de destino (1 → 64) ou pela rota que falta menos para completar. Escolhendo uma letra (VC, VF…), aparecem **só as gaiolas e as rotas dela**; **Mostrar todas** volta para a lista inteira. As letras aparecem sozinhas conforme as gaiolas saem.
+- **Ver tudo:** cada rota mostra a vaga dela: "1 na vaga 20", "1 a caminho da vaga 20", "Faltam 3 gaiolas para a vaga 20". Enquanto a primeira gaiola não chega, aparece só "a caminho".
 - **Vagas:** o botão **Vagas**, no alto do painel, abre as 64 vagas por corredor, ao vivo: que rota chegou em cada vaga, quantas gaiolas e quantas ainda estão a caminho.
 - **QR errado:** no primeiro bip só vale o QR da gaiola. Se vier outra coisa, a tela fica vermelha ("Você bipou um Stage Zone" ou "Bipe o QR da gaiola") e nada é gravado.
 - **Rota em outra rua:** se a rota (ou a letra dela) já está em outra rua, aparece uma **tela de alerta** laranja, no coletor e no painel. O botão em destaque é o "não" (levar para a rua certa). Se mesmo assim guardar ali, a gaiola fica com um **contorno laranja** no mapa e um aviso no painel da rua, dizendo onde a rota está.
@@ -92,7 +97,8 @@ Como fica o trabalho:
 - **Desconectar no coletor:** em **Ajustes → Desconectar este aparelho**. Ele pergunta se tem certeza. Se o navegador deixar, a página fecha sozinha; se não, aparece "Desconectado" e é só fechar. Bip que estava na fila fica guardado e entra quando o aparelho voltar.
 - **Histórico dos aparelhos:** a aba **Aparelhos** da planilha guarda quando cada um conectou, saiu da tela, voltou, foi renomeado, desconectado ou fechou.
 - **Começar novo dia:** no painel, abra **Conectar coletor → Começar novo dia**. O dia anterior vai para as abas **Arquivo gaiolas** e **Arquivo eventos** e o mapa fica limpo.
-  - Os coletores zeram também, sozinhos: as **Últimas bipagens**, a linha "Faltam…" da Saída e as listas. Aparece "Novo dia: o coletor recomeçou.".
+  - O painel volta ao começo em todos os computadores: letra e ordem da Expedição, filtros, busca, janelas abertas e o corredor lembrado.
+  - Os coletores zeram também, sozinhos: a tela que estava aberta, as **Últimas bipagens**, a linha "Faltam…" da Saída, as listas e o último corredor usado. Aparece "Novo dia: o coletor recomeçou.".
   - Coletor aberto: zera em poucos segundos. Coletor desligado ou sem internet: zera quando ligar de novo.
   - Bip que ficou guardado no coletor sem internet desde antes do novo dia não entra no dia novo.
   - Na lista **Coletores conectados**, cada aparelho volta para 0 bips.
@@ -115,7 +121,7 @@ Quando o site muda (arquivos do GitHub), os aparelhos pegam a versão nova em at
 
 ## Limites do Google (conta grátis)
 
-- O painel consulta a planilha a cada 2 s. O coletor consulta a cada 3 s nas telas Saída e Chegada; na tela Stage, só manda um sinal de vida a cada 45 s.
+- O painel consulta a planilha a cada 2 s. O coletor consulta a cada 3 s nas telas Saída e Chegada, e a cada 5 s na tela Stage.
 - Tudo para quando a tela apaga ou o navegador fica em segundo plano.
 - Quando nada mudou, a resposta é mínima e sai do cache do script, sem ler a planilha.
 - O Google aceita até 30 execuções ao mesmo tempo por conta. Para uma operação com alguns coletores e um painel, isso sobra.

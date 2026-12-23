@@ -32,7 +32,7 @@ const semRede = () => !falha || falha.tipo === 'rede' || falha.tipo === 'tempo';
 function aplicarEstado(d) {
   const vis = d.cages.filter(c => c.area !== 'n');
   SEM = d.cages.filter(c => c.area === 'n');
-  S = {cages: vis.map(c => Object.assign({}, c)), expLog: [], seq: d.seq, dia: d.dia};
+  S = {cages: vis.map(c => Object.assign({}, c)), expLog: [], seq: d.seq, dia: d.dia, ini: d.ini || 0};   // ini: quando o dia começou
   for (const c of vis) if (c.st === 'ok') for (const code of c.r) S.expLog.push({code, side: c.side, rua: c.rua, area: c.area, t: c.tc, vg: c.vg || 0});
   if (typeof d.devs === 'number') DEVS = d.devs;
   if (Array.isArray(d.aps)) APS = d.aps;
@@ -56,11 +56,18 @@ function iniciarAoVivo(est) {
   setLive(ok); agendar();
   if (!ok) toast(est && est.msg ? est.msg : semRede() ? 'Sem conexão com a planilha. Tentando de novo…' : motivoFalha(), '', null, true);
 }
+// Um bip que chega com o dedo ou o botão do mouse apertado espera soltar (1,6 s no máximo): redesenhar no meio trocaria o botão, e o
+// clique não valeria.
+let apertando = 0, toques = 0;                            // apertando: o número do toque que ainda não soltou
+addEventListener('pointerdown', () => { apertando = ++toques; }, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { const n = toques; setTimeout(() => { if (apertando === n) apertando = 0; }); }, true);
+async function soltar() { for (let i = 0; apertando && i < 40; i++) await new Promise(ok => setTimeout(ok, 40)); apertando = 0; }
 async function consultar() {
   if (pollOcupado || gravando) return;                  // o painel está gravando: a resposta da gravação já traz o dia
   pollOcupado = true;
   try {
     const d = await api('estado', {desde: S ? S.seq : null});
+    await soltar();
     // o painel gravou enquanto a consulta estava no caminho: essa resposta é de antes e apagaria o que ele acabou de mostrar
     if (gravando || (S && d && Array.isArray(d.cages) && d.seq < S.seq)) return;
     if (!d || d.status === 'erro') {                    // sem rede: só o selo muda; chave ou erro do script: avisa uma vez
@@ -84,11 +91,27 @@ document.addEventListener('visibilitychange', () => { if (booted && !document.hi
 // Fechou o painel: o computador sai da conta na hora (indo para outra página e voltando pelo "voltar", continua).
 addEventListener('pagehide', e => { if (!e.persisted) API.avisar('presenca', {dev: PANEL_ID, origem: 'painel', pc: PC_ID, ev: 'sair'}); });
 const quem = e => e.nome || (e.origem === 'painel' ? 'painel' : 'coletor');
+/** O dia da planilha é outro: a hora em que ele começou mudou (vale mesmo depois de muitos bips no dia novo). No script antigo, sem
+ *  essa hora, vale o aviso de novo dia nos eventos. */
+const mudouDia = d => !!S && ((!!S.dia && d.ini > S.ini) || (S.seq >= 0 && (d.ev || []).some(e => e.tipo === 'novo-dia' && e.seq > S.seq)));
+/** Começou um novo dia, aqui ou em outro aparelho: o painel volta ao começo, como se tivesse acabado de abrir. Some tudo o que era do
+ *  dia que acabou: todas as janelas, a letra e a ordem da Expedição, os filtros, a busca, o corredor lembrado, a rota aberta. */
+function recomecarDia(estado) {
+  previsoes.clear(); aplicarEstado(estado);
+  closeStage(); fecharAlerta(); fecharChegada();
+  for (const j of ['#tudo', '#exped', '#vagas', '#con', '#cons']) $(j).hidden = true;
+  conPasso = ''; apsAberto = false; apRen = apDesl = '';
+  expTab = 'and'; expOrd = expVolta = 'rota'; menuOrd = false; sortBy = 'B'; vagCorr = -1; selId = 0;
+  q.value = ''; q.blur(); sug.hidden = true;
+  esquecerCorredor();
+  go({v: 'home'}); syncSprites('anim'); redesenharFolhas();
+  toast('Novo dia: mapa limpo');
+}
 function aoMudar(d) {
   const antes = S ? S.seq : 0, novos = (d.ev || []).filter(e => e.seq > antes), primeira = !S || S.seq < 0;
+  if (mudouDia(d)) { recomecarDia(d); return; }
   aplicarEstado(d);
-  if (primeira) { render(); syncSprites('anim'); return; }      // o painel abriu sem rede: o dia chega inteiro, sem avisar bips antigos
-  if (novos.some(e => e.tipo === 'novo-dia')) { st = {v: 'home'}; render(); syncHash(); requestAnimationFrame(camera); syncSprites('anim'); toast('Novo dia: mapa limpo'); return; }
+  if (primeira) { render(); syncSprites('anim'); redesenharFolhas(); return; }      // o painel abriu sem rede: o dia chega inteiro, sem avisar bips antigos
   render();
   const outros = novos.filter(e => e.dev !== PANEL_ID);
   const voos = outros.filter(e => e.tipo === 'stage' && e.prev && e.cage && e.cage.side);
@@ -110,5 +133,5 @@ function aoMudar(d) {
 }
 function prgHTML(R) {
   if (!(R.cam.length || R.exp)) return '';
-  return `<p class="prg"><b>${R.exp}</b> ${R.exp === 1 ? 'chegou' : 'chegaram'} ${naVaga(R)} · <b>${R.cam.length}</b> a caminho · <b>${R.N}</b> no stage</p>`;
+  return `<p class="prg"><b>${R.exp}</b> ${R.exp === 1 ? 'chegou' : 'chegaram'} ${naVaga(R)} · <b>${R.cam.length}</b> a caminho${daVaga(R)} · <b>${R.N}</b> no stage</p>`;
 }

@@ -22,7 +22,8 @@ No endereço principal do site, celular e coletor vão direto para o coletor, le
 | Pasta ou arquivo | O que é |
 |---|---|
 | `servidor/Codigo.gs` | O script da planilha (sem tela). Tem a chave, as regras do stage, da saída e da chegada, a gravação com trava e as abas. É ele que decide. |
-| `js/dados.js` | Os 41 stage zones (QR das placas), cópia exata da lista do script, e os corredores das vagas da expedição. Também a vaga sugerida para a rota e o aviso de vaga que parece engano (`vagaSugerida`, `avisoVaga`), usados igual pelo painel e pelo coletor. |
+| `js/dados.js` | Os 41 stage zones (QR das placas), cópia exata da lista do script, e os corredores das vagas da expedição. Também as vagas da rota no dia (`vagasDaRota`), a vaga para onde a próxima gaiola dela vai sozinha (`vagaCerta`), a vaga sugerida (`vagaSugerida`) e o aviso de vaga que parece engano (`avisoVaga`), usados igual pelo painel e pelo coletor. |
+| `js/previsao.js` | O que o script vai responder a um bip: a mesma regra e os mesmos textos dele. É por isso que o painel e o coletor mostram o resultado na hora. Quem decide continua sendo o script. **Mudou uma regra ou um texto no script, mude aqui também**: o teste `previsao.test.js` compara os dois em mais de mil bips sorteados. |
 | `js/etiqueta.js` | A leitura da etiqueta e dos QR da gaiola e da expedição. É cópia exata de `lerEtiqueta()`, `gaiolaDe()` e `expedicaoDe()` do script. |
 | `qr/` | Os QR para imprimir e a lista. Quem gera é `qr/gerar.js`, a partir do próprio script: não edite à mão. Tem `gaiolas.pdf` (2 QR por folha A4, 300 folhas, para cortar no meio), `expedicao.pdf` (o QR da expedição), `gaiolas.csv` (a lista, para o Excel) e um SVG por QR (para outro layout, como adesivo). |
 | `planta/` | A planta 3D em qualidade cheia (`base.webp`, `gaiolas.webp`) e a geometria (`geo.js`). Foi gerada da planta aprovada: não edite à mão. |
@@ -45,7 +46,8 @@ Cada gaiola tem o seu QR, com o mesmo formato dos stage zones: `{"id":1031908,"n
 
 - **Stage:** QR da gaiola → rota digitada (como está na placa, ex.: VC1) → QR da rua ou da sombra. As regras de sempre continuam: por exemplo, 5 gaiolas da mesma rota na rua 2 ficam 1 na rua e 4 na sombra, sozinhas, mesmo passando do desenho.
 - **Saída:** QR da gaiola → QR da expedição. A gaiola sai da planta e aparece "a caminho" na Expedição.
-- **Chegada:** QR da gaiola → "chegou na vaga?" → corredor (1–15, 16–44, 45–54, 55–64) → toque na vaga → tela verde. A gaiola fica como expedida, com a vaga, e sai da planta e da Expedição.
+- **Chegada:** QR da gaiola → tela verde. Só a primeira gaiola da rota no dia pergunta o corredor (1–15, 16–44, 45–54, 55–64) e a vaga; as próximas vão sozinhas para a mesma vaga. A gaiola fica como expedida, com a vaga, e sai da planta e da Expedição.
+- **Nos três passos,** o resultado aparece na hora e o próximo bip não espera a planilha.
 
 ### Tela vermelha
 
@@ -65,7 +67,11 @@ As abas Gaiolas e Eventos ganham as colunas **QR da gaiola** e **Vaga** no fim. 
 
 | O quê | Onde |
 |---|---|
-| Textos das regras: bloqueios, "→ Rua 3 · Lado B", "a caminho da vaga", "chegou · 1 de 2", "Desfeito" | `servidor/Codigo.gs`: `motorStage`, `motorSaida`, `motorChegada`, `motorDesfazer`. Depois, publique uma nova versão (veja COMO-ATIVAR). |
+| Textos das regras: bloqueios, "→ Rua 3 · Lado B", "a caminho da vaga", "chegou · 1 de 2", "Desfeito" | `servidor/Codigo.gs`: `motorStage`, `motorSaida`, `motorChegada`, `motorDesfazer`, e os mesmos textos em `js/previsao.js`. Depois, publique uma nova versão (veja COMO-ATIVAR). |
+| Coletor sem espera: a fila que manda os bips para a planilha, um por vez, na ordem | `js/coletor/fila.js`. `prever()` diz o resultado na hora; `filaEnviar()` manda; `respondeu()` confirma ou corrige. A ordem das coisas: a gaiola aparece como ficou (`gaiolasAgora()`) antes de a planilha gravar |
+| Aviso que chega depois ("Não entrou na planilha", ou a pergunta da rua com a próxima gaiola já em andamento) | `recusar()` e `avisarTarde()` em `js/coletor/fila.js`; a janela é `#tarde` em `coletor/index.html` |
+| Quanto tempo o resultado fica na tela do coletor (o próximo bip nunca espera) | `TTL` em `js/coletor/fluxo.js` |
+| A vaga que o sistema aprende com a primeira gaiola da rota | `vagaCerta()` em `js/dados.js` (quando vai sozinha) e `decidirVaga()` em `js/coletor/gaiola.js` (tela verde, opções ou corredor). "Outra vaga": `trocarVaga()` |
 | Avisos de rede: sem conexão, chave inválida, script fora do ar, falta o endereço | `js/api.js`, no bloco `MSG` |
 | Bip ilegível ("Não li a etiqueta. Bipe de novo.") e os outros avisos do coletor | `js/coletor/fluxo.js` |
 | Cores | `:root` no topo de `css/coletor.css` e `css/painel.css`: `--bg` é o fundo do coletor (#121641), `--yel` o amarelo, `--navy` o azul, `--ok` o verde e `--err` o vermelho. |
@@ -73,17 +79,18 @@ As abas Gaiolas e Eventos ganham as colunas **QR da gaiola** e **Vaga** no fim. 
 | Como a etiqueta da gaiola é lida | `lerEtiqueta()` em `servidor/Codigo.gs`. Copie igual para `js/etiqueta.js`. O teste `etiqueta.test.js` compara os dois com dezenas de etiquetas. |
 | Stage zones (QR das placas) | `servidor/Codigo.gs` e `js/dados.js`. Não altere ids nem nomes. Os testes `dados.test.js` e `etiqueta.test.js` comparam as duas listas. |
 | Consulta do painel (2 s) | `INTERVALO` em `js/painel/aovivo.js` |
-| Consulta do coletor (3 s em Saída e Chegada, 45 s no Stage) | `agendar()` em `js/coletor/rede.js` |
+| Consulta do coletor (3 s em Saída e Chegada, 5 s no Stage) | `agendar()` em `js/coletor/rede.js` |
 | Tempo máximo de espera (10 s, depois vai para a fila) | `TEMPO` em `js/api.js` |
 | Prazo do Desfazer (10 min) | `motorDesfazer` em `servidor/Codigo.gs` e o botão em `js/coletor/ajustes.js` |
 | Endereço do site escrito na aba Painel | `SITE` no topo de `servidor/Codigo.gs` |
 | Áreas em construção (XPT, Big, Tintas e pneus) | `js/painel/acoes.js` (fim do arquivo) e a janela `#cons` em `index.html` |
 | Quantas gaiolas têm QR (600) | `GAIOLAS` em `servidor/Codigo.gs` e em `js/etiqueta.js`. Depois rode `node qr/gerar.js`. Os 600 códigos de hoje não mudam; os novos entram depois deles. |
 | Corredores das vagas e total de vagas | `CORREDORES` em `js/dados.js` e `VAGAS` em `servidor/Codigo.gs`. O teste `gaiolas.test.js` confere que batem. |
-| Textos da tela vermelha, da rota digitada e da tela verde | `qrErrado()` e o resto de `js/coletor/gaiola.js`. Os textos que vêm do script (gaiola em uso, gaiola sem rota) ficam em `gaiolaOcupada()` e `gaiolaFora()`, em `servidor/Codigo.gs`. |
+| Textos da tela vermelha, da rota digitada, do corredor e da vaga | `js/coletor/gaiola.js`. A tela verde e os outros resultados ficam em `viewOk()` de `js/coletor/fluxo.js`. Os textos de gaiola em uso e gaiola sem rota ficam em `gaiolaOcupada()` e `gaiolaFora()`, em `servidor/Codigo.gs`, e em `gaiolaErrada()` de `js/previsao.js`. |
 | Layout do PDF de impressão (tamanho do QR, letra, 2 por folha) | `etiqueta()` e `pdf()` em `qr/gerar.js`. Depois rode `node qr/gerar.js`. |
-| Painel sem espera: stage, saída e chegada aparecem na hora | `gravar()` em `js/painel/acoes.js` mostra na hora e o script confirma por trás. O lugar do stage é previsto por `preverStage()`, que repete a regra de `motorStage` (`servidor/Codigo.gs`). Se mudar a regra do motor, mude a previsão também; o script sempre corrige o lugar. |
-| "Ordenar por" da Expedição: rota (A → Z), saída mais recente ou mais antiga, ou uma letra primeiro | `ORDENS`, `ordenar()` e `drawExped()` em `js/painel/expedicao.js` |
+| Painel sem espera: stage, saída e chegada aparecem na hora | `gravar()` em `js/painel/acoes.js` mostra na hora e o script confirma por trás. O lugar do stage é previsto por `preverStage()`, em `js/previsao.js`; o script sempre corrige o lugar. |
+| "Ordenar por" da Expedição: rota (A → Z), saída mais recente ou mais antiga, vaga de destino, falta menos para completar, ou só uma letra | `ORDENS`, `ordenar()` e `drawExped()` em `js/painel/expedicao.js` (a letra escolhida fica em `expOrd`, como `L:VC`) |
+| Ver tudo: a vaga da rota, quantas estão nela, a caminho dela e quantas faltam | `etiquetas()` e `falta()` em `js/painel/vertudo.js`; "da vaga 20" e "para a vaga 20" em `daVaga()` e `paraVaga()` de `js/painel/estado.js` |
 | Chegou pelo painel: corredor, quadradinhos das vagas e Confirmar | `abrirChegada()`, `drawChegada()` e `confirmarChegada()` em `js/painel/vagas.js`; a gravação é `chegadaAoVivo()` em `js/painel/acoes.js` |
 | Vagas ao vivo (as 64 vagas por corredor) | `drawVagas()` em `js/painel/vagas.js` |
 | Planilha do Excel (Resumo, Gaiolas, Rotas e Vagas) | `retrato()` em `js/painel/planilha.js` (o que vai em cada aba); `livro()` monta o arquivo |
@@ -92,8 +99,7 @@ As abas Gaiolas e Eventos ganham as colunas **QR da gaiola** e **Vaga** no fim. 
 | Limite de aparelhos conectados ao mesmo tempo (hoje 10) | `MAX_APARELHOS` em `servidor/Codigo.gs` (quem recusa o 11º: `marcar`) e em `js/painel/aovivo.js` (o que o painel mostra) |
 | Lista "Coletores conectados" (nome, ID, o que faz, situação, Renomear, Desconectar) | `desenharAparelhos()` em `js/painel/conectar.js`; os textos de cada atividade em `ATIVIDADE` e de cada situação em `SITUACAO_AP`. No script: `marcar`, `listaAparelhos`, `presenca` e `aparelhoPeloPainel` |
 | Quando o aparelho conta como online, sem sinal ou some da lista | `ONLINE_MS` (90 s), `SUMIR_MS` (30 min) e, para os computadores do selo, `PC_MS` (150 s), em `servidor/Codigo.gs` |
-| Sinal de vida do coletor parado no Stage (5 s) | `agendar()` em `js/coletor/rede.js` |
-| "Começar novo dia" zerando os coletores | No coletor: `conferirDia()` em `js/coletor/rede.js` (apaga o que é de antes da hora em que o dia começou). No script: `N.ini` em `novoDia`, `foraDoDia` (bip guardado de antes fica fora) e `zerarAparelhos` |
+| "Começar novo dia" zerando o painel e os coletores | No painel (em todos os computadores): `recomecarDia()` em `js/painel/aovivo.js`. No coletor: `conferirDia()` em `js/coletor/rede.js` (apaga o que é de antes da hora em que o dia começou). No script: `N.ini` em `novoDia`, `foraDoDia` (bip guardado de antes fica fora) e `zerarAparelhos`. **Campo, filtro ou memória nova? Ponha também nessas duas funções** |
 | Selo "Ao vivo · N computadores conectados" | `setLive()` em `js/painel/aovivo.js` |
 | Saída no coletor: "VG6 expedida!" e o pé do cartão "Faltam N gaiolas da VG na Rua 2 · Lado B" | A tela em `viewOk()` de `js/coletor/fluxo.js`; o pé do cartão em `drawFaltam()` de `js/coletor/lista.js` (a última saída fica em `SAIDA`); a conta e o texto em `faltamNaRua()` e `faltamTexto()` de `js/dados.js`. No painel: `faltamDe()` em `js/painel/conectar.js`; no script, a última saída de cada aparelho é guardada em `contarBip` |
 | Desconectar no coletor e a tela "Desconectado" | `perguntarDesconectar()` e `desconectado()` em `js/coletor/ajustes.js`; a tela é `#fim` em `coletor/index.html` |
@@ -133,13 +139,14 @@ Para rodar, na pasta `testes`:
 
 1. `npm install` (uma vez).
 2. `npx playwright install chromium` (uma vez).
-3. `npm test` roda todos.
+3. `npm test` roda todos, vários ao mesmo tempo (uns 2 minutos).
 
-Para rodar um teste só, use `node motor.test.js`, `node telas/telas.test.js` e assim por diante.
+Para rodar um teste só, use `node motor.test.js`, `node telas/fluxo.test.js` e assim por diante. O `telas/telas.test.js` tem quatro partes: `node telas/telas.test.js expedicao` roda só uma (`dia`, `expedicao`, `aparelhos` ou `teste`).
 
 | Teste | O que confere |
 |---|---|
 | `motor.test.js` | As 67 situações do motor: stage, sombra, ilhota, saída, chegada com a vaga e desfazer (que nunca põe uma gaiola em cima de outra). |
+| `previsao.test.js` | A previsão do site (`js/previsao.js`) é igual à resposta do script, no lugar, na regra e no texto, em mais de mil bips sorteados (stage, saída, chegada e desfazer). Também quando a chegada escolhe a vaga sozinha e quando pergunta. |
 | `chave.test.js` | Sem a chave, nada entra. "Trocar chave" desconecta os aparelhos antigos. A chave nunca aparece numa resposta. Só se grava por POST. |
 | `dados.test.js` | Reenviar o mesmo bip (mesmo uid) não duplica. Novo dia: a hora de início, bip guardado de antes fica fora, aparelhos zerados. Também confere o estado ilegível, as colunas da planilha, a lista de aparelhos conectados (nome, ID, coletor ou celular, o que faz, último bip), o limite de 10, fora da tela e de volta, renomear (vale o nome mais recente), desconectar pelo painel, fechar, os computadores e a aba Aparelhos. |
 | `concorrencia.test.js` | Vários coletores bipando ao mesmo tempo, em execuções separadas. Roda também sem a trava, para provar que o teste pega a perda de bips. |
@@ -147,4 +154,6 @@ Para rodar um teste só, use `node motor.test.js`, `node telas/telas.test.js` e 
 | `gaiolas.test.js` | Os 600 QR de gaiola: únicos e lidos igual no site e no script. Nenhum erro de um símbolo vira outra gaiola. Os SVG e as 600 etiquetas do PDF são desenhados em pixels e lidos de volta. Também o fluxo pelo QR no motor: rota digitada, regra da sombra, stage zone que não vira rota, QR da expedição, vaga e Desfazer. |
 | `versao.test.js` | Toda página pede cada arquivo com a versão do conteúdo dele: nenhuma citação ficou para trás. |
 | `compat.test.js` | O coletor e a página de teste rodam no Chrome 55 (es-check, acorn e stylelint). As páginas não puxam nada de fora. Dois scripts da mesma página não usam o mesmo nome no topo (isso trava a página inteira). O código não tem console.log, debugger, TODO nem "a implementar". |
-| `telas/telas.test.js` | Um dia inteiro no navegador, com o Google simulado.<br>**Cobre:** o stage pelo QR da gaiola com a rota digitada, a saída pelo QR da expedição (com o "faltam" no pé do cartão, que troca de rua e se atualiza sozinho), o novo dia zerando os coletores (aberto, e desligado com bip guardado sem internet), a chegada com corredor, vaga e tela verde, a tela vermelha, as quatro entradas do bip (leitor, câmera, foto e digitar), os bloqueios, a tela de alerta (painel e coletor), a gaiola fora do lugar em laranja, Desfazer, Novo dia, a planilha do Excel (aberta e conferida), o Ordenar por, o Chegou com a vaga (sugerida, aviso de engano, digitada), as Vagas ao vivo com o "faltam gaiolas" piscando, sem internet, script fora do ar, chave inválida, troca de chave, dois coletores, os coletores conectados (renomear no painel e no coletor, fora da tela, desconectar pelo painel e no coletor, fechar a página), os computadores no selo, o endereço principal abrindo o coletor no aparelho, a abertura do mapa (placas e piscar amarelo sem cortes, números que rolam até o valor novo), o feixe de luz no XPT, no lado e na rua e a página de teste.<br>**Prints:** tira 35 em 3 tamanhos (ficam em `testes/telas/prints`, que não vão para o GitHub).<br>**Confere pelos pixels** que a gaiola aparece de verdade no mapa (não basta estar na página).<br>**Falha** com qualquer erro no console. |
+| `telas/telas.test.js` | Um dia inteiro no navegador, com o Google simulado, em quatro partes que rodam ao mesmo tempo.<br>**dia:** a abertura do mapa, o stage pelo QR da gaiola com a rota digitada, a saída pelo QR da expedição (com o "faltam" no pé do cartão), a chegada com corredor, vaga e tela verde, as mesmas ações pelo painel, a tela de alerta, a gaiola fora do lugar em laranja, os coletores conectados, a planilha do Excel (aberta e conferida) e o novo dia.<br>**expedicao:** a rua cheia, o feixe de luz, o Ordenar por e "só a letra", o Chegou com a vaga (sugerida, aviso de engano, digitada), as Vagas ao vivo, o Ver tudo com a vaga e a sombra do Lado A.<br>**aparelhos:** as quatro entradas do bip (leitor, câmera, foto e digitar), a tela vermelha, os bloqueios, Desfazer, sem internet, resposta perdida, script fora do ar, dois coletores, desconectar, chave inválida e troca de chave.<br>**teste:** o site sem o endereço do script e a página de teste.<br>**Prints:** tira 36 em 3 tamanhos (ficam em `testes/telas/prints`, que não vão para o GitHub).<br>**Confere pelos pixels** que a gaiola aparece de verdade no mapa (não basta estar na página).<br>**Falha** com qualquer erro no console. |
+| `telas/fluxo.test.js` | O ritmo dos bips, com a planilha lenta de propósito (900 ms por resposta). O resultado tem de aparecer em até 150 ms no Stage, na Saída e na Chegada, com cada gaiola gravada uma vez só. Também a vaga que o sistema aprende (no mesmo coletor, em outro e sem internet), "Outra vaga", Desfazer antes e depois de gravar, a recusa e a pergunta que chegam depois, a câmera lendo a próxima gaiola com o resultado na tela, e o novo dia limpando dois computadores e o coletor. |
+| `telas/imprevistos.test.js` | O que tem de continuar certo quando algo sai do normal, em seis partes que rodam ao mesmo tempo.<br>**toques:** o toque duplo não aperta o botão que abre no mesmo lugar, o toque rápido vale na primeira vez, e o Enter do leitor nunca aperta um botão.<br>**camera:** Desfazer com a gaiola ainda na frente da câmera.<br>**semrede:** saída, chegada e "Outra vaga" da mesma gaiola sem internet; bipar de novo depois do "Não" e de uma recusa.<br>**recarga:** a página recarregada com a pergunta aberta e no meio da conferência.<br>**dia:** o novo dia com o relógio do aparelho errado, com bips na fila, com janelas abertas e com o painel ainda gravando.<br>**painel:** a lista e o menu ficam no mesmo ponto quando chega um bip, e o clique vale mesmo com um bip no meio dele.<br>Uma parte só: `node telas/imprevistos.test.js dia`. |

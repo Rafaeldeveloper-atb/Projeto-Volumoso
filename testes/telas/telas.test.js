@@ -1,6 +1,7 @@
 // Testes de tela com o Playwright e o Google simulado (testes/telas/servidor.js roda o servidor/Codigo.gs de verdade).
 // Um dia de operação: o painel no computador, um coletor Zebra e um celular com câmera, nas etapas stage (QR da gaiola,
 // rota digitada e QR da rua), saída (QR da gaiola e QR da expedição), chegada (corredor, vaga e tela verde) e expedição;
+// (o ritmo dos bips, a vaga que o coletor aprende e o novo dia em todos os aparelhos ficam em fluxo.test.js; o que sai do normal, em imprevistos.test.js)
 // tela vermelha, bloqueios, Desfazer, novo dia, planilha do Excel, Ordenar por, Chegou com a vaga, Vagas, sem internet, resposta perdida, script fora do ar, chave inválida,
 // troca de chave, dois coletores ao mesmo tempo, site sem o endereço do script e a página de teste.
 // As quatro entradas do bip: leitor (teclado), câmera ao vivo (vídeo falso), foto e digitar.
@@ -8,71 +9,32 @@
 // Falha com qualquer erro ou aviso no console. Só passam as linhas de rede do próprio navegador nos trechos em que
 // o teste corta a rede de propósito (sem internet e rede que bloqueia o Google).
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm');
+const fs = require('fs'), path = require('path');
 const {iniciar} = require('./servidor');
-const {criarVideo, criarFoto} = require('./camera');
+const {criarVideo, criarFoto, cameraFalsa} = require('./camera');
 const {scriptLocal, clienteDe, resposta} = require('../gas/google');
+const {TAM, qrDe, QRG, nomeG, EXPED, navegador, txt, texto, esperar, conectado, criarVigia, tocar} = require('./comum');
 
-let chromium;
-try { ({chromium} = require('playwright')); }
-catch (e) {
-  console.log('telas: falta o Playwright. Na pasta testes, rode "npm install" e depois "npx playwright install chromium".');
-  process.exit(1);
-}
-
-const RAIZ = path.join(__dirname, '..', '..');
 const PRINTS = path.join(__dirname, 'prints');
 const ATRASO = 500;              // tempo de cada resposta do Google simulado, em ms
 const LIMITE_PAINEL = 3000;      // o painel tem de mostrar o bip sozinho em até 3 s
-const ZEBRA = 'Mozilla/5.0 (Linux; Android 11; TC52 Build/11-49-09.00-RG-U00-STD-HEL-04; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36';
-const PIXEL = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
-const TAM = {
-  computador: {viewport: {width: 1440, height: 900}},
-  coletor: {userAgent: ZEBRA, viewport: {width: 360, height: 640}, deviceScaleFactor: 2, isMobile: true, hasTouch: true},
-  celular: {userAgent: PIXEL, viewport: {width: 412, height: 860}, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true},
-};
-
-// Os QR das placas vêm de js/dados.js (a mesma lista do script): nenhum id ou nome escrito à mão aqui.
-const D = {};
-vm.runInNewContext(fs.readFileSync(path.join(RAIZ, 'js', 'dados.js'), 'utf8'), {window: D});
-const qrDe = (tipo, lado, rua) => { const z = D.ZONAS.find(x => x.tipo === tipo && x.lado === lado && x.rua === rua); return JSON.stringify({id: z.id, name: z.name}); };
 const RUA3B = qrDe('rua', 'B', 3), SOM3B = qrDe('sombra', 'B', 3), RUA4B = qrDe('rua', 'B', 4), RUA5B = qrDe('rua', 'B', 5), RUA6B = qrDe('rua', 'B', 6);
 const RUA1A = qrDe('rua', 'A', 1), RUA2A = qrDe('rua', 'A', 2);
-// Os QR das gaiolas e o da expedição vêm do próprio script (servidor/Codigo.gs), como os arquivos de qr/.
-const SG = {};
-vm.runInNewContext(fs.readFileSync(path.join(RAIZ, 'servidor', 'Codigo.gs'), 'utf8'), SG);
-const QRG = n => { const g = SG.gaiolaDoNumero(n); return JSON.stringify({id: g.id, name: g.name}); }, nomeG = n => SG.gaiolaDoNumero(n).name;
-const EXPED = JSON.stringify(SG.EXPEDICAO);
 
+const chromium = navegador();
 let ok = 0, falhas = 0;
 const chk = (nome, cond, got) => {
   if (cond) ok++;
   else { falhas++; console.log('FALHA', nome, got === undefined ? '' : (typeof got === 'string' ? got : JSON.stringify(got)).slice(0, 500)); }
 };
 
-// ---------- console: nenhum erro, nenhum aviso ----------
-const sujeira = [], aceitar = new Map();      // aceitar: página → linhas de rede do navegador enquanto o teste corta a rede
-function vigiar(nome, pg) {
-  pg.on('console', m => {
-    if (m.type() !== 'error' && m.type() !== 'warning') return;
-    const re = aceitar.get(pg);
-    if (!(re && re.test(m.text()))) sujeira.push(`${nome} · ${m.type()}: ${m.text()}`);
-  });
-  pg.on('pageerror', e => sujeira.push(`${nome} · erro: ${e.message}`));
-  return pg;
-}
+const {sujeira, aceitar, vigiar} = criarVigia();
 
 // ---------- ajudantes ----------
-const txt = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText.trim() : ''; }, sel);
-const texto = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.trim() : ''; }, sel);   // como está escrito (sem as maiúsculas do CSS)
-async function esperar(pg, fn, arg, ms = 10000) {
-  try { await pg.waitForFunction(fn, arg, {timeout: ms, polling: 50}); return true; } catch (e) { return false; }
-}
 const noMapa = pn => pn.evaluate(() => document.querySelectorAll('#cg i:not([hidden]):not(.lift)').length);
 const esperarMapa = (pn, n) => esperar(pn, k => document.querySelectorAll('#cg i:not([hidden]):not(.lift)').length === k, n);
 const esperarToast = (pg, t, ms) => esperar(pg, x => document.querySelector('#tmsg').textContent.includes(x), t, ms);
 const esperarAvisoColetor = (pg, t, ms) => esperar(pg, x => document.querySelector('#toast').textContent === x, t, ms);
-const conectado = (pg, ms) => esperar(pg, () => document.querySelector('#netT').textContent === 'conectado' && document.querySelector('#aviso').hidden, null, ms);
 // A gaiola desenhada muda os pixels da tela: compara o retângulo dela com e sem a camada das gaiolas (não basta estar na página).
 async function gaiolaNaTela(pn, rota, area) {
   const b = await pn.evaluate(([r, a]) => { const c = S.cages.find(x => x.st === 'arm' && x.r[0] === r && (!a || x.area === a)), e = c && SPR.get(keyOf(c));
@@ -109,7 +71,9 @@ function lerColetor(co) {
             net: t('#netT'), aviso: document.querySelector('#aviso').hidden ? '' : t('#avisoT')};
   });
 }
-/** Bipa como o leitor do coletor: o texto chega como teclado e termina com Enter. Espera a tela responder. */
+/** O resultado aparece antes de a planilha responder: aqui o teste espera ela gravar (ou o bip ficar guardado no aparelho). */
+const gravou = (co, ms = 20000) => esperar(co, () => !FILA.length || FILA.some(x => x.off || x.perg), null, ms);
+/** Bipa como o leitor do coletor: o texto chega como teclado e termina com Enter. Espera a tela responder e a planilha gravar. */
 async function bipar(co, texto, alvo = '#body .res .rt, #body .ask, .err', ms = 20000) {
   await co.evaluate(() => { const e = document.querySelector('.err'); if (e) e.remove(); });
   await co.evaluate(() => { const b = document.querySelector('#body [data-act=prox]'); if (b) b.click(); });   // de uma vez: a tela de ok pode sumir sozinha
@@ -117,8 +81,13 @@ async function bipar(co, texto, alvo = '#body .res .rt, #body .ask, .err', ms = 
   await co.keyboard.type(texto, {delay: 4});
   await co.keyboard.press('Enter');
   await co.waitForSelector(alvo, {timeout: ms});
-  return lerColetor(co);
+  const antes = await lerColetor(co);
+  await gravou(co);
+  const depois = await lerColetor(co);                         // o resultado sai da tela sozinho: vale o que apareceu nela
+  return depois.rt || depois.ask || depois.err ? depois : Object.assign(antes, {net: depois.net, aviso: depois.aviso});
 }
+/** O resultado fica na tela até o próximo bip: os testes e os prints sem pressa (o tempo certo é conferido em fluxo.test.js). */
+const demorado = co => co.evaluate(() => { for (const k of Object.keys(TTL)) TTL[k] = 20000; });
 // Cada stage usa uma gaiola ainda não usada no dia (um QR novo). gaiolas: rota → números das gaiolas, na ordem.
 let proxGaiola = 1;
 const gaiolas = {};
@@ -136,7 +105,11 @@ async function stage(co, rota, zona, n = proxGaiola++) {
   return bipar(co, zona);
 }
 
-// Quanto tempo o painel leva para mostrar sozinho o que um aparelho bipou: do "ok" na tela do aparelho até o aviso no painel.
+/** A lista de aparelhos do Conectar, como está na tela. */
+const lerAps = pn => pn.$$eval('#conAps li.ap', es => es.map(e => ({nome: e.querySelector('.apnome') ? e.querySelector('.apnome').textContent : '', id: e.querySelector('.apl1 small').textContent,
+  st: e.querySelector('.stt').textContent, atv: e.querySelector('.atv').textContent, ult: e.querySelector('.ult') ? e.querySelector('.ult').textContent : '', bips: e.querySelector('.apl3').textContent})));
+
+// Quanto tempo o painel leva para mostrar sozinho o que um aparelho bipou: da gravação na planilha até o aviso no painel.
 const tempos = [];
 async function medir(co, pn, noPainel, acao) {
   await pn.evaluate(t => {
@@ -146,10 +119,8 @@ async function medir(co, pn, noPainel, acao) {
     ob.observe(m, {childList: true, characterData: true, subtree: true});
   }, noPainel);
   await co.evaluate(() => {
-    window.okEm = 0;
-    const b = document.querySelector('#body');
-    const ob = new MutationObserver(() => { if (b.querySelector('.res .rt') && !b.querySelector('.res .ic.q')) { window.okEm = Date.now(); ob.disconnect(); } });
-    ob.observe(b, {childList: true, subtree: true});
+    window.okEm = 0; let foi = 0;
+    const t = setInterval(() => { if (FILA.length) foi = 1; else if (foi) { window.okEm = Date.now(); clearInterval(t); } }, 5);
   });
   const r = await acao();
   const viu = await esperar(pn, () => window.visto > 0, null, 10000);
@@ -158,36 +129,11 @@ async function medir(co, pn, noPainel, acao) {
   return {r, ms};
 }
 
-(async () => {
-  fs.mkdirSync(PRINTS, {recursive: true});
-  for (const f of fs.readdirSync(PRINTS)) if (f.endsWith('.png')) fs.unlinkSync(path.join(PRINTS, f));
-  const s = await iniciar({atraso: ATRASO});
-  const estadoPlanilha = () => resposta(scriptLocal(s.estado.google).doGet({parameter: {a: 'estado', k: s.chave()}}));
-  const contar = rota => estadoPlanilha().cages.filter(c => c.r.includes(rota)).length;
-  const video = criarVideo([[QRG(500), 2], ['', 0.5], [RUA3B, 2.5]]);                     // o celular filma a gaiola 500 e a rua 3
-  const fotoSemQR = criarFoto('', path.join(path.dirname(video), 'sem-qr.bmp')), fotoGaiola = criarFoto(QRG(501), path.join(path.dirname(video), 'gaiola.bmp'));
-  const br = await chromium.launch({args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video}`]});
-  const print = async (pg, nome, inteira) => {                 // do topo da tela, com as animações paradas (prints iguais a cada vez)
-    await pg.evaluate(() => window.scrollTo(0, 0));
-    return pg.screenshot({path: path.join(PRINTS, nome + '.png'), fullPage: !!inteira, animations: 'disabled'});
-  };
-  const abertas = [];
-  async function abrir(nome, tam, url, extra) {
-    const ctx = await br.newContext(Object.assign({}, TAM[tam], extra || {}));
-    const pg = vigiar(nome, await ctx.newPage());
-    abertas.push([nome, pg]);
-    await pg.goto(url);
-    return pg;
-  }
-  const fechar = async pg => {                                  // fecha a aba como a pessoa fecha (a página avisa que saiu) e depois o navegador
-    abertas.splice(abertas.findIndex(x => x[1] === pg), 1);
-    await new Promise(ok => { pg.once('close', ok); pg.close({runBeforeUnload: true}); });
-    await new Promise(ok => setTimeout(ok, 300));
-    await pg.context().close();
-  };
-  let r, m, t;
-
-  try {
+// ================= as quatro partes, cada uma com o seu Google simulado e o seu navegador: rodam ao mesmo tempo =================
+const PARTES = {
+  // o dia do começo ao fim: painel, stage, saída, chegada, conectar, planilha do Excel e novo dia
+  async dia({s, br, abertas, abrir, fechar, print, estadoPlanilha, contar}) {
+    let r, m, t;
     // ===================== 1. painel no computador do coordenador =====================
     const pn = await abrir('painel', 'computador', `${s.SITE}?k=${s.chave()}`);
     await pn.waitForSelector('body.ready', {timeout: 30000});
@@ -213,6 +159,7 @@ async function medir(co, pn, noPainel, acao) {
     chk('coletor conectado', await conectado(co), await lerColetor(co));
     chk('a chave sai da barra de endereço do coletor', !co.url().includes('k='), co.url());
     chk('três modos', await co.locator('.modes button').count() === 3);
+    await demorado(co);
     m = await medir(co, pn, 'VS1 → Rua 3', () => stage(co, 'VS1', RUA3B));
     chk('stage: QR da gaiola, rota digitada e QR da rua', m.r.rt === 'VS1' && m.r.dest === '→ Rua 3 · Lado B', m.r);
     await print(co, 'c3_ok');
@@ -262,7 +209,7 @@ async function medir(co, pn, noPainel, acao) {
     fal = await lerFaltam();
     chk('saída de outra rua: o pé do cartão passa para a Rua 4 e diz que não falta mais VU', r.rt === 'VU1 expedida!' && !!fal && fal.t === 'Não faltam gaiolas da VU na Rua 4 · Lado B' && fal.zero && fal.umaLinha, [r, fal]);
     await co.click('#body [data-act=desfazer]');
-    chk('Desfazer: a VU1 volta para a rua 4 e o pé do cartão acompanha', await faltamNoColetor('Falta 1 gaiola da VU na Rua 4 · Lado B'), await lerFaltam());
+    chk('Desfazer: a VU1 volta para a rua 4 e o pé do cartão acompanha', await faltamNoColetor('Falta 1 gaiola da VU na Rua 4 · Lado B') && await gravou(co), await lerFaltam());
     // outro coletor põe mais uma VU na rua 4: o pé do cartão se atualiza sozinho; desfeito, volta
     const outro = clienteDe(scriptLocal(s.estado.google), s.chave());
     const vu2 = outro('stage', {raw: 'VU2', gaiola: QRG(470), zona: RUA4B, origem: 'coletor', uid: 'vu2-outro'});
@@ -270,23 +217,21 @@ async function medir(co, pn, noPainel, acao) {
     outro('desfazer', {evento: vu2.evento, origem: 'coletor', uid: 'vu2-desfeito'});
     chk('e volta quando ele desfaz', await faltamNoColetor('Falta 1 gaiola da VU na Rua 4 · Lado B') && await esperarMapa(pn, 3), [await lerFaltam(), await noMapa(pn)]);
 
-    // ===================== 4. chegada na vaga: QR da gaiola, chegou?, corredor, vaga e tela verde =====================
+    // ===================== 4. chegada na vaga: QR da gaiola, corredor, vaga e tela verde =====================
     await co.click('[data-mode=chegada]');
     chk('a caminho na lista da chegada', await esperar(co, () => { const l = document.querySelector('#lista').innerText; return l.includes('VS1') && l.includes('0 de 2'); }), await txt(co, '#lista'));
     await print(co, 'g6_chegada_lista', true);
-    await bipar(co, QRG(gaiolas.VS1[0]), '#body [data-act=chegou]');
-    chk('chegada: pergunta se chegou', await esperar(co, () => document.querySelector('#body .ask p').textContent === 'VS1 chegou na vaga?'), await txt(co, '#body'));
-    await print(co, 'q5_chegou');
-    await co.click('#body [data-act=chegou]');
-    await co.waitForSelector('#body [data-corredor]');
+    await bipar(co, QRG(gaiolas.VS1[0]), '#body [data-corredor]');
+    chk('chegada: a primeira gaiola da rota pergunta o corredor', await texto(co, '#body .ask p') === 'Em qual corredor ficou a VS1?', await txt(co, '#body'));
     t = (await co.$$eval('#body [data-corredor] span', es => es.map(e => e.textContent))).join(' | ');
     chk('os quatro corredores', t === 'Vagas 1 a 15 | Vagas 16 a 44 | Vagas 45 a 54 | Vagas 55 a 64', t);
     await print(co, 'q6_corredor');
     await co.click('#body [data-corredor="3"]');
     await co.waitForSelector('#body [data-vaga]');
     t = (await co.$$eval('#body [data-vaga]', es => es.map(e => e.dataset.vaga))).join();
-    chk('corredor 55 a 64: as 10 vagas', t === '55,56,57,58,59,60,61,62,63,64', t);
+    chk('corredor 55 a 64: as 10 vagas, com os outros corredores em cima', t === '55,56,57,58,59,60,61,62,63,64' && (await co.$$eval('#body .abas button', es => es.map(e => e.textContent + (e.getAttribute('aria-pressed') === 'true' ? '*' : '')))).join() === '1 a 15,16 a 44,45 a 54,55 a 64*', t);
     await print(co, 'q7_vagas');
+    await co.waitForTimeout(350);                                     // o toque logo que a tela aparece não escolhe a vaga
     m = await medir(co, pn, 'VS1 chegou na vaga 58 · 1 de 2', async () => { await co.click('#body [data-vaga="58"]'); await co.waitForSelector('#body .res.verde'); return lerColetor(co); });
     chk('tela verde: na vaga e expedida', m.r.rt === 'VS1' && m.r.dest === 'Na vaga 58 · expedida' && m.r.det.includes('Sombra da rua 3'), m.r);
     await print(co, 'g7_chegou');
@@ -380,9 +325,7 @@ async function medir(co, pn, noPainel, acao) {
     await pn.click('#con [data-aps]');
     await pn.waitForSelector('#conAps li.ap');
     const [nomeCol, devCol] = await co.evaluate(() => [NOME, DEV]);
-    const lerAps = () => pn.$$eval('#conAps li.ap', es => es.map(e => ({nome: e.querySelector('.apnome') ? e.querySelector('.apnome').textContent : '', id: e.querySelector('.apl1 small').textContent,
-      st: e.querySelector('.stt').textContent, atv: e.querySelector('.atv').textContent, ult: e.querySelector('.ult') ? e.querySelector('.ult').textContent : '', bips: e.querySelector('.apl3').textContent})));
-    const aps = await lerAps();
+    const aps = await lerAps(pn);
     const apSrv = estadoPlanilha().aps.find(a => a.id === devCol);
     chk('a lista abre: nome, ID, coletor, online, o que está fazendo, o último bip e quantos', aps.length === 1 && aps[0].nome === nomeCol && aps[0].id === `ID ${devCol} · coletor` && aps[0].st === 'online'
       && aps[0].atv === 'Chegada na vaga' && apSrv.b > 1 && aps[0].ult.startsWith(`último: ${apSrv.u.msg} · `) && new RegExp(`^${apSrv.b} bips · conectado desde \\d\\d:\\d\\d$`).test(aps[0].bips), [aps, apSrv]);
@@ -395,22 +338,22 @@ async function medir(co, pn, noPainel, acao) {
     await pn.fill('#apNome', 'Coletor  Lado B ');
     await pn.press('#apNome', 'Enter');
     chk('renomear no painel', await esperarToast(pn, 'Renomeado: Coletor Lado B. O aparelho também passa a se chamar assim.')
-      && await esperar(pn, () => { const e = document.querySelector('#conAps .apnome'); return !!e && e.textContent === 'Coletor Lado B'; }), [await txt(pn, '#tmsg'), await lerAps()]);
+      && await esperar(pn, () => { const e = document.querySelector('#conAps .apnome'); return !!e && e.textContent === 'Coletor Lado B'; }), [await txt(pn, '#tmsg'), await lerAps(pn)]);
     chk('o coletor passa a se chamar assim, sozinho', await esperar(co, () => document.querySelector('#foot').textContent === 'Coletor Lado B', null, 20000), await txt(co, '#foot'));
     const atividade = a => esperar(pn, x => { const e = document.querySelector('#conAps .atv'); return !!e && e.textContent === x; }, a);
     await co.click('.modes [data-mode=saida]');
-    chk('trocou de modo no coletor: o painel mostra na hora', await atividade('Expedição: saída para a vaga'), await lerAps());
+    chk('trocou de modo no coletor: o painel mostra na hora', await atividade('Expedição: saída para a vaga'), await lerAps(pn));
     const faltaVU = 'Faltam 2 gaiolas da VU na Rua 4 · Lado B';                // a VU1 do coletor e a VU2 que o painel pôs na rua 4
     chk('na Saída, o painel mostra o mesmo "faltam" do pé do cartão do coletor', await esperar(pn, x => { const e = document.querySelector('#conAps .apf'); return !!e && e.textContent === x; }, faltaVU)
-      && await texto(co, '#faltam span') === faltaVU, [await lerAps(), await texto(co, '#faltam')]);
+      && await texto(co, '#faltam span') === faltaVU, [await lerAps(pn), await texto(co, '#faltam')]);
     await co.click('.modes [data-mode=stage]');
-    chk('stage zone (o "faltam" é só da Saída)', await atividade('Stage zone') && !(await pn.$('#conAps .apf')) && await co.evaluate(() => document.querySelector('#faltam').hidden), await lerAps());
+    chk('stage zone (o "faltam" é só da Saída)', await atividade('Stage zone') && !(await pn.$('#conAps .apf')) && await co.evaluate(() => document.querySelector('#faltam').hidden), await lerAps(pn));
     await co.click('.modes [data-mode=chegada]');
-    chk('e chegada de novo', await atividade('Chegada na vaga'), await lerAps());
+    chk('e chegada de novo', await atividade('Chegada na vaga'), await lerAps(pn));
     await co.click('#bCfg');
     await co.fill('#cfgNome', 'Zebra 1');
     await co.click('#cfg [data-close]');
-    chk('renomear no coletor: o painel mostra na hora', await esperar(pn, () => { const e = document.querySelector('#conAps .apnome'); return !!e && e.textContent === 'Zebra 1'; }), await lerAps());
+    chk('renomear no coletor: o painel mostra na hora', await esperar(pn, () => { const e = document.querySelector('#conAps .apnome'); return !!e && e.textContent === 'Zebra 1'; }), await lerAps(pn));
     await pn.waitForTimeout(400);
     await print(pn, 'g9b_coletores_conectados');
     await pn.keyboard.press('Escape');
@@ -478,9 +421,18 @@ async function medir(co, pn, noPainel, acao) {
     await coR.goto(`${s.SITE}coletor/`);
     chk('coletor desligado no novo dia: ligou de novo e não tem mais nada de antes', await conectado(coR, 15000) && await esperar(coR, () => !document.querySelector('#hist .hi') && FILA.length === 0),
       [await txt(coR, '#hist'), await lerColetor(coR)]);
+    chk('e diz que o bip guardado ficou fora', await texto(coR, '#toast') === 'Novo dia: o coletor recomeçou. 1 bip guardado de antes ficou fora.', await texto(coR, '#toast'));
     chk('o bip guardado sem rede antes do novo dia não entrou no dia novo', contar('VR2') === 0 && contar('VR1') === 0, [contar('VR1'), contar('VR2')]);
     await fechar(coR);
-
+  },
+  // rua cheia, Expedição (ordem, só a letra), Chegou com a vaga, Vagas, Ver tudo e sombra do Lado A
+  async expedicao({s, abrir, print, estadoPlanilha}) {
+    let r, t;
+    const pn = await abrir('painel', 'computador', `${s.SITE}?k=${s.chave()}`);
+    const co = await abrir('coletor', 'coletor', `${s.SITE}coletor/?k=${s.chave()}`);
+    await pn.waitForSelector('body.ready', {timeout: 30000});
+    chk('painel e coletor conectados', await conectado(co) && await esperar(pn, () => /^Ao vivo/.test(document.querySelector('#liveT').textContent)), await lerColetor(co));
+    await demorado(co);
     // ===================== 11. rua 3 cheia, como na foto aprovada =====================
     // 25 bips seguidos do coletor (25 gaiolas), gravados direto no script sem esperar a tela: VS1 a VS20 e de novo VS1 a VS5.
     const [devCo, nomeCo] = await co.evaluate(() => [DEV, NOME]);
@@ -534,9 +486,14 @@ async function medir(co, pn, noPainel, acao) {
     await print(pn, 'x5_expedicao_ordenar');
     await pn.click('#expB [data-ord="L:VS"]');
     t = await pn.$$eval('#expB .xa .xrr', es => es.map(e => e.textContent));
-    chk('ordenar por VS: as VS primeiro, em ordem, e as outras depois', t.length === 5 && t.slice(0, 3).every(x => x.startsWith('VS')) && emOrdem(t.slice(0, 3)) && t.slice(3).join() === 'VJ1,VJ6', t);
-    t = (await pn.$$eval('#expB .fh', es => es.map(e => e.textContent))).join(' | ');
-    chk('títulos: VS primeiro e depois as outras rotas', t.startsWith('VS · 3 | Outras rotas · 2') && await txt(pn, '#expB .ob b') === 'VS', t);
+    chk('só a letra VS: as outras gaiolas somem, e as VS ficam em ordem', t.length === 3 && t.every(x => x.startsWith('VS')) && emOrdem(t), t);
+    t = await pn.$$eval('#expB .xr .xc', es => es.map(e => e.textContent));
+    chk('e as rotas embaixo também são só as VS', t.length === 3 && t.every(x => x.startsWith('VS')), t);
+    chk('o título e o botão dizem a letra', await texto(pn, '#expB .xtop .grp') === 'VS a caminho da vaga · 3' && await texto(pn, '#expB [data-menu]') === 'Só a letra VS' && (await pn.$$('#expB .fh')).length === 0, await txt(pn, '#expB .xtop'));
+    await pn.waitForTimeout(300);
+    await print(pn, 'x5b_expedicao_so_a_letra');
+    await pn.click('#expB .ob.so');
+    chk('"Mostrar todas" volta para a lista inteira', (await pn.$$('#expB .xa')).length === 5 && await texto(pn, '#expB [data-menu] b') === 'Rota (A → Z)' && !(await pn.$('#expB .ob.so')), await txt(pn, '#expB .xtop'));
     await pn.click('#expB [data-menu]'); await pn.click('#expB [data-ord="recente"]');
     t = await pn.$$eval('#expB .xa .xrr', es => es.map(e => e.textContent));
     chk('saída mais recente primeiro', t[0] === 'VJ1' && t.length === 5, t);
@@ -610,13 +567,17 @@ async function medir(co, pn, noPainel, acao) {
     await pn.keyboard.press('Escape');
     chk('Esc fecha só a janela de cima (o Chegou); as Vagas continuam', await pn.evaluate(() => document.querySelector('#cheg').hidden && !document.querySelector('#vagas').hidden), null);
     await pn.keyboard.press('Escape');
-    // coletor: a VS1 já tem vaga hoje, então o "chegou?" já oferece a vaga 3
+    // Ver tudo: a vaga da rota em cada situação (na vaga, a caminho, no stage e o que falta chegar)
+    const noTudo = async rota => { await pn.click('#bTudo'); await pn.click('#tudo [data-sort="exp"]'); const x = await texto(pn, `#tudoB .tile[data-code="${rota}"]`); await pn.waitForTimeout(350); return x; };
+    t = await noTudo('VS1');
+    chk('Ver tudo: a rota diz para qual vaga vai, quantas estão nela e quantas estão a caminho dela', ['→ vaga 3', '1 a caminho da vaga 3', '1 na vaga 3', 'Falta 1 gaiola para a vaga 3'].every(x => t.includes(x)), t);
+    await print(pn, 'x7b_ver_tudo_com_a_vaga');
+    await pn.keyboard.press('Escape');
+    // coletor: outro aparelho já deixou uma VS1 na vaga 3, então a próxima VS1 vai sozinha para ela
     await co.click('[data-mode=chegada]');
-    await bipar(co, QRG(320), '#body .ask');
-    chk('coletor: rota que já chegou oferece a vaga direto', await esperar(co, () => !!document.querySelector('#body [data-vaga="3"]')), await txt(co, '#body'));
-    await co.waitForTimeout(600);                                       // o toque logo que o botão aparece não conta
-    await co.click('#body [data-vaga="3"]');
-    chk('coletor: um toque e a tela verde', await esperar(co, () => { const e = document.querySelector('#body .res.verde .dest'); return !!e && e.textContent === 'Na vaga 3 · expedida'; }), await txt(co, '#body'));
+    r = await bipar(co, QRG(320), '#body .res.verde');
+    chk('coletor: rota que já chegou vai sozinha para a mesma vaga, sem nenhum toque', r.rt === 'VS1' && r.dest === 'Na vaga 3 · expedida' && r.det === '2 de 2 chegaram · as gaiolas VS1 do volumoso estão na vaga 3', r);
+    chk('e a planilha tem a vaga', estadoPlanilha().cages.filter(c => c.r[0] === 'VS1' && c.st === 'ok' && c.vg === 3).length === 2, null);
     await co.click('[data-mode=stage]');
     // sombra do Lado A nas ruas 1 e 2 (onde a parede da doca encosta): a gaiola aparece e o foco abre ali
     for (const [x, rota, zona] of [[340, 'VK1', RUA1A], [341, 'VK1', RUA1A], [342, 'VK1', RUA1A], [343, 'VW3', RUA2A], [344, 'VW3', RUA2A]]) {
@@ -661,13 +622,22 @@ async function medir(co, pn, noPainel, acao) {
     await pn.click('#con [data-dia=pedir]');
     await pn.click('#con [data-dia=sim]');
     chk('outro novo dia limpa a rua 3', await esperarToast(pn, 'Novo dia: mapa limpo') && await esperarMapa(pn, 0), [await txt(pn, '#tmsg'), await noMapa(pn)]);
-
+  },
+  // celular com câmera, bloqueios, sem internet, resposta perdida, script fora do ar, dois coletores e as chaves
+  async aparelhos({s, abrir, fechar, print, estadoPlanilha, contar, fotoSemQR, fotoGaiola}) {
+    let r, m;
+    const pn = await abrir('painel', 'computador', `${s.SITE}?k=${s.chave()}`);
+    const co = await abrir('coletor', 'coletor', `${s.SITE}coletor/?k=${s.chave()}`);
+    await pn.waitForSelector('body.ready', {timeout: 30000});
+    chk('painel e coletor conectados', await conectado(co) && await esperar(pn, () => /^Ao vivo/.test(document.querySelector('#liveT').textContent)), await lerColetor(co));
+    await demorado(co);
+    const link1 = `${s.SITE}coletor/?k=${s.chave()}`;
     // ===================== 12. celular: câmera ao vivo =====================
     const cel = await abrir('celular', 'celular', `${s.SITE}coletor/?k=${s.chave()}`, {permissions: ['camera']});
     chk('celular começa na câmera', await esperar(cel, () => !!document.querySelector('[data-modo=camera][aria-pressed=true]')));
-    await pn.click('#bLive');
+    await pn.click('#bLive'); await pn.click('#con [data-aps]');
     chk('painel: 1 coletor e 1 celular conectados', await esperar(pn, () => document.querySelector('#conApsN').textContent === '2 de 10'
-      && [...document.querySelectorAll('#conAps .apl1 small')].map(e => e.textContent.split(' · ')[1]).sort().join() === 'celular,coletor'), await lerAps());
+      && [...document.querySelectorAll('#conAps .apl1 small')].map(e => e.textContent.split(' · ')[1]).sort().join() === 'celular,coletor'), await lerAps(pn));
     await pn.keyboard.press('Escape');
     await cel.waitForSelector('#rota:not([hidden])', {timeout: 30000});
     chk('a câmera leu o QR da gaiola', await txt(cel, '#rotaG .tag') === nomeG(500), await txt(cel, '#rotaG'));
@@ -717,9 +687,9 @@ async function medir(co, pn, noPainel, acao) {
       && (await texto(co, '#body .ask.alerta')).includes('VT1 já está na Rua 3 · Lado B. Guardar na Rua 4 · Lado B mesmo assim?')
       && (await co.$$eval('#body .ask [data-act]', es => es.map(e => e.dataset.act + ':' + e.textContent))).join() === 'nao:Não, levar para a Rua 3,sim:Sim, guardar na Rua 4', await txt(co, '#body'));
     await print(co, 'q8_alerta');
-    await co.click('#body [data-act=nao]');
-    await co.click('#body [data-act=trocar]');
-    await co.click('[data-act=digitar]');                                  // digitar: o código escrito em cima do QR
+    await tocar(co, '#body [data-act=nao]');
+    await tocar(co, '#body [data-act=trocar]');
+    await tocar(co, '[data-act=digitar]');                                 // digitar: o código escrito em cima do QR
     await co.fill('#digV', nomeG(502).toLowerCase().replace('-', '')); await co.press('#digV', 'Enter');
     chk('digitar o código da gaiola', await esperar(co, x => !document.querySelector('#rota').hidden && document.querySelector('#rotaG .tag').textContent === x, nomeG(502)), await lerColetor(co));
     await digitarRota(co, 'VZ1');
@@ -756,7 +726,7 @@ async function medir(co, pn, noPainel, acao) {
     // ===================== 15. resposta perdida: o reenvio não duplica =====================
     s.estado.modo = 'perder1';
     r = await stage(co, 'VZ5', RUA4B);
-    chk('resposta perdida: o coletor reenvia e mostra ok', r.rt === 'VZ5' && !r.fila, r);
+    chk('resposta perdida: o coletor mostra o resultado e reenvia sozinho', r.rt === 'VZ5' && await esperar(co, () => !FILA.length) && await conectado(co), [r, await lerColetor(co)]);
     chk('resposta perdida: uma gaiola só na planilha', contar('VZ5') === 1, contar('VZ5'));
 
     // ===================== 16. script fora do ar =====================
@@ -783,30 +753,30 @@ async function medir(co, pn, noPainel, acao) {
     const situacaoDe = (d, x) => esperar(pn, ([d, x]) => { const b = document.querySelector(`#conAps [data-desl="${d}"]`); return x === null ? !b : !!b && b.closest('li').querySelector('.stt').textContent === x; }, [d, x], 20000);
     await pn.click('#bLive');
     await pn.waitForSelector(`#conAps [data-desl="${dev2}"]`);
-    chk('a lista mostra os dois coletores', (await lerAps()).length === 2, await lerAps());
+    chk('a lista mostra os dois coletores', (await lerAps(pn)).length === 2, await lerAps(pn));
     await co2.evaluate(() => { Object.defineProperty(document, 'hidden', {value: true, configurable: true}); Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true}); document.dispatchEvent(new Event('visibilitychange')); });
-    chk('o coletor 2 saiu da tela: "fora da tela"', await situacaoDe(dev2, 'fora da tela'), await lerAps());
+    chk('o coletor 2 saiu da tela: "fora da tela"', await situacaoDe(dev2, 'fora da tela'), await lerAps(pn));
     chk('e o botão conta os de fora', await texto(pn, '#conApsN') === '1 de 10 · 1 fora', await texto(pn, '#conApsN'));
     await co2.evaluate(() => { delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); });
-    chk('voltou para a tela: online de novo', await situacaoDe(dev2, 'online'), await lerAps());
+    chk('voltou para a tela: online de novo', await situacaoDe(dev2, 'online'), await lerAps(pn));
     await pn.click(`#conAps [data-desl="${dev2}"]`);
     chk('desconectar pergunta antes, no painel', /^Desconectar .+\? A tela dele fecha sozinha\.$/.test(await texto(pn, '#conAps .apq')), await texto(pn, '#conAps .apq'));
     await pn.click('#conAps [data-desl-nao]');
-    chk('"Não" não desconecta', !(await pn.$('#conAps .apq')) && !!(await pn.$(`#conAps [data-desl="${dev2}"]`)), await lerAps());
+    chk('"Não" não desconecta', !(await pn.$('#conAps .apq')) && !!(await pn.$(`#conAps [data-desl="${dev2}"]`)), await lerAps(pn));
     await pn.click(`#conAps [data-desl="${dev2}"]`);
     await pn.click('#conAps [data-desl-sim]');
-    chk('desconectado pelo painel: sai da lista na hora', await esperarToast(pn, 'desconectado: a tela dele fecha sozinha.') && await situacaoDe(dev2, null), await lerAps());
+    chk('desconectado pelo painel: sai da lista na hora', await esperarToast(pn, 'desconectado: a tela dele fecha sozinha.') && await situacaoDe(dev2, null), await lerAps(pn));
     chk('e o coletor 2 fecha, com o aviso', await esperar(co2, () => !document.querySelector('#fim').hidden && document.querySelector('#fimT').textContent === 'Desconectado pelo painel', null, 20000), await txt(co2, '#fim'));
     await print(co2, 'x10_desconectado_pelo_painel');
     await co2.click('#fimB');
-    chk('"Conectar de novo": o coletor 2 volta para a lista', await conectado(co2, 15000) && await situacaoDe(dev2, 'online'), [await lerColetor(co2), await lerAps()]);
+    chk('"Conectar de novo": o coletor 2 volta para a lista', await conectado(co2, 15000) && await situacaoDe(dev2, 'online'), [await lerColetor(co2), await lerAps(pn)]);
     await co2.click('#bCfg');
     await co2.click('#cfg [data-desc]');
     chk('"Desconectar este aparelho" no coletor pergunta se tem certeza', (await texto(co2, '#cfgT')).startsWith('Desconectar?') && !!(await co2.$('#cfg [data-desc-sim]')), await txt(co2, '#cfg'));
     await print(co2, 'x11_desconectar_no_coletor');
     await co2.click('#cfg [data-desc-sim]');
     chk('o coletor 2 fecha: Desconectado', await esperar(co2, () => !document.querySelector('#fim').hidden && document.querySelector('#fimT').textContent === 'Desconectado'), await txt(co2, '#fim'));
-    chk('e sai da lista do painel na hora', await situacaoDe(dev2, null), await lerAps());
+    chk('e sai da lista do painel na hora', await situacaoDe(dev2, null), await lerAps(pn));
     await pn.keyboard.press('Escape');
     await fechar(co2);
     // um segundo computador com o painel: o selo conta os dois; fechou, volta para um
@@ -843,7 +813,10 @@ async function medir(co, pn, noPainel, acao) {
     chk('o coletor volta pelo QR novo', await esperarAvisoColetor(co, 'Coletor conectado.'), await txt(co, '#toast'));
     chk('e manda o que estava na fila', await conectado(co, 15000) && contar('VZ7') === 1, [await lerColetor(co), contar('VZ7')]);
     chk('painel: VZ7 no mapa', await esperarMapa(pn, 14), await noMapa(pn));
-
+  },
+  // site sem o endereço do script e a página de teste
+  async teste({s, br, abertas, abrir, fechar, print}) {
+    let t;
     // ===================== 20. site publicado sem o endereço do script =====================
     s.estado.semEndereco = true;
     const pn2 = await abrir('painel sem endereço', 'computador', s.SITE);
@@ -890,22 +863,56 @@ async function medir(co, pn, noPainel, acao) {
     chk('rede bloqueada: texto para a TI com os endereços', !(await tb.$eval('#ti', e => e.hidden)) && (await txt(tb, '#tiT')).includes('script.google.com, script.googleusercontent.com, docs.google.com'), await txt(tb, '#ti'));
     await print(tb, 't4_teste_bloqueado', true);
     await fechar(tb);
+  }
+};
 
-    // ===================== 22. como os pedidos saem =====================
-    chk('nenhuma pré-consulta (CORS simples)', s.estado.preconsultas === 0, s.estado.preconsultas);
-    const posts = s.estado.pedidos.filter(p => p.metodo === 'POST');
-    chk('gravações por POST com corpo text/plain', posts.length > 20 && posts.every(p => /^text\/plain/.test(p.tipo)), [...new Set(posts.map(p => p.tipo))]);
-    chk('leituras por GET', s.estado.pedidos.filter(p => p.metodo === 'GET').every(p => ['estado', 'rota', 'gaiola', 'ping'].includes(p.a)), [...new Set(s.estado.pedidos.filter(p => p.metodo === 'GET').map(p => p.a))]);
+async function rodar(nome, midia) {
+  const s = await iniciar({atraso: ATRASO}), abertas = [];
+  const estadoPlanilha = () => resposta(scriptLocal(s.estado.google).doGet({parameter: {a: 'estado', k: s.chave()}}));
+  const contar = rota => estadoPlanilha().cages.filter(c => c.r.includes(rota)).length;
+  const br = await chromium.launch({args: cameraFalsa(midia.video)});
+  const print = async (pg, arq, inteira) => {                  // do topo da tela, com as animações paradas (prints iguais a cada vez)
+    await pg.evaluate(() => window.scrollTo(0, 0));
+    return pg.screenshot({path: path.join(PRINTS, arq + '.png'), fullPage: !!inteira, animations: 'disabled'});
+  };
+  async function abrir(quem, tam, url, extra) {
+    const ctx = await br.newContext(Object.assign({}, TAM[tam], extra || {}));
+    const pg = vigiar(quem, await ctx.newPage());
+    abertas.push([quem, pg]);
+    await pg.goto(url);
+    return pg;
+  }
+  const fechar = async pg => {                                  // fecha a aba como a pessoa fecha (a página avisa que saiu) e depois o navegador
+    abertas.splice(abertas.findIndex(x => x[1] === pg), 1);
+    await new Promise(pronto => { pg.once('close', pronto); pg.close({runBeforeUnload: true}); });
+    await new Promise(pronto => setTimeout(pronto, 300));
+    await pg.context().close();
+  };
+  try {
+    await PARTES[nome](Object.assign({s, br, abertas, abrir, fechar, print, estadoPlanilha, contar}, midia));
+    // como os pedidos saem
+    const posts = s.estado.pedidos.filter(p => p.metodo === 'POST'), gets = s.estado.pedidos.filter(p => p.metodo === 'GET');
+    chk(`${nome}: nenhuma pré-consulta (CORS simples)`, s.estado.preconsultas === 0, s.estado.preconsultas);
+    chk(`${nome}: gravações por POST com corpo text/plain`, (posts.length > 0 || nome === 'teste') && posts.every(p => /^text\/plain/.test(p.tipo)), [...new Set(posts.map(p => p.tipo))]);
+    chk(`${nome}: leituras por GET`, gets.length > 0 && gets.every(p => ['estado', 'ping'].includes(p.a)), [...new Set(gets.map(p => p.a))]);
   } catch (e) {
     falhas++;
-    console.log('FALHA (o teste parou)', e.message.split('\n').slice(0, 4).join(' | '));
-    for (const [nome, pg] of abertas) await pg.screenshot({path: path.join(PRINTS, `erro_${nome.replace(/\W+/g, '_')}.png`)}).catch(() => {});
+    console.log(`FALHA (${nome}: o teste parou)`, e.stack.split('\n').slice(0, 6).join(' | '));
+    for (const [quem, pg] of abertas) await pg.screenshot({path: path.join(PRINTS, `erro_${nome}_${quem.replace(/\W+/g, '_')}.png`)}).catch(() => {});
   }
-  chk('console sem erros nem avisos em todas as telas', sujeira.length === 0, sujeira.join('\n  '));
-
   await br.close();
   await s.fechar();
-  fs.rmSync(path.dirname(video), {recursive: true, force: true});
+}
+
+(async () => {
+  const quais = process.argv.slice(2).filter(x => PARTES[x]);                       // node telas.test.js expedicao: só uma parte
+  fs.mkdirSync(PRINTS, {recursive: true});
+  if (!quais.length) for (const f of fs.readdirSync(PRINTS)) if (f.endsWith('.png')) fs.unlinkSync(path.join(PRINTS, f));
+  const video = criarVideo([[QRG(500), 2], ['', 0.5], [RUA3B, 2.5]]), pasta = path.dirname(video);            // o celular filma a gaiola 500 e a rua 3
+  const midia = {video, fotoSemQR: criarFoto('', path.join(pasta, 'sem-qr.bmp')), fotoGaiola: criarFoto(QRG(501), path.join(pasta, 'gaiola.bmp'))};
+  await Promise.all((quais.length ? quais : Object.keys(PARTES)).map(n => rodar(n, midia)));
+  chk('console sem erros nem avisos em todas as telas', sujeira.length === 0, sujeira.join('\n  '));
+  fs.rmSync(pasta, {recursive: true, force: true});
   console.log(`  painel mostrou o bip sozinho em: ${tempos.map(x => x === null ? 'nunca' : (x / 1000).toFixed(2) + ' s').join(' · ')} (Google simulado: ${ATRASO} ms por resposta)`);
   console.log(`  prints: ${fs.readdirSync(PRINTS).filter(f => f.endsWith('.png')).length} em testes/telas/prints`);
   console.log(falhas ? `telas: FALHAS: ${falhas}` : 'telas: tudo certo', '· verificações ok:', ok);

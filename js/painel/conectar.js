@@ -103,9 +103,8 @@ $('#con').addEventListener('click', async e => {
   const b = e.target.closest('[data-dia]'); if (!b) return;
   if (b.dataset.dia !== 'sim') { conPasso = b.dataset.dia === 'pedir' ? 'dia' : ''; desenharConectar(); return; }
   b.disabled = true;
-  const r = await api('novoDia', {}); $('#con').hidden = true;
-  if (!r || r.status !== 'ok') { if (r) toast(r.msg, '', null, true); else avisarFalha(); return; }
-  aplicarEstado(r.estado); st = {v: 'home'}; render(); syncHash(); requestAnimationFrame(camera); syncSprites('anim'); toast('Novo dia: mapa limpo');
+  const r = await gravar([['novoDia', {}]]); $('#con').hidden = true;        // na vez dele: depois do que ainda está indo para a planilha
+  if (!r) avisarFalha(); else if (r.status !== 'ok') toast(r.msg, '', null, true);
 });
 $('#bLive').onclick = abrirConectar;
 $('#bScan').onclick = abrirConectar;
