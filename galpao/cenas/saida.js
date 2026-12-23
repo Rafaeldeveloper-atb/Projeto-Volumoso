@@ -7,6 +7,8 @@
 //                                para levar ou aparelho que pede pouco movimento
 //   V3.saida.parar(g)            para no ato: some com a gaiola e com quem leva, devolve as vizinhas e chama aoFim(false). Aceita o id; sem nada, para todas
 //   V3.saida.indo()              [{x, z, lado, falta}] de cada gaiola que está saindo ou esperando a vez; falta: a distância até o fim
+//   V3.saida.maximo              quantas andam ao mesmo tempo
+// Na página do galpão a rota vai numa etiqueta em cima de quem leva; no painel, num rótulo (js/rotulos.js), que lê g.quem.
 // Por onde sai: pelo MEIO da rua, quando a frente está livre; pelo VÃO de trás, quando a carretilha ou uma ilhota tapa a frente (atrás da Rua 1
 // há espaço); a da sombra do Lado B, pelo meio das duas fileiras dela; a do Lado A, de lado, direto para o corredor. Na rua a gaiola não gira.
 'use strict';
@@ -170,7 +172,7 @@ return true;
   }
   function comecar(a) {                                                // entrou numa etapa
     const q = a.c.etapas[a.n]; a.t = 0; if (a.passe < a.n) a.passe = q.vez ? -1 : a.n;
-    if (q.solta) { GA.soltar(a.g); a.g.rua = null; a.saiu = true; if (a.g.rota) { a.g.eti = V3.etiqueta(a.g.rota, 'cam'); V3.cena.add(a.g.eti); } }
+    if (q.solta) { GA.soltar(a.g); a.g.rua = null; a.saiu = true; if (a.g.rota && !V3.cfg.painel) { a.g.eti = V3.etiqueta(a.g.rota, 'cam'); V3.cena.add(a.g.eti); } }
   }
   function passo(a, dt) {
     const E = a.c.etapas, q = E[a.n]; let lim = 0;
@@ -197,10 +199,10 @@ return true;
   V3.animar(dt => { for (let i = 0; i < indo.length;) if (GA.lista[indo[i].g.i] !== indo[i].g) acabar(indo[i], false); else if (passo(indo[i], dt)) acabar(indo[i], true); else i++; if (indo.length || tortas.size) abrir(); });
 
   V3.saida = {
-    caminho, livre: g => { const c = caminho(g); return !!c && faixaLivre({c}); }, tortas,
+    maximo: V3.fraco ? 5 : 9, caminho, livre: g => { const c = caminho(g); return !!c && faixaLivre({c}); }, tortas,
     levar(g, quem, {aoFim} = {}) {
       const c = V3.calmo || !quem ? null : caminho(g); if (!c) return false;
-      const a = {g, quem, c, aoFim, via: '', d: 0, v: 0, va: 0, n: 0, t: 0, passe: -1, abre: 0, gente: 0, o: {}, l: {}, f: {}, mao: {D: {q: null, t: 1}, E: {q: null, t: 1}}}; c.em(0, a.o); Object.assign(quem, {x: a.o.qx, z: a.o.qz, ry: a.o.qr, pose: 'leva', de: null, some: false, vulto: 0, vv: 0, novo: true}); indo.push(a); comecar(a); return true;
+      const a = {g, quem, c, aoFim, via: '', d: 0, v: 0, va: 0, n: 0, t: 0, passe: -1, abre: 0, gente: 0, o: {}, l: {}, f: {}, mao: {D: {q: null, t: 1}, E: {q: null, t: 1}}}; c.em(0, a.o); Object.assign(quem, {x: a.o.qx, z: a.o.qz, ry: a.o.qr, pose: 'leva', de: null, some: false, vulto: 0, vv: 0, novo: true}); g.quem = quem; indo.push(a); comecar(a); return true;
     },
     parar(x) { for (const a of indo.slice()) if (x === undefined || a.g === x || a.g.id === x) acabar(a, false); abrir(); },
     indo: () => indo.map(a => ({x: a.g.x, z: a.g.z, lado: a.c.lado, falta: a.c.tot - a.d})),

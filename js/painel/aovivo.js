@@ -77,7 +77,7 @@ async function consultar() {
       avisoPoll = aviso; return;
     }
     avisoPoll = '';
-    if (d.igual) { if (typeof d.devs === 'number') DEVS = d.devs; if (Array.isArray(d.aps)) APS = d.aps; if (typeof d.pcs === 'number') PCS = d.pcs; setLive(true); return; }
+    if (d.igual) { if (typeof d.devs === 'number') DEVS = d.devs; if (Array.isArray(d.aps)) APS = d.aps; if (typeof d.pcs === 'number') PCS = d.pcs; MAPA4D.aparelhos(); setLive(true); return; }
     if (Array.isArray(d.cages)) { aoMudar(d); setLive(true); }
   } finally { pollOcupado = false; }
 }

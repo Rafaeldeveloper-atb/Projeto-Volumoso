@@ -107,7 +107,7 @@ V3.modulo('cenas', V3 => {
     constructor(nome, o) { this.nome = nome; this.pai = o.pai || null; this.sempre = !!o.sempre; this.viva = true; this.comCamera = !!o.camera; this.ensaio = !!o.ensaio; this.atores = new Set(); this.coisas = []; this.filhas = []; this.n = 0; this.alvo = null; }
     // f(dt) a cada quadro, até devolver true. As outras esperas são feitas com esta.
     tarefa(f) { const q = !this.viva ? Promise.reject(PAROU) : new Promise((ok, nao) => tarefas.add({c: this, f, ok, nao})); q.catch(() => {}); return q; }
-    espera(seg) { let t = 0; return this.tarefa(dt => (t += dt) >= seg); }
+    espera(seg, ate) { let t = 0; return this.tarefa(dt => (t += dt) >= seg || (!!ate && !!ate())); }      // ate(): alguma coisa aconteceu, não espera mais
     quando(f) { return this.tarefa(() => !!f()); }
     passagemLivre(q, p) { return livre(q, p); }                       // reserva a passagem do portão para esta pessoa
     junto(l) { return Promise.all(l); }
@@ -124,7 +124,7 @@ V3.modulo('cenas', V3 => {
     depoisDeTudo(f) { let c = this; while (c.pai) c = c.pai; c.depois(f); }
     traz(o) { V3.cena.add(o); this.depois(() => V3.cena.remove(o)); return o; }
     /** Acabou, mas ninguém some: a cena fica como está, com a pessoa ali, até alguém fechar. */
-    async ficar(a) { this.fica = true; for (;;) await a.gesto('espera', {rua: a.frente && a.frente.alvo}); }
+    async ficar(a) { this.fica = true; const f = a.frente || {}; for (;;) await a.gesto('espera', {rua: f.alvo, ry: f.ry}); }
     async tela(nome, o) { const t = V3.replica.abrir(nome, o); this.depois(() => t.fechar()); await this.quando(() => t.pronta() || t.falhou()); if (t.falhou()) t.fechar(); else t.comecar(); return t; }      // sem a página do sistema, a cena segue sem ela (ver cenas/replica.js)
     /** Um clarão que abre e apaga num ponto do galpão. */
     acende(o, tam) { const f = clarao(); let t = 0; f.position.set(o.x, o.y, o.z); f.renderOrder = 7; this.traz(f); this.tarefa(dt => { t = Math.min(1, t + dt / 0.55); f.scale.setScalar(tam * (0.25 + 0.75 * Math.sqrt(t))); f.material.opacity = 0.95 * (1 - t) ** 1.4; return t >= 1; }).then(() => V3.cena.remove(f), () => {}); }
@@ -173,6 +173,8 @@ V3.modulo('cenas', V3 => {
       const c = rodar(nome, dados, Object.assign({camera: true}, o)); let t = 0; c.principal = true;
       c.tarefa(dt => !c.fica && (t += dt) > (d.limite || 150)).then(() => c.limpar(), () => {}); return c.fim;      // nenhuma cena prende a tela: se passar do limite, em segundos, ela se desfaz
     },
+    /** Uma rodada sem roteiro, sem câmera e sem hora de acabar, para quem dirige as pessoas de fora (js/diretor.js). Quem abriu fecha: c.limpar(). */
+    abrir(nome) { const c = new Rodada(nome, {}); rodadas.add(c); return c; },
     parar(nome) { for (const c of [...rodadas]) if (!nome || c.nome === nome) c.limpar(); },
     tocando: nome => [...rodadas].some(c => c.nome === nome),
     soltarCamera() { for (const c of rodadas) { c.comCamera = false; c.alvo = null; } },      // quem está olhando mexeu na câmera: ela é dele

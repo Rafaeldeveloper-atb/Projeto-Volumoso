@@ -56,11 +56,12 @@ V3.modulo('poses', V3 => {
       const alvo = {x: vivo.x, y: vivo.y, z: vivo.z}, m = V3.mirar(p, alvo, 'viraPrancheta'); await a.pose(m, 0.32, {antes: 0.35, depois: 0.45}); await a.c.espera(0.03); await apertar(a, m, alvo, aoBip, {anel: false}); await a.c.espera(0.06);
       await a.pose('ergueSaida', 0.28, {antes: 0.1, depois: 0.15}); a.mira(null, 0.26); await a.pose('saida', 0.32, {antes: 0.05, depois: 0.4});
     },
-    /** Quem espera o próximo bip: confere a prancheta, olha para a rua ou muda de lado, cada um no seu tempo. rua: para onde olhar ({x, y, z}). */
-    async espera(a, {rua} = {}) {
-      const c = a.c, p = a.p, q = c.acaso(0, 1); if (q < 0.4) { a.mira({get x() { return naPrancheta(p, 'x'); }, get y() { return naPrancheta(p, 'y') + 0.2; }, get z() { return naPrancheta(p, 'z'); }}, 0.35); await c.espera(c.acaso(0.7, 1.2)); }
-      else if (q < 0.8 && rua) { a.mira(rua, 0.4); await c.espera(c.acaso(0.6, 1.2)); } else await a.vira(p.ry + (c.acaso(0, 1) < 0.5 ? -0.22 : 0.22), 1.4);
-      a.mira(null, 0.4); await c.espera(c.acaso(0.4, 1));
+    /** Quem espera o próximo bip: confere a prancheta, olha para a rua ou muda de lado, cada um no seu tempo. rua: para onde olhar ({x, y, z});
+     *  ry: o rumo de onde não se afasta muito; ate(): chegou serviço, larga a espera. */
+    async espera(a, {rua, ry, ate} = {}) {
+      const c = a.c, p = a.p, q = c.acaso(0, 1); if (q < 0.4) { a.mira({get x() { return naPrancheta(p, 'x'); }, get y() { return naPrancheta(p, 'y') + 0.2; }, get z() { return naPrancheta(p, 'z'); }}, 0.35); await c.espera(c.acaso(0.7, 1.2), ate); }
+      else if (q < 0.8 && rua) { a.mira(rua, 0.4); await c.espera(c.acaso(0.6, 1.2), ate); } else await a.vira((ry === undefined ? p.ry : ry) + c.sorteia([-0.22, 0, 0.22]), 1.4);
+      a.mira(null, 0.4); await c.espera(c.acaso(0.4, 1), ate);
     },
   };
 }, 73);

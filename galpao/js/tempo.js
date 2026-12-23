@@ -21,9 +21,9 @@ V3.modulo('tempo', V3 => {
   plano.sort((a, b) => a.ini - b.ini);
 
   // ---------- gaiolas a caminho da expedição, cada uma com quem empurra (o caminho e o movimento ficam em cenas/saida.js) ----------
-  const MAXA = V3.fraco ? 5 : 9, indo = [];
+  const indo = [];
   function sair(p, dela) {                                             // dela: a pessoa de uma cena que vai levar; sem isso, alguém emprestado
-    const g = p.g; if (!g) return; const quem = dela || (indo.length < MAXA && !V3.calmo ? V3.figurante({pose: 'parado', luva: true, vulto: 0}) : null), a = {g}; p.g = null; g.a = p;
+    const g = p.g; if (!g) return; const quem = dela || (indo.length < V3.saida.maximo && !V3.calmo ? V3.figurante({pose: 'parado', luva: true, vulto: 0}) : null), a = {g}; p.g = null; g.a = p;
     if (quem && V3.saida.levar(g, quem, {aoFim() { indo.splice(indo.indexOf(a), 1); T.mudou = true; }})) { g.indo = true; indo.push(a); return; }
     if (quem) quem.some = true; if (V3.aoSumir) V3.aoSumir(g); GA.apagar(g);      // pouco movimento ou gente demais andando: vai direto
   }
@@ -49,7 +49,7 @@ V3.modulo('tempo', V3 => {
   };
   const parada = p => p.g && !p.g.y && !p.presa;
   T.despachar = q => {                                                 // "Simular saída": a gaiola escolhida ou uma qualquer
-    const l = q ? (parada(q) ? [q] : []) : plano.filter(parada); if (!l.length || indo.length >= MAXA) return null; const p = l[Math.floor(Math.random() * l.length)]; p.fim = T.t; sair(p); T.mudou = true; return p;
+    const l = q ? (parada(q) ? [q] : []) : plano.filter(parada); if (!l.length || indo.length >= V3.saida.maximo) return null; const p = l[Math.floor(Math.random() * l.length)]; p.fim = T.t; sair(p); T.mudou = true; return p;
   };
   T.levar = (p, quem) => { p.fim = T.t; p.presa = false; sair(p, quem); T.mudou = true; };      // empurrada pela pessoa de uma cena
   T.saindo = p => indo.some(a => a.g.a === p);                         // ainda a caminho do fim do corredor

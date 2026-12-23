@@ -213,10 +213,11 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     // quem aparece, e com quanta força. Quando as rotas são pedidas, elas entram fileira por fileira, de trás para a frente
     if (P.nomes !== comNomes) { comNomes = P.nomes; ligou = agora; } const desde = calmo ? 9e9 : agora - ligou, entrando = P.nomes && desde < 1100; if (entrando) mexendo = true;
     for (const g of GA.lista) {
-      if (!g) continue; const estilo = vale ? estiloDe(g, agora) : '', q = vale ? luzDe(g, agora) : 0; let it = itens.get(g); if (!estilo && !q && !it) continue; if (!it) { itens.set(g, it = {g, a: 0, l: 0, txt: '', estilo: '', q: 0, x: 0, y: 0, fila: null}); mudou = true; }
+      if (!g) continue; const estilo = vale ? estiloDe(g, agora) : '', q = vale ? luzDe(g, agora) : 0; let it = itens.get(g); if (!estilo && !q && !it) continue; if (!it) { itens.set(g, it = {g, a: 0, l: 0, txt: '', estilo: '', q: 0, x: 0, y: 0, fila: null, sobe: 0}); mudou = true; }
       if (estilo && (it.txt !== g.rota || it.estilo !== estilo)) { it.txt = g.rota; it.estilo = estilo; mudou = true; } const f = g.solta ? null : filaDa(g), a = estilo && !(entrando && f && !it.a && desde < FILAS[g.rua.lado].indexOf(f) * 30) ? 1 : 0, l = q ? 1 : 0; if (it.fila !== f) { it.fila = f; mudou = true; }
       if (it.a !== a) { it.a += (a - it.a) * k; if (Math.abs(a - it.a) < 0.02) it.a = a; mudou = true; } if (q) it.q = q; if (it.l !== l) { it.l += (l - it.l) * k; if (Math.abs(l - it.l) < 0.02) it.l = l; }
       const wx = g.x + g.dx, wz = g.z + g.dz + GD / 2; if (wx !== it.wx || wz !== it.wz) { it.wx = wx; it.wz = wz; mudou = true; }
+      const quem = g.solta && g.quem; if (quem) { const alto = !quem.some && quem.vulto > 0.5 ? 1 : 0; if (it.sobe !== alto) { it.sobe += (alto - it.sobe) * k; if (Math.abs(alto - it.sobe) < 0.02) it.sobe = alto; mudou = true; } if (quem.x !== it.qx || quem.z !== it.qz) { it.qx = quem.x; it.qz = quem.z; mudou = true; } }      // sobe: da gaiola até em cima da cabeça de quem a leva
     }
     for (const [g, it] of itens) if (GA.lista[g.i] !== g || (!it.a && !it.l)) { itens.delete(g); mudou = true; }
     // a luz em volta das gaiolas
@@ -254,7 +255,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
       const vivos = [...itens.values()].filter(it => it.a > 0 && it.txt); for (const it of vivos) { ver(it.wx, GH + it.g.y, it.wz, it); it.some = it.fora; } const parados = vivos.filter(it => it.fila && !it.some), andando = vivos.filter(it => !it.fila && !it.some), livre = [];
       for (const lado of ['B', 'A']) { const m = parados.filter(it => it.g.rua.lado === lado), e = extras.filter(s => s.lado === lado); if (!m.length && !e.length) continue; const l = porFileira(lado, m, e, dt, andou || !seguia && pedidoNovo); if (l) ultima.push(...l); else livre.push([m, e]); }
       if (livre.length) ultima.push(...soltos(livre.flatMap(x => x[0]), livre.flatMap(x => x[1])));
-      for (const it of andando) { const f = prender(it.g.s * 13, MENOR, 15); ultima.push({txt: it.txt, estilo: it.estilo, a: it.a, x: it.x, y: it.y - f * LINHA * 0.75, w: f * (largo(it.txt) + 0.34) + 2, h: f * LINHA, f, tipo: 'andando', id: it.g.id}); }
+      for (const it of andando) { const f = prender(it.g.s * 13, MENOR, 15), q = it.g.quem, s = it.sobe; if (s) ver(it.wx + (q.x - it.wx) * s, GH + it.g.y + (q.piso + 4.4 * q.alt - GH - it.g.y) * s, it.wz + (q.z - it.wz) * s, it); ultima.push({txt: it.txt, estilo: it.estilo, a: it.a, x: it.x, y: it.y - f * LINHA * 0.75, w: f * (largo(it.txt) + 0.34) + 2, h: f * LINHA, f, tipo: 'andando', id: it.g.id}); }
     }
     pedidoNovo = false; c.setTransform(PR, 0, 0, PR, 0, 0); c.clearRect(0, 0, W, H); const exato = firme && !mexendo; let seg = [];
     for (const r of ultima) {
