@@ -4,6 +4,7 @@
 //   Parado          a câmera parou: a nitidez volta inteira, com 30 quadros por segundo. Ninguém tocando há 5 minutos: 20.
 //   Coberto         uma janela do painel por cima do mapa: 5 por segundo, só para não parar.
 //   Sombra          a do que está parado fica guardada pronta; só a de quem anda se refaz, por cima.
+//   Placa de vídeo  se ela soltar a página (outro aplicativo na frente, computador que dormiu), tudo se refaz no lugar, do ponto onde estava.
 //   Medidor         Shift + M, ou medidor no fim do endereço: como o galpão está correndo aqui, numa caixa para fotografar.
 // Trocar de nível não refaz nenhum programa da placa de vídeo nem nenhum quadro: não dá tranco.
 'use strict';
@@ -97,10 +98,12 @@ let acordado = 0, tocado = 0, ultimo = 0, camera = '', mexeuCamera = -1e9, menor
 const escala = {mexendo: 1, parado: 1};
 /** Alguma coisa vai se mexer: o galpão corre a 60 quadros por segundo pelos próximos segundos. */
 F.acordar = (seg = 1.2) => { acordado = Math.max(acordado, performance.now() + seg * 1000); };
-const tocou = () => { tocado = performance.now(); F.acordar(1.5); };
+const tocou = () => { tocado = performance.now(); F.acordar(1.5); }, tocouFora = () => { tocado = performance.now(); };
+/** Há quantos milissegundos ninguém toca em nada, nem aqui nem no painel. Com um número, faz de conta que é esse (para os testes). */
+F.semToque = ms => { if (ms !== undefined) tocado = performance.now() - ms; return performance.now() - tocado; };
 const emCena = () => !!(V3.cenas && V3.cenas.ocupado && V3.cenas.ocupado()) || !!(V3.voando && V3.voando()) || !!(V3.andandoPorDentro && V3.andandoPorDentro());
 function qualRitmo(agora) { return F.coberto ? 'coberto' : agora < acordado || agora - mexeuCamera < 260 || emCena() ? 'mexendo' : agora - tocado < 300000 ? 'parado' : 'descanso'; }
-const QUADROS = F.QUADROS = {mexendo: 60, parado: 30, descanso: 20, coberto: 5};
+const TOQUES = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'], QUADROS = F.QUADROS = {mexendo: 60, parado: 30, descanso: 20, coberto: 5};
 /** Desenha agora ou deixa este tique passar? */
 F.vez = agora => {
   const tique = agora - tiqueAntes; tiqueAntes = agora; if (tique > 3 && tique < 40) menorTique += (Math.min(tique, menorTique * 1.02) - menorTique) * 0.05;
@@ -152,6 +155,39 @@ F.passar = (agora, dt, andar, desenhar) => {
 };
 F.horaDaSombra = horaDaSombra;
 
+// ===================== a placa de vídeo soltou a página =====================
+// Acontece ao trocar de aplicativo, quando o computador dorme ou quando o driver reinicia. Ela volta logo, mas vazia. O three.js devolve sozinho as
+// peças e as pinturas; o resto (reflexos, sombras, programas) quem refaz é refaz(). Enquanto isso o tempo do galpão para. No fim, uma conferência: a
+// própria placa lê um pedacinho do chão, das caixas e dos reflexos, e tem de dar o mesmo que na partida. Se não der, a página começa de novo.
+F.perdida = false; F.aoPerder = null;                                            // aoPerder(true | false): a página mostra e tira a tela de espera
+let provas = null, prova = null;
+function amostras(ren) {
+  if (!prova) {
+    const g = new THREE.BufferGeometry(), alvo = new THREE.WebGLRenderTarget(8, 8, {depthBuffer: false}), mat = new THREE.ShaderMaterial({uniforms: {t: {value: null}}, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main() { gl_FragColor = vec4( texture2D( t, u ).rgb, 1.0 ); }'});
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); const m = new THREE.Mesh(g, mat), cena = new THREE.Scene(); m.frustumCulled = false; cena.add(m); prova = {alvo, mat, cena, olho: new THREE.Camera()};
+  }
+  let chao = null; V3.cena.traverse(o => { if (o.name === 'chao') chao = o.material.map; }); const antes = ren.getRenderTarget(), l = [];
+  for (const t of [chao, V3.M.caixa && V3.M.caixa.map, V3.cena.environment]) { const px = new Uint8Array(256); if (t) { prova.mat.uniforms.t.value = t; ren.setRenderTarget(prova.alvo); ren.render(prova.cena, prova.olho); ren.readRenderTargetPixels(prova.alvo, 0, 0, 8, 8, px); } l.push(px); } ren.setRenderTarget(antes); return l;
+}
+/** As pinturas e os reflexos estão como na partida? */
+F.conferir = () => { if (!provas || F.perdida) return true; const agora = amostras(V3.ren); return provas.every((p, i) => { let d = 0; for (let k = 0; k < 256; k++) d += Math.abs(p[k] - agora[i][k]); return d / 192 < 8; }); };
+/** Sem conserto no lugar. No painel, a planta entra. Na página, ela se abre de novo onde estava; se isso se repete, avisa em vez de insistir. */
+function desistir() {
+  if (V3.cfg.painel) { V3.ponte.caiu('placa'); return; } const v = ler(() => JSON.parse(sessionStorage.getItem('galpao4d.volta'))) || {}, vezes = Date.now() - (v.quando || 0) < 120000 ? (v.vezes || 0) + 1 : 1, c = V3.cam, t = V3.ctl.target;
+  ler(() => sessionStorage.setItem('galpao4d.volta', JSON.stringify({quando: Date.now(), vezes, p: c.position.toArray(), a: t.toArray(), hora: V3.tempo ? V3.tempo.t : null}))); if (vezes > 2) ler(() => localStorage.setItem(CHAVE, JSON.stringify({prova: PROVA, placa: F.placa, nivel: 0, forca: F.forca, mexendo: 0.7, parado: 0.8}))); if (F.aoPerder) F.aoPerder(true, vezes > 3); if (vezes <= 3) location.reload();
+}
+F.cuidar = (ren, refaz) => {
+  const cv = ren.domElement; let espera = 0, voltando = false; const vigiar = ms => { clearTimeout(espera); espera = setTimeout(() => { if (!F.perdida) return; if (document.hidden) vigiar(ms); else desistir(); }, ms); };
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); F.perdida = true; relogio = null; livres = []; indo = []; aberta = null; F.gpu = 0; if (F.aoPerder) F.aoPerder(true); vigiar(2000); });
+  cv.addEventListener('webglcontextrestored', async () => {
+    if (voltando) return; voltando = true; vigiar(12000);
+    try { prova = null; await refaz(); gl = ren.getContext(); relogio = V3.cfg.passo || !ren.capabilities.isWebGL2 ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2'); aplicar(); if (V3.imagem && V3.imagem.ligada) V3.imagem.preparar(); } catch (x) { console.error(x); voltando = false; desistir(); return; }
+    voltando = false; if (gl.isContextLost()) return; clearTimeout(espera); F.perdida = false; F.voltas = (F.voltas || 0) + 1; if (!F.conferir()) { desistir(); return; } tocou(); if (F.aoPerder) F.aoPerder(false);
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (F.perdida) vigiar(2000); else setTimeout(() => { if (!document.hidden && !F.perdida && !gl.isContextLost() && !F.conferir()) desistir(); }, 400); });      // voltou para a página: confere, mesmo que ninguém tenha avisado nada
+};
+F.aprender = () => { provas = amostras(V3.ren); };                              // na partida, com tudo certo na tela
+
 // ===================== a partida =====================
 F.iniciar = ren => {
   gl = ren.getContext(); F.placa = nomeDaPlaca(gl); relogio = V3.cfg.passo || !ren.capabilities.isWebGL2 ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2');
@@ -160,7 +196,8 @@ F.iniciar = ren => {
   else if (lembrado) { F.nivel = lembrado.nivel; F.forca = lembrado.forca; for (const k of ['mexendo', 'parado']) escala[k] = Math.min(1, Math.max(PISO[F.nivel], lembrado[k] || 1)); }
   else if (ren.capabilities.isWebGL2) { F.forca = provar(ren); const f = F.forca / pedido(); F.nivel = FORTE.filter(v => f >= v).length; if (V3.fraco) F.nivel = Math.min(2, F.nivel); if (toque) F.nivel = Math.min(1, F.nivel); if (F.nivel < 2) { V3.fraco = true; escala.mexendo = Math.max(PISO[F.nivel], Math.min(1, Math.sqrt(f / FORTE[0]) * (F.nivel ? 0.6 : 0.9))); } }
   else F.nivel = 1;
-  for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) addEventListener(e, tocou, {passive: true, capture: true}); tocou();
+  for (const e of TOQUES) { addEventListener(e, tocou, {passive: true, capture: true}); if (V3.cfg.painel) ler(() => parent.addEventListener(e, tocouFora, {passive: true, capture: true})); } tocou();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tocou(); }); if (V3.cfg.painel) addEventListener('pagehide', () => ler(() => { for (const e of TOQUES) parent.removeEventListener(e, tocouFora, {capture: true}); }));
   if (q.has('medidor') || (V3.cfg.painel && ler(() => new URLSearchParams(parent.location.search).has('medidor')))) F.medidor(true);
   const tecla = e => { if (e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && e.code === 'KeyM' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) F.medidor(); }; addEventListener('keydown', tecla);
   if (V3.cfg.painel) ler(() => { parent.addEventListener('keydown', tecla); addEventListener('pagehide', () => ler(() => parent.removeEventListener('keydown', tecla))); });      // no painel, quem está com o teclado é a página de fora

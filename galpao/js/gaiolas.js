@@ -87,11 +87,11 @@ V3.modulo('gaiolas', V3 => {
   const imHit = new THREE.InstancedMesh(V3.geo.cub, new THREE.MeshBasicMaterial({visible: false}), NMAX); for (let i = 0; i < NMAX; i++) imHit.setMatrixAt(i, ZERO); imHit.frustumCulled = false; cena.add(imHit);
   const LHIT = mtx(0, CH / 2, 0, 0, CW + 0.1, CH, CD + 0.3);
   // folha com a rota, no porta-folha do portão: um quadro da textura para cada gaiola com rota
-  const FC = 16, FL = Math.ceil(NFOLHA / FC), fw = fraco ? 96 : 192, fh = fw / 2, telaF = document.createElement('canvas'); telaF.width = FC * fw; telaF.height = FL * fh; const gF = telaF.getContext('2d');
+  const FC = 16, FL = Math.ceil(NFOLHA / FC), fw = fraco ? 96 : 192, fh = fw / 2, telaF = document.createElement('canvas'); telaF.width = FC * fw; telaF.height = FL * fh; const gF = V3.pincel(telaF);
   const texF = new THREE.CanvasTexture(telaF); texF.encoding = THREE.sRGBEncoding; texF.anisotropy = 4;
   const geoF = new THREE.PlaneGeometry(0.96, 0.48); { const uv = geoF.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) / FC, 1 - (1 - uv.getY(i)) / FL); }
   const matF = V3.mat('#ffffff', {map: texF, roughness: 0.4, envMapIntensity: 0.8}); const porQuadro = s => { s.vertexShader = 'attribute vec4 pele;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvUv += pele.xy;'); }; matF.onBeforeCompile = porQuadro;
-  const imP = peca(geoF, matF, NMAX, {pele: true}), LF = mtx(0, CB + (CH - CB) * 0.34, Z + 0.076), quadros = [], quadrosSujos = new Set(), umQuadro = document.createElement('canvas'), gU = umQuadro.getContext('2d'); for (let i = NFOLHA - 1; i >= 0; i--) quadros.push(i); umQuadro.width = fw; umQuadro.height = fh;
+  const imP = peca(geoF, matF, NMAX, {pele: true}), LF = mtx(0, CB + (CH - CB) * 0.34, Z + 0.076), quadros = [], quadrosSujos = new Set(), umQuadro = document.createElement('canvas'), gU = V3.pincel(umQuadro); for (let i = NFOLHA - 1; i >= 0; i--) quadros.push(i); umQuadro.width = fw; umQuadro.height = fh;
   function folha(g) {
     if (g.f < 0) { if (!quadros.length) return; g.f = quadros.pop(); } const c = g.f % FC, l = Math.floor(g.f / FC), x = c * fw, y = l * fh; imP.geometry.attributes.pele.setXY(g.i, c / FC, -l / FL); imP.geometry.attributes.pele.needsUpdate = true;
     gF.fillStyle = g.fora ? '#ffb066' : '#fdfdfb'; gF.fillRect(x, y, fw, fh); gF.fillStyle = '#1b2468'; gF.fillRect(x, y, fw, fh * 0.12);

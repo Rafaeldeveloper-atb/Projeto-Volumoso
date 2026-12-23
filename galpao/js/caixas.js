@@ -8,7 +8,7 @@ V3.modulo('caixas', V3 => {
   // ===================== peles das caixas: um quadro 4 x 4, cada pele com topo, frente, lado e costas =====================
   // Duas texturas iguais no desenho: a da cor e a do relevo (vermelho = altura, verde = quanto brilha).
   const PELES = {parda: [0, 1, 2, 3, 4, 5, 6], branca: [7, 8, 9], vermelha: [10], engradado: [11, 12], tampa: [13], lisa: [14], filme: [15]};
-  const L = leve || V3.cfg.rapido ? 2048 : 4096, S = L / 4, F = S / 2, cv = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = L; return c; }), [g, d] = cv.map(c => c.getContext('2d'));
+  const L = leve || V3.cfg.rapido ? 2048 : 4096, S = L / 4, F = S / 2, cv = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = L; return c; }), [g, d] = cv.map(V3.pincel);
   const r = semente(77), cz = (alt, rug) => `rgb(${alt},${rug},0)`;
   const rosto = (i, k, f) => { for (const c of [g, d]) { c.save(); c.translate((i % 4) * S + (k % 2) * F, Math.floor(i / 4) * S + (k > 1 ? F : 0)); c.beginPath(); c.rect(0, 0, F, F); c.clip(); } f(F); for (const c of [g, d]) c.restore(); };
   // pinta o mesmo retângulo nas duas texturas (medidas de 0 a 1 do lado da caixa)

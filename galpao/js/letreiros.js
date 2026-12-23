@@ -7,7 +7,7 @@ V3.modulo('letreiros', V3 => {
   const {M, caixaR} = V3;
   const LADO = V3.fraco || V3.cfg.rapido ? 2048 : 4096, DENS = LADO / 45;
   const c = document.createElement('canvas'); c.width = c.height = LADO;
-  const g = c.getContext('2d'), pos = [], uv = [], ind = [], nor = [];
+  const g = V3.pincel(c), pos = [], uv = [], ind = [], nor = [];
   let px = 4, py = 4, alt = 0, cheio = false;
   const A = new THREE.Vector3();
   V3.letreiro = (w, h, desenho, o = {}) => {

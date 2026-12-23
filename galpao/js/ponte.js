@@ -25,6 +25,6 @@ V3.ponte = (() => {
 })();
 if (V3.cfg.painel) V3.modulo('ponte', V3 => {
   const inteira = V3.areaLivre; V3.areaLivre = () => V3.ponte.livre() || inteira();
-  V3.ren.domElement.addEventListener('webglcontextlost', () => V3.ponte.caiu('placa'));
+  // a placa de vídeo soltou o galpão: ele se refaz sozinho e só chama a planta, com V3.ponte.caiu('placa'), se em 2 segundos ela não voltar (js/fluidez.js)
   if (V3.gaiolas && V3.dia.receber && V3.vistas && V3.diretor) V3.ponte.montou(); else V3.ponte.caiu('montagem');
 }, 99);

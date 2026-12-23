@@ -23,25 +23,34 @@ const receita = () => { const t = fs.readFileSync(path.join(__dirname, '..', '..
   });
   const conta = () => pg.evaluate(() => G4.ponte.retrato().length), ate = (f, a, ms) => esperar(pg, f, a, ms), desde = () => pg.evaluate(() => Math.round(performance.now() - REG.chegou));
 
-  // ---------- stage ----------
-  d.noStage(6, 'VG3', rua('B', 2)); await ate(() => G4.ponte.retrato().length === 6, null, 8000); let veio = await ate(() => naFrente('B', 2) === 1, null, 4000), ms = await desde();
-  diz('bip de stage: em até 1 segundo, uma pessoa em frente à rua certa', veio && ms < 1000 + 400, {veio, ms}); diz('a gaiola do bip mostra a rota', await pg.evaluate(() => G4.ponte.retrato().some(c => c.r.includes('VG3'))));
-  d.noStage(7, 'VG4', rua('B', 2)); await ate(() => G4.ponte.retrato().length === 7, null, 8000); await pg.waitForTimeout(2500); diz('outro bip na mesma rua: continua uma pessoa só, no mesmo lugar', await pg.evaluate(() => naFrente('B', 2)) === 1, await pg.evaluate(() => naFrente('B', 2)));
-  await pg.waitForTimeout(6000); diz('quem bipou não some: continua ali', await pg.evaluate(() => naFrente('B', 2)) === 1);
+  const sorte = v => pg.evaluate(v => { document.querySelector('iframe').contentWindow.Math.random = () => v; }, v), abrir = (lado, n) => pg.evaluate(([side, r]) => { go(r ? {v: 'rua', side, r} : {v: 'home'}); }, [lado, n]), chega = n => ate(n => G4.ponte.retrato().length === n, n, 8000);
 
-  // ---------- saída ----------
-  const antes = await pg.evaluate(() => G4.fluidez.refez.fixa), t0 = Date.now(); d.outro('saida', {gaiola: QRG(3), expedicao: EXPED, dev: 'X2', nome: 'Mais um coletor'}); await ate(() => G4.ponte.retrato().length === 6, null, 8000);
-  veio = await ate(() => naFrente('A', 1) === 1, null, 4000); ms = await desde(); diz('bip de saída: em até 1 segundo, a pessoa em frente à rua da gaiola', veio && ms < 1400, {veio, ms});
+  // ---------- nenhuma rua aberta: o mapa se atualiza sem animação, e só de vez em quando um bip aparece ----------
+  await sorte(0.99); d.noStage(6, 'VG3', rua('B', 2)); await chega(6); await pg.waitForTimeout(2500); diz('nenhuma rua aberta: o bip entra no mapa sem animação', await pg.evaluate(() => naFrente('B', 2)) === 0); diz('a gaiola do bip mostra a rota', await pg.evaluate(() => G4.ponte.retrato().some(c => c.r.includes('VG3'))));
+  await sorte(0.001); d.noStage(9, 'VJ1', rua('A', 2)); await chega(7); diz('de vez em quando, no sorteio, um bip de outra rua aparece animado', await ate(() => naFrente('A', 2) === 1, null, 4000));
+  d.noStage(10, 'VS1', rua('B', 3)); await chega(8); await pg.waitForTimeout(2500); diz('e nunca dois sorteados em menos de 3 minutos', await pg.evaluate(() => naFrente('B', 3)) === 0);
+
+  // ---------- a rua aberta: stage ----------
+  await abrir('B', 2); await pg.waitForTimeout(2500); d.noStage(7, 'VG4', rua('B', 2)); await chega(9); let veio = await ate(() => naFrente('B', 2) === 1, null, 4000), ms = await desde();
+  diz('rua aberta, bip de stage nela: em até 1 segundo, uma pessoa em frente à rua', veio && ms < 1400, {veio, ms}); d.noStage(11, 'VG5', rua('B', 2)); await chega(10); await pg.waitForTimeout(2500);
+  diz('outro bip na mesma rua: continua uma pessoa só, no mesmo lugar', await pg.evaluate(() => naFrente('B', 2)) === 1, await pg.evaluate(() => naFrente('B', 2))); await pg.waitForTimeout(6000); diz('quem bipou não some enquanto a rua está aberta', await pg.evaluate(() => naFrente('B', 2)) === 1);
+
+  // ---------- a rua aberta: saída ----------
+  await abrir('A', 1); await pg.waitForTimeout(2500); const antes = await pg.evaluate(() => G4.fluidez.refez.fixa), t0 = Date.now(); d.outro('saida', {gaiola: QRG(3), expedicao: EXPED, dev: 'X2', nome: 'Mais um coletor'}); await chega(9);
+  veio = await ate(() => naFrente('A', 1) === 1, null, 4000); ms = await desde(); diz('rua aberta, bip de saída nela: em até 1 segundo, a pessoa em frente à rua', veio && ms < 1400, {veio, ms});
   veio = await ate(() => G4.diretor.andando() === 1, null, 9000); diz('outra pessoa leva a gaiola, por V3.saida', veio); const levando = veio && await ate(() => { const o = G4.diretor.indo()[0]; return !!o && G4.pessoas.some(p => !p.some && p.vulto > 0.5 && Math.hypot(p.x - o.x, p.z - o.z) < 3); }, null, 9000); diz('ela vai junto da gaiola, com a rota escrita', levando);
-  d.noStage(8, 'VF5', rua('B', 1)); diz('no meio da saída, o bip de outro coletor, em outra rua, entra na hora', await ate(() => G4.ponte.retrato().length === 7, null, 8000) && (levando ? await ate(() => naFrente('B', 1) === 1, null, 4000) : false));
-  diz('o coletor que mudou de rua leva a pessoa junto: ela não fica em duas', await ate(() => naFrente('B', 2) === 0, null, 3000));
-  veio = levando && await ate(() => G4.diretor.andando() === 0, null, 120000); const ficou = await pg.evaluate(() => [naFrente('A', 1), naFrente('B', 1)]); diz('a gaiola e quem leva somem na expedição, e quem bipou fica', veio && ficou.join() === '1,1', {veio, ficou}); const seg = (Date.now() - t0) / 1000, fixas = await pg.evaluate(() => G4.fluidez.refez.fixa) - antes;
+  d.outro('saida', {gaiola: QRG(4), expedicao: EXPED}); await chega(8); await pg.waitForTimeout(1500); diz('ao mesmo tempo, a saída de uma rua fechada não anima', await pg.evaluate(() => G4.diretor.andando()) <= 1 && await pg.evaluate(() => naFrente('B', 2)) <= 1);
+  veio = levando && await ate(() => G4.diretor.andando() === 0, null, 120000); const ficou = await pg.evaluate(() => naFrente('A', 1)); diz('a gaiola e quem leva somem na expedição, e quem bipou fica', veio && ficou === 1, {veio, ficou}); const seg = (Date.now() - t0) / 1000, fixas = await pg.evaluate(() => G4.fluidez.refez.fixa) - antes;
   diz('leve: a sombra do que está parado se refaz no máximo 2 vezes por segundo', fixas / seg <= 2, {fixas, seg: Math.round(seg)});
+
+  // ---------- ninguém toca há 10 minutos ----------
+  await pg.evaluate(() => { G4.fluidez.semToque(600001); }); diz('10 minutos sem toque: o passeio começa sozinho', await ate(() => G4.descansando() && document.querySelector('iframe').contentDocument.body.classList.contains('filme'), null, 4000)); diz('no passeio, as barras do painel somem', await pg.evaluate(() => { const b = document.querySelector('.bar'); return !b || getComputedStyle(b).visibility === 'hidden' || getComputedStyle(b).opacity === '0'; }));
+  await pg.mouse.move(300, 200); await pg.mouse.move(320, 210); diz('qualquer toque, no painel ou no galpão, acaba com ele e volta para a rua que estava aberta', await ate(() => !G4.descansando() && G4.vistas.atual().tipo === 'rua', null, 6000)); await abrir();
 
   // ---------- o que não anima ----------
   await pg.evaluate(() => { openTudo(); }); d.outro('saida', {gaiola: QRG(1), expedicao: EXPED}); const n = await conta(); await ate(n => G4.ponte.retrato().length === n - 1, n, 8000); await pg.waitForTimeout(800);
   diz('com uma janela do painel por cima: sem animação, e o galpão em descanso', await pg.evaluate(() => G4.diretor.andando() === 0 && G4.fluidez.coberto)); await pg.evaluate(() => { closeTudo(); });
-  await pg.evaluate(() => { REG.picoAndando = 0; }); await pg.evaluate(() => stageAoVivo(['VS1'], {side: 'B', rua: 3}, true)); await pg.waitForTimeout(3500); diz('stage feito no próprio painel: aparece sem ninguém em frente à rua', await pg.evaluate(() => naFrente('B', 3)) === 0);
+  await abrir('B', 3); await pg.evaluate(() => stageAoVivo(['VS2'], {side: 'B', rua: 3}, true)); await pg.waitForTimeout(3500); diz('stage feito no próprio painel: aparece sem ninguém em frente à rua', await pg.evaluate(() => naFrente('B', 3)) === 0);
   d.outro('saida', {gaiola: QRG(2), expedicao: EXPED}); d.novoDia(); await ate(() => G4.ponte.retrato().length === 0, null, 9000); await pg.waitForTimeout(500); diz('novo dia: tudo para, e nada fica andando', await pg.evaluate(() => G4.diretor.andando() === 0));
   diz('console limpo', !sujeira.length && await pg.evaluate(() => G4.erros.length === 0), sujeira.slice(0, 3));
   console.log(`\n${falta ? `faltam ${falta}` : 'tudo certo'}\nConfira com os olhos: a ficha da direita como o dono aprovou (placa, quadradinhos com as rotas, sombra da rua), o quadradinho que acende no mesmo instante do bip, a rua ou a gaiola escolhida destacada no 4D, e a câmera sem tampar quem bipou.`);

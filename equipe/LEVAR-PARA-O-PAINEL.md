@@ -58,14 +58,31 @@ Os tempos de verdade, medidos: da presença ao bip do stage, 0,5 s sem voo de c�
 
 ## 4. Do bip ao movimento: a receita do diretor
 
+**Quando animar.** O dono não quer stage e saída animados a toda hora. A regra dele:
+
+| Situação | O que acontece no 4D |
+|---|---|
+| A rua do bip é a que está **aberta** no painel (ou a rota aberta é a daquela gaiola) | Anima, na hora, o stage ou a saída |
+| Qualquer outra rua | O mapa se atualiza sem animação. Só de vez em quando, por sorteio, um desses bips aparece animado: 1 em cada 12, e nunca dois em menos de 3 minutos |
+| Ninguém toca em nada há **10 minutos** | O passeio começa sozinho, com a operação de agora. Ele vem antes de tudo: durante o passeio vale o sorteio da linha de cima |
+
+O sorteio é sempre em cima de um **bip de verdade**. Sem bip, nenhuma gaiola se mexe.
+
 Cada coletor (`dev`) é uma pessoa, em frente à última rua em que bipou. O código abaixo segue o contrato e foi testado no painel de verdade com `node testes/telas/encaixe.js --receita`.
 
 ```js
 // galpao/js/diretor.js
 'use strict';
 V3.modulo('diretor', V3 => {
-  const GA = V3.gaiolas, postos = new Map(), bips = new Map(), FILA = 3, OCIOSO = 900, JUNTAS = V3.fraco ? 5 : 9, nada = () => {};      // postos: um por coletor; bips: id da gaiola → o bip que ainda não terminou
-  let cena = null;                                                     // FILA: com tantos bips esperando, o gesto é pulado; OCIOSO: segundos sem bipar até a pessoa ir embora; JUNTAS: gaiolas saindo ao mesmo tempo
+  const GA = V3.gaiolas, postos = new Map(), bips = new Map(), FILA = 3, OCIOSO = 900, FECHADA = 12, JUNTAS = V3.fraco ? 5 : 9, nada = () => {};      // postos: um por coletor; bips: id da gaiola → o bip que ainda não terminou
+  let cena = null;                                                     // FILA: com tantos bips esperando, o gesto é pulado; OCIOSO e FECHADA: segundos sem bipar até a pessoa ir embora, com a rua aberta e fechada; JUNTAS: gaiolas saindo ao mesmo tempo
+
+  // ---------- quando animar ----------
+  const SORTE = 1 / 12, FOLGA = 180000; let ultimaSorte = -1e9;
+  /** A rua (ou a rota) desta gaiola é a que está aberta na tela? */
+  const aberta = (rua, g) => { const v = V3.vistas.atual() || {}; return v.tipo === 'rua' ? rua.lado === v.lado && rua.n === v.rua : v.tipo === 'xpt' ? !rua.n && rua.lado === v.lado : v.tipo === 'pontos' && !!g && v.pontos.some(([x, z]) => Math.hypot(x - g.x, z - g.z) < 0.6); };
+  const vale = g => { if (aberta(g.rua, g)) return true; const t = V3.agora(); if (t - ultimaSorte < FOLGA || Math.random() >= SORTE) return false; ultimaSorte = t; return true; };
+
   V3.novaCena('postos', {titulo: 'Quem está bipando', pronta: true, async roda(c) { cena = c; c.fica = true; await c.quando(() => false); }});
   const palco = () => { if (!cena || !cena.viva) { postos.clear(); cena = null; V3.cenas.tocar('postos', null, {camera: false}); } return cena; };
   const sai = q => { q.fim = true; if (postos.get(q.dev) === q) postos.delete(q.dev); for (const b of q.fila.splice(0)) b.vale(); q.a.desaparece(0.25).catch(nada); };
@@ -77,15 +94,15 @@ V3.modulo('diretor', V3 => {
   }
   async function trabalha(c, q) {
     for (;;) {
-      let t = 0; await c.tarefa(dt => q.fim || q.fila.length > 0 || (t += dt) > OCIOSO); if (q.fim) return; if (!q.fila.length) { sai(q); return; }
+      let t = 0; await c.tarefa(dt => q.fim || q.fila.length > 0 || (t += dt) > (aberta(q.rua) ? OCIOSO : FECHADA)); if (q.fim) return; if (!q.fila.length) { sai(q); return; }
       const b = q.fila.shift(); q.ultimo = b.g.id; if (b.morto) continue; if (q.fila.length >= FILA) { b.vale(); continue; }      // fila grande: acontece o que importa, sem o gesto
       await q.a.gesto('bipar', {alvo: q.a.frente.alvo, anel: b.g, aoBip: b.saida ? nada : b.vale}); if (b.saida && !b.morto) await q.a.gesto('bipar-prancheta', {aoBip: b.vale});
     }
   }
   V3.diretor = {
-    bipouStage(g, {dev} = {}) { const q = posto(dev, g.rua); if (q) q.fila.push({g, vale: nada}); },      // a rota já está na gaiola: o gesto só mostra quem fez
+    bipouStage(g, {dev} = {}) { if (!vale(g)) return; const q = posto(dev, g.rua); if (q) q.fila.push({g, vale: nada}); },      // a rota já está na gaiola: o gesto só mostra quem fez
     bipouSaida(g, {dev} = {}) {
-      if (V3.calmo || V3.saida.indo().length + bips.size >= JUNTAS) return false; const q = posto(dev, g.rua); if (!q) return false;
+      if (V3.calmo || V3.saida.indo().length + bips.size >= JUNTAS || !vale(g)) return false; const q = posto(dev, g.rua); if (!q) return false;
       const b = {g, saida: true, morto: false, vale() {                // o segundo bip: aparece outra pessoa e leva
         if (b.morto) return; b.morto = true; bips.delete(g.id); if (GA.lista[g.i] !== g) return; const p = V3.figurante({pose: 'leva', luva: true, vulto: 0}); if (!p || !V3.saida.levar(g, p)) GA.apagar(g);
       }}; bips.set(g.id, b); q.fila.push(b); return true;

@@ -73,8 +73,11 @@ window.V3 = (() => {
 
   // ===================== texturas e materiais =====================
   let aniso = 1;
+  // O pincel de toda pintura que vira textura. willReadFrequently guarda a pintura na memória do computador, e não na da placa de vídeo: se a placa
+  // solta a página (outro aplicativo na frente, computador que dormiu), o chão, as caixas e as placas continuam pintados quando ela volta.
+  V3.pincel = c => c.getContext('2d', {willReadFrequently: true});
   V3.tela = (w, h, f, o = {}) => {                                                // textura desenhada num canvas
-    const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; f(V3.pincel(c), w, h);
     const t = new THREE.CanvasTexture(c); t.encoding = o.dado ? THREE.LinearEncoding : THREE.sRGBEncoding; t.anisotropy = aniso;
     if (o.repete) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
@@ -446,6 +449,9 @@ window.V3 = (() => {
     ren.shadowMap.type = THREE.PCFSoftShadowMap;
     sombraMacia();
     F.sombra(ren, silhuetas);                                                     // a do que está parado fica guardada; só a de quem anda se refaz
+    F.cuidar(ren, async () => {                                                   // a placa de vídeo soltou a página e voltou vazia: refaz o que só existia nela
+      F.sombra(ren, silhuetas); if (cena.environment) { cena.environment.dispose(); cena.environment = reflexos(ren); } await F.aquecer(ren, cena, cam, V3.imagem && V3.imagem.ligada ? V3.imagem.alvo() : null); V3.sombra();
+    });
     ren.shadowMap.autoUpdate = false;                                             // a sombra só é refeita quando algo muda de lugar
     aniso = Math.min(V3.fraco ? 4 : 8, ren.capabilities.getMaxAnisotropy());
     const cena = V3.cena = new THREE.Scene(), FUNDO = V3.FUNDO = new THREE.Color('#0e1132');
@@ -512,7 +518,8 @@ window.V3 = (() => {
     V3.carregando = new Set();                                                    // promessas de coisas de fora do galpão (a réplica do sistema): o ensaio espera por elas
     V3.adiantar = async (seg, passo = 1 / 30) => { for (let n = Math.max(1, Math.round(seg / passo)); n > 0; n--) { while (V3.carregando.size) await Promise.all(V3.carregando); adiante += passo * 1000; andar(passo); await respirar(); } desenhar(); };
     const quadro = () => {
-      requestAnimationFrame(quadro); const agora = performance.now(); if (!F.vez(agora)) return; const bruto = relogio.getDelta();
+      requestAnimationFrame(quadro); if (F.perdida) { relogio.getDelta(); V3.quadros++; return; }      // sem placa de vídeo o tempo para: tudo continua do ponto onde estava
+      const agora = performance.now(); if (!F.vez(agora)) return; const bruto = relogio.getDelta();
       F.passar(agora, bruto, () => { for (let t = Math.min(0.25, bruto), k = Math.max(1, Math.ceil(t / 0.05)), i = 0; i < k; i++) andar(t / k); }, desenhar);      // aparelho lento: mais passos por quadro, para ninguém andar em câmera lenta
     };
     const desenhar = () => {

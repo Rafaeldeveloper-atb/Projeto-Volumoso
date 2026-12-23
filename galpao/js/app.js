@@ -93,15 +93,25 @@ function tela(V3) {
   const emCena = nome => { const fim = !pe && !passeio && V3.cenas.tocar(nome, {fica: true}); if (!fim) return false; fecharInfo(); marcarVista(null); fim.then(() => { if (V3.vistas.atual().tipo === 'cena' && !V3.naMao() && !V3.cenas.tocando('stage') && !V3.cenas.tocando('saida')) irPara('geral'); }); return true; };      // acabou: volta para a visão geral, se ninguém pegou a câmera
   const fecharCena = () => { V3.cenas.parar('stage'); V3.cenas.parar('saida'); }; $('#bFechar').addEventListener('click', fecharCena);
   // passeio: o vídeo do processo (cenas/passeio.js) ou, enquanto ele não está pronto, uma volta pelas vistas, girando devagar em cada uma
-  const ROTEIRO = ['geral', 'flow', 'big', 'B', 'esteira', 'A', 'planta'];
+  const ROTEIRO = ['giro', 'planta', 'flow', 'big', 'B', 'esteira', 'A', 'geral'];      // giro: meia-volta em torno do galpão inteiro
   function comecarPasseio() {
     sairDeDentro(); fecharInfo(); marcarVista('passeio'); const video = V3.cenas.tocar('passeio'); if (video) { video.then(ate => { if (vista !== 'passeio') return; if (ate) irPara('geral'); else marcarVista(null); }); return; }
-    passeio = {i: 0, t: V3.agora()}; volta(2600);
+    passeio = {i: 0, t: V3.agora()}; volta(VOA);
   }
-  function volta(ms) { V3.vistas.ir({tipo: ROTEIRO[passeio.i]}, {ms}); }
+  // A câmera não para: dá meia-volta em torno do galpão e, em cada lugar, passa de um lado para o outro, a uns 20 graus por segundo.
+  const VOA = 1800, FICA = 4200, MEIA = 9000, VARRE = 58 * Math.PI / 180, duracao = () => (ROTEIRO[passeio.i] === 'giro' ? MEIA : FICA);      // milissegundos de cada voo, de cada lugar e da meia-volta; VARRE: quanto ela gira em cada lugar
+  /** Onde a câmera está neste ponto do roteiro: k de 0 a 1. */
+  function noPasseio(k) {
+    const nome = ROTEIRO[passeio.i], e = calmo ? 0.5 : k * k * (3 - 2 * k); if (nome === 'giro') { const l = V3.vistas.lugar({tudo: () => 36, giro: (e - 0.5) * Math.PI * 0.96, fov: 30}); return [l.p, l.a, l.fov]; }
+    const {p, a, fov} = V3.vistas.lugar({tipo: nome}), g = nome === 'planta' ? 0 : (e - 0.5) * VARRE * (passeio.i % 2 ? 1 : -1), c = Math.cos(g), s = Math.sin(g), x = p[0] - a[0], z = p[2] - a[2]; return [[a[0] + x * c + z * s, p[1], a[2] + z * c - x * s], a, fov];
+  }
+  function volta(ms) { const [p, a, fov] = noPasseio(0); passeio.voo = ms; voar(p, a, ms, fov); }
   function parar() { V3.cenas.parar('passeio'); V3.cenas.soltarCamera(); if (passeio) { passeio = null; ctl.autoRotate = false; } }
   V3.pararPasseio = parar;
-  function passoPasseio(agora) { if (!passeio || V3.voando()) return; ctl.autoRotate = !calmo; if (agora - passeio.t < 2800 + 5200) return; passeio.i = (passeio.i + 1) % ROTEIRO.length; passeio.t = agora; ctl.autoRotate = false; volta(2800); }
+  function passoPasseio(agora) {
+    if (!passeio || V3.voando()) return; const k = (agora - passeio.t - passeio.voo) / duracao(), [p, a] = noPasseio(M3.clamp(k, 0, 1)); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);
+    if (k < 1) return; passeio.i = (passeio.i + 1) % ROTEIRO.length; passeio.t = agora; volta(VOA);
+  }
 
   // ===================== por dentro: andar no galpão a pé =====================
   const OLHO = 4.15, joy = $('#joy'), bola = $('#joyB'), teclas = new Set(); let pe = null, vetor = [0, 0];
@@ -135,8 +145,8 @@ function tela(V3) {
   V3.irPara = (v, ms) => { if (v === 'passeio') { if (passeio) { parar(); marcarVista(null); } else comecarPasseio(); } else if (v === 'dentro') { if (!pe) entrar(ms === 1); } else { parar(); irPara(v, ms); } };
   botoes.forEach(b => b.addEventListener('click', () => V3.irPara(b.dataset.v)));
 
-  // A placa de vídeo pode soltar a página (computador que dormiu, driver que reiniciou). No painel, quem cuida é ele: entra a planta e o galpão volta sozinho. Aqui, recarrega.
-  if (!V3.cfg.painel) V3.ren.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); falhar('A placa de vídeo parou por um instante. Voltando…'); setTimeout(() => location.reload(), 1500); });
+  // A placa de vídeo soltou a página: uma tela de espera, só enquanto ela volta (ver js/fluidez.js)
+  V3.fluidez.aoPerder = (on, demais) => { carga.hidden = false; carga.classList.toggle('fora', !on); cargaT.textContent = demais ? 'Este aparelho está sem memória de vídeo. Feche outras abas e aplicativos e recarregue a página.' : 'Voltando…'; carga.classList.toggle('erro', !!demais); cargaP.style.width = '100%'; if (!on) setTimeout(() => { if (carga.classList.contains('fora')) carga.hidden = true; }, 700); };
 
   // ===================== toque e mouse: girar, escolher rua ou gaiola =====================
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), cv = V3.ren.domElement, chao = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt = new THREE.Vector3(); let baixo = null, mouseMudou = false;
@@ -146,7 +156,7 @@ function tela(V3) {
     for (const p of V3.picaveis) for (const h of ray.intersectObjects(p.objetos, false)) { if (m && h.distance >= m.d) break; const o = p.resolver(h); if (o) { m = {o, d: h.distance}; break; } }
     return m ? m.o : null;
   }
-  cv.addEventListener('pointerdown', e => { baixo = {x: e.clientX, y: e.clientY, ux: e.clientX, uy: e.clientY, id: e.pointerId}; if (pe) { if (!V3.voando()) cv.setPointerCapture(e.pointerId); return; } if (V3.cfg.painel) return; parar(); V3.mexeram(); marcarVista(null); });
+  cv.addEventListener('pointerdown', e => { if (V3.descansando()) { baixo = null; return; } baixo = {x: e.clientX, y: e.clientY, ux: e.clientX, uy: e.clientY, id: e.pointerId}; if (pe) { if (!V3.voando()) cv.setPointerCapture(e.pointerId); return; } if (V3.cfg.painel) return; parar(); V3.mexeram(); marcarVista(null); });
   cv.addEventListener('pointermove', e => { if (pe && baixo && e.pointerId === baixo.id) { pe.yaw -= (e.clientX - baixo.ux) * 0.0042; pe.pitch = M3.clamp(pe.pitch + (e.clientY - baixo.uy) * 0.0036, -1.1, 1.1); baixo.ux = e.clientX; baixo.uy = e.clientY; } else if (V3.cfg.painel && baixo && !baixo.mexeu && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) >= 7) { baixo.mexeu = true; parar(); V3.mexeram(); } if (e.pointerType === 'mouse') { porTela(e); mouseMudou = true; } });
   cv.addEventListener('pointerup', e => {
     if (baixo && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) < 7) {
@@ -155,7 +165,7 @@ function tela(V3) {
     baixo = null;
   });
   cv.addEventListener('pointercancel', () => { baixo = null; });
-  cv.addEventListener('wheel', () => { if (pe || V3.cfg.painel) return; parar(); V3.mexeram(); marcarVista(null); }, {passive: true});
+  cv.addEventListener('wheel', () => { if (V3.descansando() || pe || V3.cfg.painel) return; parar(); V3.mexeram(); marcarVista(null); }, {passive: true});
 
   // ===================== quadro a quadro =====================
   let ult = 0;
@@ -172,6 +182,18 @@ function tela(V3) {
     if (mouseMudou && !baixo && !voando) { mouseMudou = false; const o = alvo(); sobre = o && o.rota ? o : null; cv.style.cursor = o ? 'pointer' : pe ? 'crosshair' : ''; }
   });
 
+  // ===================== descanso: 10 minutos sem ninguém tocar em nada =====================
+  // O passeio começa sozinho e dá a volta no galpão, com a operação de agora, sem parar. Qualquer toque, no galpão ou no painel, acaba com ele, e a
+  // câmera volta para onde a pessoa estava. Esse primeiro toque só acorda: não abre nem arrasta nada.
+  const DESCANSO = 600000; let descanso = null;
+  V3.descansando = () => !!descanso;
+  V3.animar(() => {
+    const parado = V3.fluidez.semToque();
+    if (!descanso) { if (parado < DESCANSO || pe || passeio || V3.fluidez.coberto || V3.cfg.cena || V3.cenas.tocando('abertura')) return; const v = V3.vistas.atual(); fecharCena(); descanso = {volta: v && ['geral', 'planta', 'lado', 'xpt', 'rua', 'pontos', 'B', 'A', 'esteira', 'flow', 'big'].includes(v.tipo) ? v : {tipo: 'geral'}}; document.body.classList.add('filme'); V3.ponte.filme(true); comecarPasseio(); return; }
+    if (parado > 1500 && !V3.fluidez.coberto) { if (!passeio && !V3.cenas.tocando('passeio')) comecarPasseio(); return; }      // acabou uma volta: começa outra
+    const {volta} = descanso; descanso = null; baixo = null; parar(); document.body.classList.remove('filme'); V3.ponte.filme(false); marcarVista(NOMES.includes(volta.tipo) ? volta.tipo : null); ctl.enabled = false; V3.vistas.ir(volta, {ms: 1200}).then(() => { ctl.enabled = !pe; });
+  }, true);
+
   // ===================== partida: a planta como no desenho, que ganha profundidade =====================
   if (V3.cfg.semUI) document.body.classList.add('semui');
   async function ensaiar(nome) { document.body.classList.add('semui'); irPara('geral', 1); for (;;) if (!await V3.cenas.tocar(nome, null, {ensaio: true})) return; }      // ?cena=nome: a cena em volta sem fim, com o número de cada passo e o caminho riscado no chão
@@ -179,7 +201,9 @@ function tela(V3) {
     if (T && !V3.cfg.painel) desenharTempo();
     // Os primeiros quadros são os mais pesados: é quando a placa de vídeo prepara tudo. Eles passam atrás da tela de carregamento, até o galpão correr liso.
     const firme = V3.cfg.passo ? Promise.resolve() : (async () => { const ini = performance.now(); let antes = ini, bons = 0; while (bons < 4 && antes - ini < 2200) { await new Promise(requestAnimationFrame); const t = performance.now(); bons = t - antes < 40 ? bons + 1 : 0; antes = t; } })();
-    firme.then(() => { V3.fluidez.abriu = performance.now(); carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700); });
+    firme.then(() => { V3.fluidez.aprender(); V3.fluidez.abriu = performance.now(); carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700); });
+    const volta = (() => { try { const v = JSON.parse(sessionStorage.getItem('galpao4d.volta')); return v && Date.now() - v.quando < 60000 ? v : null; } catch (e) { return null; } })();      // a página se abriu de novo porque a placa de vídeo soltou: volta para onde estava
+    if (volta && !V3.cfg.painel && !V3.travado) { irPara('geral', 1); if (T && volta.hora !== null) { T.ir(volta.hora); desenharTempo(); } voar(volta.p, volta.a, 1); marcarVista(null); return; }
     const pedida = NOMES.includes(V3.cfg.vista) ? V3.cfg.vista : '', v = pedida || (calmo || V3.cfg.painel ? 'geral' : 'planta');
     if (V3.travado) return; if (V3.cfg.vista === 'dentro') entrar(true); else { irPara(v, 1); if (V3.cfg.cena) ensaiar(V3.cfg.cena); else if (v === 'planta' && !pedida) firme.then(() => setTimeout(() => { if (!baixo && !V3.voando() && vista === 'planta') irPara('geral', 2600); }, 700)); }
   }

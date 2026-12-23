@@ -89,7 +89,7 @@ V3.modulo('pessoas', V3 => {
   // ===================== poses: t = tronco, k = cabeça, c = [coxa, joelho] em graus; pega = o que as mãos seguram =====================
   // pega.D (a mão do lado do crachá) e pega.E: p = ponto que a mão segura, no espaço da pessoa (x para o lado D, y altura, z para a
   // frente), f = para onde apontam os dedos, n = para onde a palma olha, r = meia espessura do objeto, fecha = dedos de 0 a 1,
-  // abre = quanto o cotovelo se afasta do corpo (0.5 se não disser), asa = quanto ele sobe (0 a 1).
+  // abre = quanto o cotovelo se afasta do corpo (0.5 se não disser). Ele sempre aponta para baixo.
   const caixaNaMao = l => ({p: [l * 0.43, 2.44, 0.9], f: [-l * 0.12, -0.25, 1], n: [-l, 0.12, 0], fecha: 0.12});
   const naBarra = l => ({p: [l * 0.5, V3.GAIOLA.h - 0.042, 1.95 - V3.GAIOLA.d / 2 + 0.062], f: [-l * 0.08, 0.36, 0.93], n: [0, -0.93, 0.36], r: 0.042, fecha: 0.95});
   const POSES = {
@@ -128,7 +128,7 @@ V3.modulo('pessoas', V3 => {
     }
     punho.copy(alvo).addScaledVector(dedos, -0.165).addScaledVector(palma, -0.034 - (al.r || 0) * w); ombro.set(q.jb.x - l * 0.012, q.jb.y - 0.026, q.jb.z);
     u1.subVectors(punho, ombro); const d = u1.length(), D = Math.min(d, (q.L1 + q.L2) * 0.998); u1.divideScalar(d); punho.copy(ombro).addScaledVector(u1, D);
-    const a = (q.L1 * q.L1 - q.L2 * q.L2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, q.L1 * q.L1 - a * a)); fora.set(l * (al.abre || 0.5), -0.8 + 1.5 * (al.asa || 0), -0.35); reto(u1, fora);      // o cotovelo cai para baixo e para fora; com asa, sobe: é como se passa o braço por cima de uma gaiola
+    const a = (q.L1 * q.L1 - q.L2 * q.L2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, q.L1 * q.L1 - a * a)); fora.set(l * (al.abre || 0.5), -0.8, -0.35); reto(u1, fora);      // o cotovelo cai para baixo, para trás e um pouco para fora
     coto.copy(ombro).addScaledVector(u1, a).addScaledVector(fora, h); u1.subVectors(coto, ombro).normalize(); u2.subVectors(punho, coto).normalize(); reto(u1, dobra.copy(fora).negate());
     manga.copy(q.manga).applyQuaternion(arcoQ.setFromUnitVectors(q.u, u1)); manga.applyAxisAngle(u1, Math.atan2(eixoC.crossVectors(manga, dobra).dot(u1), manga.dot(dobra)) * 0.45);      // a manga quase não torce no ombro: quem torce é o cotovelo
     R.multiplyMatrices(base(u1, reto(u1, manga), Bs), q.R1); osso(b, m, ombro, q.jb);
@@ -174,18 +174,22 @@ V3.modulo('pessoas', V3 => {
       const du = a < b ? Math.sign(u) * a : 0, dv = a < b ? 0 : Math.sign(v) * b; o.x += du * c + dv * s; o.z += dv * c - du * s;
     }
   }
+  const ATRAS_PES = 0.16;                                              // quem empurra anda com os pés este tanto mais para trás
+  /** Até onde, à frente do corpo, dá para pisar: quem leva uma gaiola pisa antes dela, também na volta apertada. */
+  function livreAFrente(p) {
+    const h = p.presa.D || p.presa.E; if (!h) return 9; const g = h.coisa, r = (g.ry || 0) - p.ry; return (g.x - p.x) * Math.sin(p.ry) + (g.z - p.z) * Math.cos(p.ry) - V3.GAIOLA.w / 2 * Math.abs(Math.sin(r)) - V3.GAIOLA.d / 2 * Math.abs(Math.cos(r)) - 0.47 * p.alt;
+  }
   function pisar(p, q, dt, mx, mz, giro) {                             // mx, mz e giro: quanto o corpo andou e virou neste quadro
     const a = p.anda, reta = Math.hypot(mx, mz), tot = reta + Math.abs(giro) * 0.42, c = Math.cos(p.ry), s = Math.sin(p.ry); p.desce *= Math.exp(-dt * 6);
     if (p.novo || (reta > 0.9 && !a)) { p.novo = false; plantar(p, q); }
     if (a) {
       const k = p.vinha ? 1 - Math.exp(-dt * 10) : 1, D = p.passada * a; if (tot > 1e-5) { p.dx += ((mx * c - mz * s) / tot - p.dx) * k; p.dz += ((mx * s + mz * c) / tot - p.dz) * k; }      // para onde vai a passada, no espaço da pessoa
       if (!p.vinha) { const at = l => (p.pes[l].x - p.x) * mx + (p.pes[l].z - p.z) * mz, dif = at(1) - at(-1); p.vinha = true; p.fase = 2 * Math.PI * (APOIO + 0.23) - ((Math.abs(dif) > 1e-4 ? dif < 0 : p.i % 2) ? 0 : Math.PI); }      // o primeiro passo é do pé que ficou atrás
-      p.fase += Math.min(tot, 1.5) * 2 * Math.PI / (p.passada * Math.max(0.2, a) * p.alt * p.largo); const m = a * Math.max(-1, Math.min(1, p.dz * 1.15)), xs = entre(0.335, 0.15, a * Math.abs(p.dz)), h = p.presa.D || p.presa.E; let ate = 9;
-      if (h) { const g = h.coisa, r = (g.ry || 0) - p.ry; ate = (g.x - p.x) * s + (g.z - p.z) * c - V3.GAIOLA.w / 2 * Math.abs(Math.sin(r)) - V3.GAIOLA.d / 2 * Math.abs(Math.cos(r)) - 0.47 * p.alt; }      // quem leva uma gaiola pisa antes dela, também na volta apertada
+      p.fase += Math.min(tot, 1.5) * 2 * Math.PI / (p.passada * Math.max(0.2, a) * p.alt * p.largo); const m = a * Math.max(-1, Math.min(1, p.dz * 1.15)), xs = entre(0.335, 0.15, a * Math.abs(p.dz)), h = p.presa.D || p.presa.E;
       for (const l of LADOS) {
         const pe = p.pes[l], u = ciclo(p.fase + (l > 0 ? 0 : Math.PI)); rolar(u, m, rola, a);
         if (u <= APOIO) pe.no = true;
-        else { if (pe.no) levanta(pe, 0); const h = suave((u - APOIO) / (1 - APOIO)), av = (1 - u + APOIO / 2) * D; noGalpao(p, l * xs + p.dx * av, Math.min(ate, p.dz * av - (0.19 + 0.34 * p.fp) * a), onde); if (h) desviarPe(onde, p.ry + l * 0.1, h.coisa); pe.x = entre(pe.ox, onde.x, h); pe.z = entre(pe.oz, onde.z, h); pe.ry = pe.ory + volta(p.ry + l * 0.1 - pe.ory) * h; }
+        else { if (pe.no) levanta(pe, 0); const h = suave((u - APOIO) / (1 - APOIO)), av = (1 - u + APOIO / 2) * D; noGalpao(p, l * xs + p.dx * av, Math.min(p.ate, p.dz * av - (0.19 + ATRAS_PES * p.fp) * a), onde); if (h) desviarPe(onde, p.ry + l * 0.1, h.coisa); pe.x = entre(pe.ox, onde.x, h); pe.z = entre(pe.oz, onde.z, h); pe.ry = pe.ory + volta(p.ry + l * 0.1 - pe.ory) * h; }
         pe.y = rola.y; pe.dz = rola.dz; pe.g = rola.g; pe.s = 1;
       }
       return;
@@ -217,7 +221,7 @@ V3.modulo('pessoas', V3 => {
   const girar = (a, b, k, o) => { const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], s = d < -0.5 ? Math.sin(Math.PI * de01(k)) * 0.9 : 0; o[0] = entre(a[0], b[0], k) + s * (a[1] * b[2] - a[2] * b[1] + 0.35 * a[1]); o[1] = entre(a[1], b[1], k) + s * (a[2] * b[0] - a[0] * b[2] - 0.35 * a[0]); o[2] = entre(a[2], b[2], k) + s * (a[0] * b[1] - a[1] * b[0]); return o; };
   function juntarMaos(a, b, k, l, o, arco = 1) {                       // de a para b; uma pode faltar: aí a mão vem do lado do corpo, ou volta para lá
     const u = a || b, v = b || a, q = de01(k), dx = v.p[0] - u.p[0], dy = v.p[1] - u.p[1], dz = v.p[2] - u.p[2], h = Math.hypot(dx, dy, dz) * Math.sin(Math.PI * q) * arco; o.w = entre(a ? peso(a) : 0, b ? peso(b) : 0, q);
-    o.p[0] = u.p[0] + dx * k + l * 0.1 * h; o.p[1] = u.p[1] + dy * k + 0.13 * h; o.p[2] = u.p[2] + dz * k + 0.05 * h; girar(u.f, v.f, q, o.f); girar(u.n, v.n, q, o.n); o.r = entre(u.r || 0, v.r || 0, q); o.fecha = entre(u.fecha || 0, v.fecha || 0, q); o.treme = entre(u.treme || 0, v.treme || 0, q); o.abre = entre(u.abre || 0.5, v.abre || 0.5, q); o.asa = entre(u.asa || 0, v.asa || 0, q); return o;
+    o.p[0] = u.p[0] + dx * k + l * 0.1 * h; o.p[1] = u.p[1] + dy * k + 0.13 * h; o.p[2] = u.p[2] + dz * k + 0.05 * h; girar(u.f, v.f, q, o.f); girar(u.n, v.n, q, o.n); o.r = entre(u.r || 0, v.r || 0, q); o.fecha = entre(u.fecha || 0, v.fecha || 0, q); o.treme = entre(u.treme || 0, v.treme || 0, q); o.abre = entre(u.abre || 0.5, v.abre || 0.5, q); return o;
   }
   function poseAgora(p) {
     const B = poseDe(p.pose); if (!p.de) return B; const A = poseDe(p.de), k = p.k, o = AGORA, kc = curva(k / 0.64, 0, p.depois * 0.35), kt = curva((k - 0.05) / 0.86, p.antes * 0.6, p.depois * 0.7), kp = suave(de01((k - 0.06) / 0.9));
@@ -225,12 +229,12 @@ V3.modulo('pessoas', V3 => {
     for (const m of ['D', 'E']) { const a = A.pega && A.pega[m], b = B.pega && B.pega[m]; o.pega[m] = a || b ? juntarMaos(a, b, curva((k - (m === 'D' ? 0.19 : 0.13)) / 0.81, p.antes, p.depois), m === 'D' ? 1 : -1, MAO[m]) : null; }
     return o;
   }
-  const guardar = h => ({p: h.p.slice(), f: h.f.slice(), n: h.n.slice(), r: h.r, fecha: h.fecha, treme: h.treme, abre: h.abre, asa: h.asa, w: h.w}), copiar = q => { const o = Object.assign({}, q, {cE: q.cE.slice(), cD: q.cD.slice(), pega: {}}); for (const m in q.pega || {}) if (q.pega[m]) o.pega[m] = guardar(q.pega[m]); return o; };
+  const guardar = h => ({p: h.p.slice(), f: h.f.slice(), n: h.n.slice(), r: h.r, fecha: h.fecha, treme: h.treme, abre: h.abre, w: h.w}), copiar = q => { const o = Object.assign({}, q, {cE: q.cE.slice(), cD: q.cD.slice(), pega: {}}); for (const m in q.pega || {}) if (q.pega[m]) o.pega[m] = guardar(q.pega[m]); return o; };
   /** A mão presa num ponto de alguma coisa que pode andar: o ponto dela agora, no espaço da pessoa. */
   function maoPresa(p, m, pose) {
     const h = p.presa[m]; if (!h) return pose; const g = h.coisa, q = h.pega, o = PRESA[m], cg = Math.cos(g.ry || 0), sg = Math.sin(g.ry || 0), c = Math.cos(p.ry), s = Math.sin(p.ry), x = g.x + q.p[0] * cg + q.p[2] * sg - p.x, z = g.z + q.p[2] * cg - q.p[0] * sg - p.z, a = (g.ry || 0) - p.ry, ca = Math.cos(a), sa = Math.sin(a);
     const v = h.vai; v.p[0] = x * c - z * s; v.p[1] = q.p[1] + (g.y || 0) - p.piso - (p.y || 0); v.p[2] = x * s + z * c; for (const e of ['f', 'n']) { v[e][0] = q[e][0] * ca + q[e][2] * sa; v[e][1] = q[e][1]; v[e][2] = q[e][2] * ca - q[e][0] * sa; }
-    v.r = q.r || 0; v.fecha = entre(0.14, q.fecha || 0, suave(de01((h.k - 0.74) / 0.26))); v.treme = 0; v.abre = q.abre || 0.5; v.asa = q.asa || 0; v.w = 1; if (h.k >= 1) return v;
+    v.r = q.r || 0; v.fecha = entre(0.14, q.fecha || 0, suave(de01((h.k - 0.74) / 0.26))); v.treme = 0; v.abre = q.abre || 0.5; v.w = 1; if (h.k >= 1) return v;
     return juntarMaos(h.de || pose || null, v, suave(h.k), m === 'D' ? 1 : -1, o, 0.8);
   }
 
@@ -305,10 +309,10 @@ V3.modulo('pessoas', V3 => {
 
   // pes: ver pisar; presa: as mãos presas em alguma coisa; fv: o corpo inclinado pela força; av, ak, oy e op: a cabeça voltada para um ponto;
   // vulto: de 0 (não se vê, mas já é de alguém) a 1; vv: está aparecendo ou sumindo
-  const NOVA_PESSOA = () => ({pes: {1: {}, '-1': {}}, presa: {}, forca: 0, fv: 0, fp: 0, falta: 0, longe: 0, desce: 0, piso: 0, dx: 0, dz: 1, passada: 3.2, antes: 0.3, depois: 0.45, alvo: null, av: 0, ak: 0, oy: 0, op: 0, novo: true, vinha: false, vulto: 1, vv: 0});
+  const NOVA_PESSOA = () => ({ate: 9, pes: {1: {}, '-1': {}}, presa: {}, forca: 0, fv: 0, fp: 0, falta: 0, longe: 0, desce: 0, piso: 0, dx: 0, dz: 1, passada: 3.2, antes: 0.3, depois: 0.45, alvo: null, av: 0, ak: 0, oy: 0, op: 0, novo: true, vinha: false, vulto: 1, vv: 0});
   V3.pessoa = o => {
     if (pessoas.length >= N) return null;
-    const i = pessoas.length, p = Object.assign({i, x: 0, z: 0, ry: 0, pose: 'parado', anda: 0, fase: r() * 6, alt: 0.945 + r() * 0.085, largo: 0.96 + r() * 0.12, vel: 2.9, t: r() * 40, s1: r(), s2: r(), cor: PELES[Math.floor(r() * PELES.length)], mao: {}, de: null, k: 1, kv: 1}, NOVA_PESSOA(), o); if (p.luva === undefined) p.luva = !!poseDe(p.pose).luva || r() < 0.2;
+    const i = pessoas.length, p = Object.assign({i, x: 0, z: 0, ry: 0, pose: 'parado', anda: 0, ate: 9, fase: r() * 6, alt: 0.945 + r() * 0.085, largo: 0.96 + r() * 0.12, vel: 2.9, t: r() * 40, s1: r(), s2: r(), cor: PELES[Math.floor(r() * PELES.length)], mao: {}, de: null, k: 1, kv: 1}, NOVA_PESSOA(), o); if (p.luva === undefined) p.luva = !!poseDe(p.pose).luva || r() < 0.2;
     p.ux = p.x; p.uz = p.z; p.ury = p.ry; pessoas.push(p); plantar(p, poseDe(p.pose)); for (const n of poseDe(p.pose).segura || []) V3.segurar(p, n); mover(p, poseAgora(p)); ossos.needsUpdate = true; return p;
   };
   V3.POSES = POSES; V3.pose = (base, o) => Object.assign({}, poseDe(base), o, {pega: Object.assign({}, poseDe(base).pega, o.pega)});      // uma pose a partir de outra, mudando só o que interessa
@@ -348,7 +352,7 @@ V3.modulo('pessoas', V3 => {
     for (const p of pessoas) {
       const mx = p.x - p.ux, mz = p.z - p.uz, giro = volta(p.ry - p.ury), d = Math.hypot(mx, mz) + (p.anda ? Math.abs(giro) * 0.42 : 0); p.ux = p.x; p.uz = p.z; p.ury = p.ry;      // girar no lugar também dá passinhos
       if (p.some !== p.estava) { p.estava = p.some; for (const m in p.mao) p.mao[m].malha.visible = !p.some && p.vulto > 0.5; if (!p.some) p.novo = true; } if (p.some) { p.sumiu = true; continue; } if (V3.calmo && d < 0.001 && !p.sumiu && p.pronto && !p.vv) continue;
-      if (p.de && (p.k += dt * p.kv) >= 1) p.de = null; p.t += dt; sentir(p, dt); if (p.anda) { p.vel += (Math.min(d / Math.max(dt, 1e-3), 12) - p.vel) * Math.min(1, dt * 2.5); p.passada = 5 * Math.min(0.84, Math.max(0.36, 0.42 + 0.08 * p.vel)) * (0.96 + 0.08 * p.s2) * (p.dz < -0.3 ? 0.6 : 1); passou = true; } else if (p.vv) passou = true; else if (p.nv === 2 && !p.ajeita && !p.presa.D && !p.presa.E && (p.i + Math.round(agora / 16)) % 3) continue;           // quem está longe e parado se mexe em menos quadros
+      if (p.de && (p.k += dt * p.kv) >= 1) p.de = null; p.t += dt; sentir(p, dt); if (p.anda) { p.vel += (Math.min(d / Math.max(dt, 1e-3), 12) - p.vel) * Math.min(1, dt * 2.5); p.passada = 5 * Math.min(0.84, Math.max(0.36, 0.42 + 0.08 * p.vel)) * (0.96 + 0.08 * p.s2) * (p.dz < -0.3 ? 0.6 : 1); p.ate = livreAFrente(p); if (p.ate < 9) p.passada = Math.max(1.5, Math.min(p.passada * (1 - 0.15 * p.fp), (Math.max(0, p.ate) + 0.19 + ATRAS_PES * p.fp) * 2 / APOIO)); passou = true; }      // empurrando, o passo é mais curto e mais ligeiro: o corpo não afunda else if (p.vv) passou = true; else if (p.nv === 2 && !p.ajeita && !p.presa.D && !p.presa.E && (p.i + Math.round(agora / 16)) % 3) continue;           // quem está longe e parado se mexe em menos quadros
       p.sumiu = false; p.pronto = true; const q = poseAgora(p); pisar(p, q, dt, mx, mz, giro); mover(p, q); mexeu = true;
     }
     if (mexeu) { ossos.needsUpdate = true; V3.sombraViva(); }

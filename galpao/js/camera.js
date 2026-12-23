@@ -12,6 +12,7 @@ V3.modulo('vistas', V3 => {
   V3.tampa = {direita: 0, embaixo: 0};                                 // quantos pixels a réplica do sistema cobre (cenas/replica.js)
   /** O que sobra da tela, em pixels: {x0, y0, x1, y1}. */
   V3.livre = () => {
+    if (!V3.cfg.painel && document.body.classList.contains('filme')) return {x0: 0, y0: 0, x1: innerWidth - V3.tampa.direita, y1: innerHeight - V3.tampa.embaixo};      // no passeio as barras da página somem
     const a = V3.areaLivre(), t = $('.topo').getBoundingClientRect(), b = $('.baixo').getBoundingClientRect(), y0 = t.height ? t.bottom + 8 : a.y0, y1 = b.height ? b.top - 8 : a.y1, cabe = y1 - y0 > innerHeight * 0.35;
     return {x0: a.x0, y0: cabe ? y0 : a.y0, x1: a.x1 - V3.tampa.direita, y1: (cabe ? y1 : a.y1) - V3.tampa.embaixo};
   };

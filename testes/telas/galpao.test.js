@@ -168,6 +168,36 @@ async function medidas(livre) {
   await pg.goto(pg.url().replace(/nivel=0&nitidez=0.4/, 'medidor=1')); await pg.waitForSelector('#carga.fora, #carga.erro', {timeout: 120000, state: 'attached'}); await pg.waitForSelector('.medidor dl', {timeout: 60000, state: 'attached'});
   const volta = await pg.evaluate(() => ({forca: V3.fluidez.forca, nivel: V3.fluidez.nivel, fraco: V3.fraco, caixa: document.querySelector('.medidor').innerText.replace(/\s+/g, ' '), arame: (l => { V3.cena.traverse(o => { if (o.name === 'gaiola' && o.material.transparent && o.material.map) l.push(o.material.side); }); return l; })([])})); chk('os programas preparados em paralelo deixam o arame da gaiola com os dois lados', volta.arame.includes(2), volta.arame); chk('o aparelho já medido abre no nível lembrado, sem nova prova, e o medidor mostra os números', volta.forca === 77 && volta.nivel <= 1 && volta.fraco && /quadros por segundo/.test(volta.caixa), volta); await pg.context().close();
 
+  // ---------- a placa de vídeo solta a página (outro aplicativo na frente, computador que dormiu) e devolve ----------
+  pg = await g.pagina({passo: true, tam: {width: 640, height: 600}, busca: {vista: 'B', semui: 1}});
+  const solta = () => { const e = V3.ren.getContext().getExtension('WEBGL_lose_context'); e.loseContext(); return new Promise(ok => setTimeout(() => { e.restoreContext(); ok(); }, 300)); };
+  const voltou = await pg.evaluate(async solta => {
+    const foto = () => { const q = V3.imagem.alvo(), b = new Uint8Array(q.width * q.height * 4); V3.ren.readRenderTargetPixels(q, 0, 0, q.width, q.height, b); return b; }, nada = () => V3.adiantar(1e-6, 1e-6); const p = V3.tempo.plano.find(p => p.g && p.rua.lado === 'B' && p.rua.n === 5 && p.area === 'r'); V3.cenas.tocar('saida', {p}, {camera: false}); await V3.adiantar(6, 0.05); await nada();
+    const a = foto(), na = V3.pessoas.filter(q => !q.some).length; await (0, eval)(`(${solta})`)(); for (let i = 0; i < 200 && (V3.fluidez.perdida || !V3.fluidez.voltas); i++) await new Promise(ok => setTimeout(ok, 50)); await nada(); const z = foto(); let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - z[i]);
+    let chao = null; V3.cena.traverse(o => { if (o.name === 'chao') chao = o.material.map; }); return {dif: +(d / a.length).toFixed(2), voltas: V3.fluidez.voltas, gente: [na, V3.pessoas.filter(q => !q.some).length], cena: V3.cenas.tocando('saida'), guardadas: [chao, V3.M.caixa.map].map(t => t.image.getContext('2d').getContextAttributes().willReadFrequently), certo: V3.fluidez.conferir()};
+  }, solta.toString());
+  chk('a placa soltou e devolveu: a mesma imagem, com a cena e as pessoas no mesmo ponto', voltou.dif < 0.6 && voltou.voltas === 1 && voltou.gente[0] === voltou.gente[1] && voltou.cena && voltou.certo, voltou); chk('as pinturas ficam na memória do computador, e não só na placa', voltou.guardadas.every(Boolean), voltou.guardadas);
+  const antesDeSumir = await pg.evaluate(() => V3.cam.position.toArray()), abriu = pg.waitForEvent('framenavigated', {timeout: 60000}); await pg.evaluate(solta => { let chao = null; V3.cena.traverse(o => { if (o.name === 'chao') chao = o.material.map; }); const c = chao.image, x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); (0, eval)(`(${solta})`)(); }, solta.toString());
+  await abriu; await pg.waitForSelector('#carga.fora', {timeout: 120000, state: 'attached'}); const deNovo = await pg.evaluate(async () => { await V3.adiantar(0.2, 0.05); return {p: V3.cam.position.toArray(), certo: V3.fluidez.conferir(), erros: V3.erros}; });
+  chk('se até a pintura se perdeu, a página se abre de novo sozinha, no mesmo lugar', deNovo.certo && !deNovo.erros.length && Math.hypot(...deNovo.p.map((v, i) => v - antesDeSumir[i])) < 1, [antesDeSumir, deNovo]); await pg.context().close();
+
+  // ---------- quem leva a gaiola: o cotovelo sempre para baixo ----------
+  pg = await g.pagina({passo: true, tam: {width: 96, height: 54}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)});
+  const cotovelo = await pg.evaluate(async () => {
+    V3.cena.visible = false; let menor = 9, n = 0; const J = V3.modelo('pessoa').juntas, junta = (k, m) => { const j = J[k + 'D']; return V3.noCorpo(q, k + m, m === 'D' ? j[0] : -j[0], j[1], j[2]).y; }, q = V3.figurante({pose: 'leva', luva: true, vulto: 0}), p = V3.tempo.plano.find(p => p.g && p.rua.lado === 'A' && p.rua.n === 3 && p.area === 'r' && p.k === 8); V3.saida.levar(p.g, q);
+    V3.animar(() => { for (const m of ['D', 'E']) if (!q.some && q.presa[m] && q.presa[m].k >= 1) { n++; menor = Math.min(menor, junta('braco', m) - junta('antebraco', m)); } }, true); await V3.adiantar(24, 0.05); return {menor: +menor.toFixed(2), n};
+  });
+  chk('quem leva a gaiola fica com o cotovelo abaixo do ombro', cotovelo.n > 100 && cotovelo.menor > 0.3, cotovelo); await pg.context().close();
+
+  // ---------- descanso: 10 minutos sem toque, e o passeio começa sozinho ----------
+  pg = await g.pagina({passo: true, tam: {width: 640, height: 600}, busca: Object.assign({vista: 'B'}, LEVE)});
+  const descanso = await pg.evaluate(async () => {
+    const r = {}, giro = () => Math.atan2(V3.cam.position.x - V3.ctl.target.x, V3.cam.position.z - V3.ctl.target.z) * 180 / Math.PI; V3.cena.visible = false; await V3.adiantar(0.5, 0.05); V3.fluidez.semToque(590000); await V3.adiantar(0.2, 0.05); r.cedo = V3.descansando(); V3.fluidez.semToque(600001); await V3.adiantar(0.2, 0.05); r.comecou = V3.descansando() && document.body.classList.contains('filme');
+    await V3.adiantar(1.8, 0.05); const a = giro(); V3.fluidez.semToque(600001); await V3.adiantar(8.9, 0.05); r.meiaVolta = Math.round(giro() - a); r.lugares = new Set(); for (let i = 0; i < 46; i++) { V3.fluidez.semToque(600001); await V3.adiantar(1, 0.05); r.lugares.add(V3.cam.position.toArray().map(v => Math.round(v / 6)).join()); } r.lugares = r.lugares.size; r.segue = V3.descansando(); return r;
+  });
+  await pg.mouse.move(300, 300); await pg.mouse.down(); await pg.mouse.up(); const acordou = await pg.evaluate(async () => { await V3.adiantar(2, 0.05); return {fim: !V3.descansando() && !document.body.classList.contains('filme'), vista: V3.vistas.atual().tipo, cartao: !document.querySelector('#info').hidden, livre: V3.ctl.enabled}; });
+  chk('10 minutos sem toque: o passeio começa sozinho, dá meia-volta no galpão em 9 segundos e não para', !descanso.cedo && descanso.comecou && descanso.meiaVolta > 160 && descanso.lugares > 24 && descanso.segue, descanso); chk('o primeiro toque só acorda: a vista volta e nada se abre', acordou.fim && acordou.vista === 'B' && !acordou.cartao && acordou.livre, acordou); await pg.context().close();
+
   chk('nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira);
   await g.fechar();
   console.log(falhas ? `galpão: FALHAS: ${falhas}` : 'galpão: tudo certo', '· verificações ok:', ok); process.exit(falhas ? 1 : 0);
