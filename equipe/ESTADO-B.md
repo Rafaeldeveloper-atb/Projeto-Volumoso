@@ -1,14 +1,40 @@
 # Estado da Frente B
 
-**Sessão 1 pronta, e a fluidez também.** 23/12/2026. A sessão 1 está no `main`. A fluidez está no `frente-b`, em cima do `8c7a5d6`, que já tem a A1 e a A2.
+**Sessão 1, fluidez e consertos prontos.** 23/12/2026, à noite. Tudo está no `main` e no `frente-b`, em cima do `8c7a5d6`, que já tinha a A1 e a A2.
 
 **Para levar tudo isto ao painel principal, leia `equipe/LEVAR-PARA-O-PAINEL.md`.**
 
 ## Onde está
 
 - Ramo: `frente-b`.
-- No `main`: a sessão 1. **Só no `frente-b`:** a parte "Fluidez", logo abaixo.
+- No `main`: o mesmo.
 - Para ver: `galpao/`, botões **Simular stage** e **Simular saída**. O medidor abre com `Shift + M` ou com `?medidor` no fim do endereço.
+
+## O dono pediu em 23/12/2026, das 18h50 às 19h10
+
+| Pedido | Situação |
+|---|---|
+| **Erro grave: o galpão voltou preto**, sem o chão, as caixas e as placas, depois de trocar de aplicativo | Corrigido. A placa de vídeo soltava a página e devolvia vazia. Agora tudo se refaz no lugar, com a cena no mesmo ponto (`galpao/js/fluidez.js`, `F.cuidar`), e as pinturas ficam na memória do computador (`V3.pincel`). Se nem isso der, a página se abre de novo no mesmo lugar |
+| **Cotovelo para baixo** em quem leva a gaiola | Corrigido (`galpao/cenas/poses.js`, `galpao/cenas/saida.js`, `galpao/js/pessoas.js`). O passo também ficou mais curto: antes o corpo afundava |
+| **Passeio 10 vezes mais rápido** | A câmera gira a uns 20 graus por segundo (eram 2). Entrou a meia-volta de quase 180 graus no galpão inteiro (`galpao/js/app.js`) |
+| **Passeio sozinho depois de 10 minutos sem ninguém tocar** | Pronto na página do galpão e no 4D do painel, que esconde as barras dele enquanto o passeio dura (`MAPA4D.filme`) |
+| **Stage e saída só animam na rua que está aberta.** Nas outras, muito de vez em quando, por sorteio. O passeio vem antes de tudo | É do diretor. A regra, a receita e a conferência estão em `equipe/LEVAR-PARA-O-PAINEL.md`, parte 4, e em `testes/telas/encaixe.js` |
+
+**Outros defeitos, achados na revisão que ele pediu, e já corrigidos:**
+
+| Defeito | Onde |
+|---|---|
+| Sem rede na hora do clique, a ficha não abria, a pessoa sumia e o botão não respondia mais | `galpao/cenas/replica.js`, `galpao/cenas/motor.js` |
+| O 4D do painel desistia de voltar depois de duas quedas, ou quando o aparelho dormia durante a carga | `js/painel/mapa4d.js` |
+| Um toque no galpão durante a cena tirava a câmera dela, e Fechar não voltava para a visão geral | `galpao/js/app.js`, `galpao/js/camera.js` |
+| Abrir e fechar a ficha refazia a imagem inteira a cada quadro, por 1 segundo | `galpao/js/nucleo.js` |
+| As caixas trocavam de tom e de forma quando a câmera andava | `galpao/js/nucleo.js` |
+| Tela de 90 vezes por segundo, ou de 30, era tratada como placa lenta, e a imagem ficava borrada | `galpao/js/fluidez.js` |
+| Uma tentativa de subir a nitidez que não dava certo deixava a imagem borrada por 10 minutos | `galpao/js/fluidez.js` |
+| Cena acabada e esquecida aberta gastava 60 quadros por segundo o turno todo | `galpao/cenas/motor.js` |
+| Quem bipou ia virando de costas para a rua, aos poucos | `galpao/cenas/poses.js` |
+| Quem levava a gaiola podia sumir no meio do caminho, se um pedestre entrasse no mesmo instante | `galpao/cenas/motor.js` |
+| A parede sumia e a sombra dela ficava; sombra sem dono por alguns segundos | `galpao/js/predio.js`, `galpao/js/pessoas.js` |
 
 ## Fluidez (23/12/2026, tarde)
 
@@ -35,7 +61,7 @@ O dono pediu para deixar o galpão mais leve, com capricho, e de uma vez só. A 
 | `galpao/js/caixas.js` (da Frente A) | Versões de longe para caixa, tambor, lata, pneu e rolo |
 | `galpao/js/pessoas.js` | A sombra de quem anda se refaz sozinha, também em computador fraco. Quem leva uma gaiola não pisa mais debaixo dela nem da vizinha, na volta apertada (`desviarPe`) |
 | `galpao/js/esteira.js`, `galpao/js/areas-topo.js` | A sombra dos pacotes à parte; peças mais leves de longe |
-| `galpao/js/app.js` | Se a placa de vídeo soltar a página, ela se recarrega sozinha (no painel, quem cuida é o `mapa4d.js`) |
+| `galpao/js/app.js` | A tela de espera enquanto a placa de vídeo volta |
 | `galpao/cenas/motor.js` | `V3.cenas.ocupado()` |
 | `galpao/css/galpao.css`, `galpao/index.html` | A caixa do medidor e o arquivo novo na lista |
 | `testes/telas/galpao.js`, `testes/telas/galpao.test.js` | A trava de peso, a sombra remendada comparada com uma feita do zero e o ritmo |
@@ -60,6 +86,10 @@ O dono pediu para deixar o galpão mais leve, com capricho, e de uma vez só. A 
 11. **Nada se mexe sozinho nas gaiolas:** na página do galpão, gaiola só entra ou sai quando alguém aperta Simular stage ou Simular saída.
 12. **Quem bipa não some:** aparece na hora do clique e fica em frente à rua até fecharem a cena.
 13. **Fluidez antes de tudo:** abrir rápido, sem engasgo, em qualquer computador. Movimento mais rápido e mais solto. Nada entra em nada. **Vale para as duas frentes.**
+14. **Quando animar:** stage e saída só se animam quando a rua do bip é a que está aberta no painel, na hora. Nas outras ruas o mapa se atualiza sem animação e, de vez em quando, por sorteio, um bip aparece animado.
+15. **Descanso:** com 10 minutos sem ninguém tocar em nada, o passeio começa sozinho e mostra a operação de agora. Ele vem antes das outras animações. Qualquer toque acaba com ele.
+16. **Passeio mais rápido:** a câmera gira 10 vezes mais depressa do que girava.
+17. **Quem leva a gaiola** fica com o cotovelo para baixo.
 
 Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também estão em `galpao/LEIA-ME.md` (parte 2).
 
@@ -76,7 +106,7 @@ Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também est
 | B7 · Passeio e recebimento para | Sessão 3 |
 | B8 · A parte de cima | Sessão 3 |
 | B9 · Testes e guia do galpão | Sessão 3 |
-| Fluidez · pedida pelo dono | Pronta no `frente-b` |
+| Fluidez e consertos · pedidos pelo dono | Prontos, no `main` e no `frente-b` |
 
 ## O que esta frente criou ou mudou: leia por aqui
 
@@ -95,7 +125,7 @@ Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também est
 
 ## Mexi em arquivos da Frente A
 
-O dono pediu fluidez na hora, com a outra sessão fechada: `nucleo.js`, `imagem.js`, `gaiolas.js` e `caixas.js`. A lista está na parte "Fluidez", e o que tem de sobrar em cada um, se houver conflito, está em `equipe/LEVAR-PARA-O-PAINEL.md`, parte 2. Os arquivos continuam sendo da Frente A.
+O dono pediu fluidez e consertos na hora, com a outra sessão fechada: `nucleo.js`, `imagem.js`, `gaiolas.js`, `caixas.js`, `predio.js`, `letreiros.js`, `ponte.js`, `js/painel/mapa4d.js` e duas linhas do `css/painel.css`. A lista está nas duas partes de cima, e o que tem de sobrar em cada um, se houver conflito, está em `equipe/LEVAR-PARA-O-PAINEL.md`, parte 2. Os arquivos continuam sendo da Frente A.
 
 ## Para a Frente A: o que já dá para usar
 
@@ -108,7 +138,7 @@ O dono pediu fluidez na hora, com a outra sessão fechada: `nucleo.js`, `imagem.
 
 ## Preciso do A
 
-1. **Registrar no `PROTOCOLO.md`** as decisões de cima: na seção 2, e tirar `chegada` das seções 3 (B7) e 4.
+1. **Registrar no `PROTOCOLO.md`**, na seção 2, as decisões 14 a 17 de cima.
 2. **Painel da direita (A5):** o item 8 de cima. O modelo aprovado pelo dono já aparece nas cenas de demonstração, ao lado do galpão. É a própria ficha de `js/painel/lateral.js`, sem o resto da página. O quadradinho que mudou dá um pulo e acende em amarelo (`galpao/replica/planilha.js`, `acende`): vale fazer igual no painel. Se a ficha ficar mais alta, avise: o quadro das cenas tem 440 por 440, e o teste do galpão acusa.
 3. **Área BIG e Tintas e Pneus (A9):** o item 5 de cima.
 4. **A ponte e as gaiolas de verdade no `main`** (os dois commits do `frente-a`): a sessão 2 desta frente depende delas.
@@ -121,5 +151,6 @@ O dono pediu fluidez na hora, com a outra sessão fechada: `nucleo.js`, `imagem.
 
 ## Testes
 
-- `telas/galpao.test.js`: 63 verificações, cerca de 2 minutos. Entraram o corpo inteiro nas duas cenas, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
+- `ritmo.test.js` (novo): 25 verificações, menos de 1 segundo. O ritmo e os níveis em telas de 30 a 144 vezes por segundo.
+- `telas/galpao.test.js`: 73 verificações, cerca de 3 minutos. Entraram o corpo inteiro nas duas cenas, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
 - Fora do teste, uma vez: 616 saídas, uma de cada lugar, e turmas de 40 gaiolas saindo juntas, com alguém bipando em cada rua. Nenhuma encostou em nada.

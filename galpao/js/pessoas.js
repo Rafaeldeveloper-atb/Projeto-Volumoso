@@ -167,10 +167,10 @@ V3.modulo('pessoas', V3 => {
   const noGalpao = (p, x, z, o) => { const c = Math.cos(p.ry), s = Math.sin(p.ry), e = p.alt * p.largo; o.x = p.x + (x * c + z * s) * e; o.z = p.z + (z * c - x * s) * e; return o; }, lugarDoPe = (p, q, l) => noGalpao(p, l * 0.335, avancoEmPe(l < 0 ? q.cE : q.cD), onde);
   function plantar(p, q) { for (const l of LADOS) { lugarDoPe(p, q, l); Object.assign(p.pes[l], {x: onde.x, z: onde.z, ry: p.ry + l * 0.1, y: TOR, dz: 0, g: 0, no: true, s: 1}); } p.vinha = false; p.desce = 0; p.piso = V3.altoDoPiso(p.x, p.z); }      // direto no lugar: quem acaba de aparecer
   const levanta = (pe, seg) => { pe.no = false; pe.s = 0; pe.seg = seg; pe.ox = pe.x; pe.oz = pe.z; pe.ory = pe.ry; pe.oy = pe.y; pe.odz = pe.dz; pe.og = pe.g; };
-  /** O bico do pé de quem leva uma gaiola nunca pisa debaixo de outra: se ia cair ali, o passo sai para o lado mais perto. */
-  function desviarPe(o, ry, dela) {
+  /** O bico do pé de quem anda nunca pisa debaixo de uma gaiola: se ia cair ali, o passo sai para o lado mais perto. */
+  function desviarPe(o, ry) {
     const bx = Math.sin(ry) * 0.4, bz = Math.cos(ry) * 0.4; for (const g of V3.gaiolas ? V3.gaiolas.lista : []) {
-      if (!g || g === dela || g.y > 1) continue; const x = o.x + bx - g.x - g.dx, z = o.z + bz - g.z - g.dz; if (Math.abs(x) > 1.4 || Math.abs(z) > 1.4) continue; const c = Math.cos(g.ry), s = Math.sin(g.ry), u = x * c - z * s, v = x * s + z * c, a = V3.GAIOLA.w / 2 + 0.1 - Math.abs(u), b = V3.GAIOLA.d / 2 + 0.1 - Math.abs(v); if (a <= 0 || b <= 0) continue;
+      if (!g || g.y > 1) continue; const x = o.x + bx - g.x - g.dx, z = o.z + bz - g.z - g.dz; if (Math.abs(x) > 1.4 || Math.abs(z) > 1.4) continue; const c = Math.cos(g.ry), s = Math.sin(g.ry), u = x * c - z * s, v = x * s + z * c, a = V3.GAIOLA.w / 2 + 0.1 - Math.abs(u), b = V3.GAIOLA.d / 2 + 0.1 - Math.abs(v); if (a <= 0 || b <= 0) continue;
       const du = a < b ? Math.sign(u) * a : 0, dv = a < b ? 0 : Math.sign(v) * b; o.x += du * c + dv * s; o.z += dv * c - du * s;
     }
   }
@@ -185,11 +185,11 @@ V3.modulo('pessoas', V3 => {
     if (a) {
       const k = p.vinha ? 1 - Math.exp(-dt * 10) : 1, D = p.passada * a; if (tot > 1e-5) { p.dx += ((mx * c - mz * s) / tot - p.dx) * k; p.dz += ((mx * s + mz * c) / tot - p.dz) * k; }      // para onde vai a passada, no espaço da pessoa
       if (!p.vinha) { const at = l => (p.pes[l].x - p.x) * mx + (p.pes[l].z - p.z) * mz, dif = at(1) - at(-1); p.vinha = true; p.fase = 2 * Math.PI * (APOIO + 0.23) - ((Math.abs(dif) > 1e-4 ? dif < 0 : p.i % 2) ? 0 : Math.PI); }      // o primeiro passo é do pé que ficou atrás
-      p.fase += Math.min(tot, 1.5) * 2 * Math.PI / (p.passada * Math.max(0.2, a) * p.alt * p.largo); const m = a * Math.max(-1, Math.min(1, p.dz * 1.15)), xs = entre(0.335, 0.15, a * Math.abs(p.dz)), h = p.presa.D || p.presa.E;
+      p.fase += Math.min(tot, 1.5) * 2 * Math.PI / (p.passada * Math.max(0.2, a) * p.alt * p.largo); const m = a * Math.max(-1, Math.min(1, p.dz * 1.15)), xs = entre(0.335, 0.15, a * Math.abs(p.dz));
       for (const l of LADOS) {
         const pe = p.pes[l], u = ciclo(p.fase + (l > 0 ? 0 : Math.PI)); rolar(u, m, rola, a);
         if (u <= APOIO) pe.no = true;
-        else { if (pe.no) levanta(pe, 0); const h = suave((u - APOIO) / (1 - APOIO)), av = (1 - u + APOIO / 2) * D; noGalpao(p, l * xs + p.dx * av, Math.min(p.ate, p.dz * av - (0.19 + ATRAS_PES * p.fp) * a), onde); if (h) desviarPe(onde, p.ry + l * 0.1, h.coisa); pe.x = entre(pe.ox, onde.x, h); pe.z = entre(pe.oz, onde.z, h); pe.ry = pe.ory + volta(p.ry + l * 0.1 - pe.ory) * h; }
+        else { if (pe.no) levanta(pe, 0); const ido = suave((u - APOIO) / (1 - APOIO)), av = (1 - u + APOIO / 2) * D; noGalpao(p, l * xs + p.dx * av, Math.min(p.ate, p.dz * av - (0.19 + ATRAS_PES * p.fp) * a), onde); desviarPe(onde, p.ry + l * 0.1); pe.x = entre(pe.ox, onde.x, ido); pe.z = entre(pe.oz, onde.z, ido); pe.ry = pe.ory + volta(p.ry + l * 0.1 - pe.ory) * ido; }
         pe.y = rola.y; pe.dz = rola.dz; pe.g = rola.g; pe.s = 1;
       }
       return;
@@ -351,8 +351,8 @@ V3.modulo('pessoas', V3 => {
     let mexeu = false, passou = false;
     for (const p of pessoas) {
       const mx = p.x - p.ux, mz = p.z - p.uz, giro = volta(p.ry - p.ury), d = Math.hypot(mx, mz) + (p.anda ? Math.abs(giro) * 0.42 : 0); p.ux = p.x; p.uz = p.z; p.ury = p.ry;      // girar no lugar também dá passinhos
-      if (p.some !== p.estava) { p.estava = p.some; for (const m in p.mao) p.mao[m].malha.visible = !p.some && p.vulto > 0.5; if (!p.some) p.novo = true; } if (p.some) { p.sumiu = true; continue; } if (V3.calmo && d < 0.001 && !p.sumiu && p.pronto && !p.vv) continue;
-      if (p.de && (p.k += dt * p.kv) >= 1) p.de = null; p.t += dt; sentir(p, dt); if (p.anda) { p.vel += (Math.min(d / Math.max(dt, 1e-3), 12) - p.vel) * Math.min(1, dt * 2.5); p.passada = 5 * Math.min(0.84, Math.max(0.36, 0.42 + 0.08 * p.vel)) * (0.96 + 0.08 * p.s2) * (p.dz < -0.3 ? 0.6 : 1); p.ate = livreAFrente(p); if (p.ate < 9) p.passada = Math.max(1.5, Math.min(p.passada * (1 - 0.15 * p.fp), (Math.max(0, p.ate) + 0.19 + ATRAS_PES * p.fp) * 2 / APOIO)); passou = true; }      // empurrando, o passo é mais curto e mais ligeiro: o corpo não afunda else if (p.vv) passou = true; else if (p.nv === 2 && !p.ajeita && !p.presa.D && !p.presa.E && (p.i + Math.round(agora / 16)) % 3) continue;           // quem está longe e parado se mexe em menos quadros
+      if (p.some !== p.estava) { p.estava = p.some; passou = true; for (const m in p.mao) p.mao[m].malha.visible = !p.some && p.vulto > 0.5; if (!p.some) p.novo = true; } if (p.some) { p.sumiu = true; continue; } if (V3.calmo && d < 0.001 && !p.sumiu && p.pronto && !p.vv) continue;
+      if (p.de && (p.k += dt * p.kv) >= 1) p.de = null; p.t += dt; sentir(p, dt); if (p.anda) { p.vel += (Math.min(d / Math.max(dt, 1e-3), 12) - p.vel) * Math.min(1, dt * 2.5); p.passada = 5 * Math.min(0.84, Math.max(0.36, 0.42 + 0.08 * p.vel)) * (0.96 + 0.08 * p.s2) * (p.dz < -0.3 ? 0.6 : 1); p.ate = livreAFrente(p); if (p.ate < 9) p.passada = Math.max(1.5, Math.min(p.passada * (1 - 0.15 * p.fp), (Math.max(0, p.ate) + 0.19 + ATRAS_PES * p.fp) * 2 / APOIO)); passou = true; } else if (p.vv) passou = true; else if (p.nv === 2 && !p.ajeita && !p.presa.D && !p.presa.E && (p.i + Math.round(agora / 16)) % 3) continue;      // empurrando, o passo é mais curto e mais ligeiro: o corpo não afunda. Quem está longe e parado se mexe em menos quadros
       p.sumiu = false; p.pronto = true; const q = poseAgora(p); pisar(p, q, dt, mx, mz, giro); mover(p, q); mexeu = true;
     }
     if (mexeu) { ossos.needsUpdate = true; V3.sombraViva(); }

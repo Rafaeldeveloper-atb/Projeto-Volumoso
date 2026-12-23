@@ -122,7 +122,7 @@ V3.modulo('saida', V3 => {
     for (const m in OUTRA) {
       const l = m === 'D' ? 1 : -1, h = a.mao[m], outra = a.mao[OUTRA[m]]; h.t += dt; if (h.q && !quer) { V3.largar(p, 0.28, m); h.q = null; h.t = 0; } if (!quer || h.t < 0.5 || (outra.q && outra.t < 0.22)) continue;
       const agora = h.q ? custo(o, l, h.q, outra.q, fila) : 9; if (agora < 0.16) continue; let bom = null, v = 9; for (const t of TUBO) { const k = custo(o, l, t, outra.q, fila); if (k < v) { v = k; bom = t; } }
-      if (bom && agora - v > 0.16 && (!h.q || Math.hypot(bom[0] - h.q[0], bom[1] - h.q[1]) > 0.25)) { V3.agarrar(p, a.g, {[m]: {p: [bom[0], GAIOLA.h - 0.042, bom[1]], f: [bom[2] * 0.93, 0.36, bom[3] * 0.93], n: [bom[2] * 0.36, -0.93, bom[3] * 0.36], r: 0.042, fecha: 0.95, abre: 0.28}}, h.q ? 0.24 : 0.28); h.q = bom; h.t = 0; } else if (h.q && agora === 9) { V3.largar(p, 0.28, m); h.q = null; h.t = 0; }
+      if (bom && agora - v > 0.16 && (!h.q || Math.hypot(bom[0] - h.q[0], bom[1] - h.q[1]) > 0.25)) { V3.agarrar(p, a.g, {[m]: {p: [bom[0], GAIOLA.h - 0.042, bom[1]], f: [bom[2] * 0.99, 0.14, bom[3] * 0.99], n: [bom[2] * 0.14, -0.99, bom[3] * 0.14], r: 0.042, fecha: 0.95, abre: 0.28}}, h.q ? 0.24 : 0.28); h.q = bom; h.t = 0; } else if (h.q && agora === 9) { V3.largar(p, 0.28, m); h.q = null; h.t = 0; }
     }
   }
 

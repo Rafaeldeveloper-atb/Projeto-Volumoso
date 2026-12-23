@@ -169,7 +169,7 @@ V3.modulo('predio', V3 => {
   const olhar = () => {
     const c = V3.cam.position, m = V3.cam.matrixWorld.elements, d = c.y < TETO - 5 && m[9] < 0.36 && c.x > X0 && c.x < X1 && c.z < Z1 + 1 && c.z > Z0;
     if (d !== dentro) { dentro = d; for (const k of ['fundo', 'esq', 'dir', 'teto']) alto[k].visible = d; V3.dentro = d; V3.sombra(); }
-    G.esq.visible = c.x > X0 - 0.5 || c.y > 62; G.dir.visible = c.x < X1 + 0.5 || c.y > 62; G.fundo.visible = c.z > Z0 - 0.5 || c.y > 62;
+    const e = c.x > X0 - 0.5 || c.y > 62, r = c.x < X1 + 0.5 || c.y > 62, f = c.z > Z0 - 0.5 || c.y > 62; if (e !== G.esq.visible || r !== G.dir.visible || f !== G.fundo.visible) { G.esq.visible = e; G.dir.visible = r; G.fundo.visible = f; V3.sombra(); }      // a parede some junto com a sombra dela
   };
   const im = new THREE.InstancedMesh(V3.geo.cub, new THREE.MeshBasicMaterial({color: '#fffaf0', toneMapped: false}), pontos.length); pontos.forEach(([x, z], i) => im.setMatrixAt(i, mtx(x, 16.36, z, 0, 4.1, 0.08, 0.74))); im.frustumCulled = false; alto.teto.add(im);
   V3.animar(olhar);

@@ -184,10 +184,10 @@ async function medidas(livre) {
   // ---------- quem leva a gaiola: o cotovelo sempre para baixo ----------
   pg = await g.pagina({passo: true, tam: {width: 96, height: 54}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)});
   const cotovelo = await pg.evaluate(async () => {
-    V3.cena.visible = false; let menor = 9, n = 0; const J = V3.modelo('pessoa').juntas, junta = (k, m) => { const j = J[k + 'D']; return V3.noCorpo(q, k + m, m === 'D' ? j[0] : -j[0], j[1], j[2]).y; }, q = V3.figurante({pose: 'leva', luva: true, vulto: 0}), p = V3.tempo.plano.find(p => p.g && p.rua.lado === 'A' && p.rua.n === 3 && p.area === 'r' && p.k === 8); V3.saida.levar(p.g, q);
-    V3.animar(() => { for (const m of ['D', 'E']) if (!q.some && q.presa[m] && q.presa[m].k >= 1) { n++; menor = Math.min(menor, junta('braco', m) - junta('antebraco', m)); } }, true); await V3.adiantar(24, 0.05); return {menor: +menor.toFixed(2), n};
+    V3.cena.visible = false; let menor = 9, sobe = 0, n = 0; const J = V3.modelo('pessoa').juntas, junta = (k, m) => { const j = J[k + 'D']; return V3.noCorpo(q, k + m, m === 'D' ? j[0] : -j[0], j[1], j[2]).y; }, q = V3.figurante({pose: 'leva', luva: true, vulto: 0}), p = V3.tempo.plano.find(p => p.g && p.rua.lado === 'A' && p.rua.n === 3 && p.area === 'r' && p.k === 8); V3.saida.levar(p.g, q);
+    V3.animar(() => { for (const m of ['D', 'E']) if (!q.some && q.presa[m] && q.presa[m].k >= 1) { n++; const o = junta('braco', m), c = junta('antebraco', m), m1 = junta('mao', m); menor = Math.min(menor, o - c); sobe = Math.max(sobe, c - (o + m1) / 2); } }, true); await V3.adiantar(24, 0.05); return {menor: +menor.toFixed(2), sobe: +sobe.toFixed(2), n};      // menor: o quanto o cotovelo fica abaixo do ombro; sobe: o quanto ele passa da linha reta entre o ombro e a mão
   });
-  chk('quem leva a gaiola fica com o cotovelo abaixo do ombro', cotovelo.n > 100 && cotovelo.menor > 0.3, cotovelo); await pg.context().close();
+  chk('quem leva a gaiola fica com o cotovelo para baixo, a saída inteira', cotovelo.n > 100 && cotovelo.menor > 0.1 && cotovelo.sobe < 0.04, cotovelo); await pg.context().close();
 
   // ---------- descanso: 10 minutos sem toque, e o passeio começa sozinho ----------
   pg = await g.pagina({passo: true, tam: {width: 640, height: 600}, busca: Object.assign({vista: 'B'}, LEVE)});
@@ -197,6 +197,28 @@ async function medidas(livre) {
   });
   await pg.mouse.move(300, 300); await pg.mouse.down(); await pg.mouse.up(); const acordou = await pg.evaluate(async () => { await V3.adiantar(2, 0.05); return {fim: !V3.descansando() && !document.body.classList.contains('filme'), vista: V3.vistas.atual().tipo, cartao: !document.querySelector('#info').hidden, livre: V3.ctl.enabled}; });
   chk('10 minutos sem toque: o passeio começa sozinho, dá meia-volta no galpão em 9 segundos e não para', !descanso.cedo && descanso.comecou && descanso.meiaVolta > 160 && descanso.lugares > 24 && descanso.segue, descanso); chk('o primeiro toque só acorda: a vista volta e nada se abre', acordou.fim && acordou.vista === 'B' && !acordou.cartao && acordou.livre, acordou); await pg.context().close();
+
+  // ---------- bugs que já aconteceram e não podem voltar ----------
+  pg = await g.pagina({passo: true, tam: {width: 1280, height: 720}, busca: {}}); await pg.evaluate(() => V3.adiantar(0.5));
+  const peca = () => pg.evaluate(async () => {
+    const im = V3.cena.children.filter(o => o.isInstancedMesh && o.name.startsWith('lote:') && o.geometry.attributes.pele && o.count > 40)[0], v = {}, p = im.geometry.attributes.pele.array, m = im.instanceMatrix.array;
+    for (let k = 0; k < im.count; k++) v[[12, 13, 14].map(j => m[k * 16 + j].toFixed(3)).join()] = [0, 1, 2, 3].map(j => p[k * 4 + j].toFixed(4)).join(); return v;
+  });
+  const cx1 = await peca(); await pg.evaluate(async () => { V3.irPara('B', 1); await V3.adiantar(0.3); }); const cx2 = await peca(), comuns = Object.keys(cx1).filter(k => cx2[k]);
+  chk('a caixa é a mesma de qualquer lugar: nem o tom nem a forma mudam quando a câmera anda', comuns.length > 20 && comuns.every(k => cx1[k] === cx2[k]), [comuns.length, comuns.filter(k => cx1[k] !== cx2[k]).length]);
+  await pg.evaluate(async () => { V3.irPara('geral', 1); await V3.adiantar(0.2); V3.mexeram(); window.refez = 0; const tam = V3.imagem.tamanho; V3.imagem.tamanho = (...o) => { window.refez++; return tam(...o); }; document.querySelector('#bSaida').click(); await V3.adiantar(1.5, 1 / 15); });
+  await pg.mouse.click(420, 330); const cenaBotao = await pg.evaluate(async () => {
+    await V3.adiantar(0.3, 1 / 15); const r = {fechar: getComputedStyle(document.querySelector('#bFechar')).display, camera: V3.naMao(), ficha: !!document.querySelector('#info:not([hidden])'), refez: window.refez};
+    document.querySelector('#bFechar').click(); await V3.adiantar(4, 1 / 15); r.voltou = V3.vistas.atual().tipo === 'geral' && !V3.voando(); r.limpo = !document.body.classList.contains('comtela'); return r;
+  });
+  chk('durante a cena, um toque no galpão não rouba a câmera nem abre ficha, e Fechar volta para a visão geral', cenaBotao.fechar === 'block' && !cenaBotao.camera && !cenaBotao.ficha && cenaBotao.voltou && cenaBotao.limpo, cenaBotao);
+  chk('abrir a ficha ao lado não refaz a imagem inteira a cada quadro', cenaBotao.refez === 0, cenaBotao.refez);
+  await pg.route('**/replica/**', r => r.abort()); const semRede = await pg.evaluate(async () => {
+    const r = {}; document.querySelector('#bSaida').click(); await V3.adiantar(8, 1 / 15); r.gente = V3.cenas.tocando('saida'); r.fechar = getComputedStyle(document.querySelector('#bFechar')).display; r.semFicha = !document.querySelector('.replica.on');
+    document.querySelector('#bFechar').click(); await V3.adiantar(2.5, 1 / 15); r.acabou = !V3.cenas.tocando('saida') && !document.body.classList.contains('comtela'); return r;
+  });
+  chk('sem rede, a cena segue sem a ficha, e o Fechar continua na tela', semRede.gente && semRede.fechar === 'block' && semRede.semFicha && semRede.acabou, semRede);
+  g.sujeira.splice(0, g.sujeira.length, ...g.sujeira.filter(t => !/ERR_FAILED|Failed to load resource/.test(String(t)))); await pg.context().close();
 
   chk('nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira);
   await g.fechar();

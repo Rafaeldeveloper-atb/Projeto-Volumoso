@@ -321,8 +321,8 @@ window.V3 = (() => {
   };
   function fecharTudo() {
     for (const l of lotes.values()) {
-      const n = l.ms.length, comPele = l.peles.some(p => p), comCor = l.cores.some(Boolean), branca = new THREE.Color('#ffffff'); if (!n) continue;
-      const por = (im, k, i) => { im.setMatrixAt(k, l.ms[i]); if (comCor) im.setColorAt(k, l.cores[i] || branca); if (comPele && l.peles[i]) im.geometry.attributes.pele.setXY(k, l.peles[i][0], l.peles[i][1]); };
+      const n = l.ms.length, comPele = l.peles.some(p => p), comCor = l.cores.some(Boolean), branca = new THREE.Color('#ffffff'), tom = comPele && Float32Array.from({length: n * 2}, (_, k) => V3.sorte(k + 1)); if (!n) continue;      // tom: a forma e o tom são da peça, e vão com ela para qualquer lugar da lista
+      const por = (im, k, i) => { im.setMatrixAt(k, l.ms[i]); if (comCor) im.setColorAt(k, l.cores[i] || branca); if (comPele) { const q = l.peles[i] || [0, 0]; im.geometry.attributes.pele.setXYZW(k, q[0], q[1], tom[i * 2], tom[i * 2 + 1]); } };
       const novo = (geo, mat) => { const im = V3.instanciar(geo, mat || l.material, n, comPele); for (let i = 0; i < n; i++) por(im, i, i); im.castShadow = l.sombra && !l.longe; im.name = 'lote:' + l.nome; V3.cena.add(im); return im; };
       const escalas = Math.max(...l.ms.map(m => m.getMaxScaleOnAxis())); l.geo.computeBoundingSphere(); const raio = (l.geo.boundingSphere.radius + l.geo.boundingSphere.center.length()) * escalas;
       l.im = novo(l.geo); if (l.sombra && !l.longe && n > 5) { l.im.castShadow = false; const s = new THREE.InstancedMesh(l.geo, new THREE.MeshBasicMaterial(), n); l.ms.forEach((m, i) => s.setMatrixAt(i, m)); s.frustumCulled = false; s.name = 'sombra:' + l.nome; V3.silhueta(s); }      // a sombra tem a lista dela, sempre inteira
@@ -340,7 +340,7 @@ window.V3 = (() => {
   const trocas = []; V3.porLonge = (im, perto, longe, area) => { trocas.push({im, perto, longe, area}); };
   V3.regioes = regioes; V3.nivelar = () => { olho = ''; nivelar(); };             // de novo, mesmo com a câmera parada
   function nivelar() {                                                           // quem está perto da câmera passa para a peça completa, quem está longe para a leve, e quem está fora da tela não se desenha
-    const c = V3.cam, e = c.quaternion, k = [c.position.x, c.position.y, c.position.z, c.fov, e.x * 30, e.y * 30, e.z * 30, e.w * 30, c.aspect * 5].map(v => v.toFixed(1)).join() + (V3.detalhe || 1); if (k === olho) return; olho = k; V3.olhou++;
+    const c = V3.cam, e = c.quaternion, w = c.view && c.view.enabled ? c.view : {offsetX: 0, offsetY: 0}, k = [c.position.x, c.position.y, c.position.z, c.fov, e.x * 30, e.y * 30, e.z * 30, e.w * 30, c.aspect * 5, w.offsetX / 30, w.offsetY / 30].map(v => v.toFixed(1)).join() + (V3.detalhe || 1); if (k === olho) return; olho = k; V3.olhou++;
     c.updateMatrixWorld(); _p.copy(c.projectionMatrix); for (const q of [0, 4, 8, 12]) { _p.elements[q] *= 0.8; _p.elements[q + 1] *= 0.8; } vista.setFromProjectionMatrix(_p.multiply(c.matrixWorldInverse));
     const ermo = innerHeight * V3.nitidez * 0.09 * (V3.detalhe || 1); for (const {im, perto, longe, area: [x0, z0, x1, z1]} of trocas) { const g = V3.longeDaCamera(Math.min(x1, Math.max(x0, c.position.x)), 1, Math.min(z1, Math.max(z0, c.position.z))) > ermo ? longe : perto; if (im.geometry !== g) im.geometry = g; }
     const menor = 1.5 * Math.tan(c.fov * Math.PI / 360) / innerHeight / (V3.detalhe || 1);      // de que tamanho é, a um passo de distância, uma peça de um ponto e meio na tela
@@ -465,10 +465,10 @@ window.V3 = (() => {
     Object.assign(ctl, {enableDamping: true, dampingFactor: 0.08, screenSpacePanning: false, minDistance: 3, maxDistance: 1900,
       maxPolarAngle: 1.5, rotateSpeed: 0.7, zoomSpeed: 0.9, panSpeed: 0.9, autoRotateSpeed: 0.35});
     const ocupado = {x: 0, y: 0, ax: 0, ay: 0};                                   // a parte da tela com a réplica do sistema na frente
-    const ajustar = () => {
-      const w = innerWidth, h = innerHeight;
-      ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = V3.lente || (w < h ? 52 : w < 760 ? 46 : 38); if (ocupado.x || ocupado.y) cam.setViewOffset(w, h, w * ocupado.x / 2, h * ocupado.y / 2, w, h); else cam.clearViewOffset();
-      if (V3.imagem) V3.imagem.tamanho(Math.round(w * V3.nitidez), Math.round(h * V3.nitidez));
+    let medida = ''; const ajustar = () => {
+      const w = innerWidth, h = innerHeight, nova = medida !== `${w} ${h}`; medida = `${w} ${h}`; if (nova) { ren.setSize(w, h, false); F.redesenhar(); }      // o quadro só se refaz quando o tamanho muda mesmo
+      cam.aspect = w / h; cam.fov = V3.lente || (w < h ? 52 : w < 760 ? 46 : 38); if (ocupado.x || ocupado.y) cam.setViewOffset(w, h, w * ocupado.x / 2, h * ocupado.y / 2, w, h); else cam.clearViewOffset();
+      if (V3.imagem && nova) V3.imagem.tamanho(Math.round(w * V3.nitidez), Math.round(h * V3.nitidez));
     };
     V3.lente = null;                                                              // vista com lente própria (a planta): continua ao mudar o tamanho da tela
     if (V3.imagem && !V3.cfg.semAO) V3.imagem.iniciar(ren, cena, cam);

@@ -33,7 +33,12 @@ Se alguma parte já está pronta na sua cópia, **não refaça**: compare com es
 | `galpao/js/nucleo.js` | Tudo o que chama `F.` (é `V3.fluidez`), `regioes`, `nivelar`, `naVista` e `porLonge`. `medirRitmo`, `sombraSuja` e `V3.sombra` saíram daqui de propósito |
 | `galpao/js/gaiolas.js` | `desenhar(g)` com `mexeu`, `sujar`, `soltarSombra` e `parar`. Nada de `needsUpdate = true` em todas as peças a cada quadro |
 | `galpao/js/imagem.js` | A versão do `frente-b` inteira. `I.desligar` não existe mais |
-| `galpao/js/pessoas.js` | `V3.vivo`, `desviarPe` e a sua linha de `V3.figurante` |
+| `galpao/js/pessoas.js` | `V3.vivo`, `desviarPe`, `livreAFrente` e a sua linha de `V3.figurante`. `asa` (o cotovelo levantado) saiu, aqui e em `galpao/cenas/poses.js` e `saida.js` |
+| `galpao/js/app.js` | O passeio e o descanso (`ROTEIRO`, `noPasseio`, `DESCANSO`), `V3.fluidez.aoPerder` e `comCena` |
+| `galpao/js/camera.js` | `mexeu = false` em `V3.filmar`, e `V3.livre()` com a tela inteira durante o passeio |
+| `galpao/js/ponte.js` | Sem o `caiu('placa')` na hora em que a placa solta: quem chama é o `fluidez.js`, só se ela não voltar em 2 segundos |
+| `js/painel/mapa4d.js` | `VOLTAS` com quatro tempos, `dormiu`, `voltar`, `filme(on)` e a primeira linha de `livre()` |
+| `css/painel.css` | As duas linhas de `.m4d-filme` |
 | `galpao/cenas/motor.js` | As suas mudanças, mais `V3.cenas.ocupado` |
 | `galpao/index.html` | `js/fluidez.js` logo depois de `js/nucleo.js` |
 | `galpao/js/diretor.js` | O seu |
@@ -47,10 +52,12 @@ Se alguma parte já está pronta na sua cópia, **não refaça**: compare com es
 | Quem bipa | `galpao/cenas/stage.js` | `V3.frenteDaRua(rua)` diz o ponto; `V3.naRua(c, rua)` põe a pessoa lá, com a prancheta e o coletor | Aparece no lugar, em até 1 segundo. Uma só por rua. Não anda até a gaiola. Não some |
 | Os gestos do bip | `galpao/cenas/poses.js`, `V3.GESTOS` | `await a.gesto('bipar', {alvo: a.frente.alvo, anel: g, aoBip})` e `await a.gesto('bipar-prancheta', {aoBip})` | A luz sai da janela do coletor e chega na placa; o anel abre na gaiola do bip |
 | Quem leva | `galpao/cenas/saida.js` | `V3.saida.levar(g, pessoa, {aoFim})`. Para tudo com `V3.saida.parar(g)` | Outra pessoa, junto da gaiola, sai do ponto exato onde ela estava, só com a rota, e some no portão da expedição |
-| O corpo | `galpao/js/pessoas.js` | `V3.figurante(o)`, `V3.sumir`, `V3.surgir` | Nada entra em nada. O pé não escorrega |
+| O corpo | `galpao/js/pessoas.js` | `V3.figurante(o)`, `V3.sumir`, `V3.surgir` | Nada entra em nada. O pé não escorrega. **Quem leva a gaiola fica com o cotovelo para baixo**, junto do corpo, e não afunda no passo |
 | Os pedestres | `galpao/cenas/pedestres.js` | Rodam sozinhos | Param para a gaiola passar |
 | A câmera | `galpao/js/camera.js` | `V3.vistas.ir(v)` | Bip de outra pessoa **nunca** move a câmera do gestor. A vista cabe na parte que o painel deixa livre |
 | A ficha da rua | Modelo em `galpao/replica/abrir.js` (o CSS que esconde o resto) e `galpao/replica/planilha.js` (`acende`) | É a própria ficha de `js/painel/lateral.js`. Leve o mesmo corte para o painel: placa, quadradinhos com as rotas, sombra da rua | O quadradinho que mudou dá um pulo e acende em amarelo assim que o bip chega. O painel não espera o gesto |
+| O passeio e o descanso | `galpao/js/app.js` (`ROTEIRO`, `noPasseio`, `DESCANSO`). Quando `galpao/cenas/passeio.js` estiver pronto, é ele que toca | Começa sozinho com 10 minutos sem toque, no painel ou no galpão. Avisa com `V3.ponte.filme(true)` e, no fim, `false`: é aí que o painel esconde e devolve as barras dele | Meia-volta de quase 180 graus no galpão inteiro em 9 s, depois cada lugar em 4 s, a câmera sempre girando a uns 20 graus por segundo. Qualquer toque acaba com ele e volta para onde a pessoa estava, sem abrir nada |
+| A placa de vídeo que solta a página | `galpao/js/fluidez.js` (`F.cuidar`, `F.conferir`) | Funciona sozinha: tudo se refaz no lugar, com a cena no mesmo ponto. Só chama a planta se em 2 segundos a placa não voltar | Trocar de aplicativo e voltar não muda nada na tela |
 | O motor das cenas | `galpao/cenas/motor.js` | O guia está no começo do arquivo | Toda cena para em qualquer ponto e devolve tudo |
 | A fluidez | `galpao/js/fluidez.js` | Funciona sozinha. Parte 5 | `Shift + M` mostra LISO |
 
@@ -124,9 +131,10 @@ Cuidados que a receita já toma: a abertura e o passeio são cenas com câmera e
 4. **Rótulos e avisos.** Uma textura para todos, desenhada só quando o texto muda. Nada de criar `Sprite` nem `canvas` a cada estado da planilha.
 5. **Janela por cima.** `V3.dia.cobrir(true)` já põe o galpão em 5 quadros por segundo. Menos que isso, o painel acha que ele travou.
 6. **Nada criado a cada quadro**, e tudo o que se cria se solta.
-7. **Câmera nova** (abertura, passeio) precisa de `camera.layers.enable(1)`: é na camada 1 que estão a prancheta e o coletor das pessoas. Usando `V3.vistas`, `V3.filmar` ou `c.camera`, já está certo.
-8. **O que só aparece depois** já fica montado e escondido na partida. Assim a placa de vídeo prepara tudo atrás da tela de carregamento, e a primeira vez não engasga.
-9. `testes/telas/galpao.test.js` tem a trava de peso. Estourou? Veja o que entrou antes de subir o limite.
+7. **Pintura nova** (textura desenhada em canvas) usa `V3.pincel(canvas)` no lugar de `getContext('2d')`. É o que guarda a pintura na memória do computador: sem isso, ela volta preta quando a placa de vídeo solta a página.
+8. **Câmera nova** (abertura, passeio) precisa de `camera.layers.enable(1)`: é na camada 1 que estão a prancheta e o coletor das pessoas. Usando `V3.vistas`, `V3.filmar` ou `c.camera`, já está certo.
+9. **O que só aparece depois** já fica montado e escondido na partida. Assim a placa de vídeo prepara tudo atrás da tela de carregamento, e a primeira vez não engasga.
+10. `testes/telas/galpao.test.js` tem a trava de peso. Estourou? Veja o que entrou antes de subir o limite.
 
 ## 6. A ordem do encaixe
 
@@ -135,10 +143,11 @@ Cuidados que a receita já toma: a abertura e o passeio são cenas com câmera e
 3. Diretor, até a lista dar OK em tudo.
 4. Ficha da direita (A5) com o corte da parte 3.
 5. A rua, a gaiola ou a rota escolhida no painel fica **destacada no 4D** (A3 e A4). Hoje a câmera vai até lá, mas nada acende. Em `galpao/js/app.js` já existem o contorno amarelo da gaiola e o tapete da rua (`caixaSel`, `anelSel`, `ruaSel`): são da página do galpão e podem servir ao painel.
-6. Abertura, passeio e o que mais já estiver na sua cópia, passando pelas regras da parte 5.
-7. Conferir em quatro tamanhos de tela, com o painel da direita aberto e fechado.
-8. Coletor e celular: rodar os testes deles. Nada muda neles.
-9. O dono aprova. Só então `MAPA_PADRAO` vira `4d`, em `js/painel/mapa4d.js`.
+6. O passeio no painel já começa sozinho e já esconde as barras (`MAPA4D.filme`). Se você tem um passeio seu (`galpao/cenas/passeio.js`), ele entra no lugar deste sozinho: use as velocidades da parte 3 e deixe o descanso de 10 minutos como está.
+7. Abertura e o que mais já estiver na sua cópia, passando pelas regras da parte 5.
+8. Conferir em quatro tamanhos de tela, com o painel da direita aberto e fechado.
+9. Coletor e celular: rodar os testes deles. Nada muda neles.
+10. O dono aprova. Só então `MAPA_PADRAO` vira `4d`, em `js/painel/mapa4d.js`.
 
 ## 7. Está pronto quando
 

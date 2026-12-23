@@ -6,7 +6,7 @@
 const {spawn} = require('child_process');
 const os = require('os'), path = require('path');
 
-const RAPIDOS = ['motor', 'previsao', 'chave', 'dados', 'concorrencia', 'etiqueta', 'gaiolas', 'compat', 'versao'], TELAS = ['telas/telas', 'telas/fluxo', 'telas/imprevistos'], EM_3D = ['telas/galpao', 'telas/dia', 'telas/ponte'];
+const RAPIDOS = ['motor', 'previsao', 'chave', 'dados', 'concorrencia', 'etiqueta', 'gaiolas', 'compat', 'versao', 'ritmo'], TELAS = ['telas/telas', 'telas/fluxo', 'telas/imprevistos'], EM_3D = ['telas/galpao', 'telas/dia', 'telas/ponte'];
 const falharam = [];
 /** Roda até n testes ao mesmo tempo; a saída de cada um sai inteira, quando ele termina. */
 async function rodar(testes, n) {

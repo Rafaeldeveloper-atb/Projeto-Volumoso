@@ -90,7 +90,8 @@ function tela(V3) {
   function marcarVista(v) { vista = v || vista; for (const b of botoes) { const on = b.dataset.v === v; b.setAttribute('aria-pressed', String(on)); if (on && b.scrollIntoView && innerWidth < 760) b.scrollIntoView({inline: 'center', block: 'nearest', behavior: calmo ? 'auto' : 'smooth'}); } }
   function irPara(v, ms) { marcarVista(NOMES.includes(v) ? v : null); return V3.vistas.ir(NOMES.includes(v) ? {tipo: v} : v, {ms}); }
   // a cena do botão, quando ela já está pronta (cenas/*.js); senão, o botão faz como sempre fez
-  const emCena = nome => { const fim = !pe && !passeio && V3.cenas.tocar(nome, {fica: true}); if (!fim) return false; fecharInfo(); marcarVista(null); fim.then(() => { if (V3.vistas.atual().tipo === 'cena' && !V3.naMao() && !V3.cenas.tocando('stage') && !V3.cenas.tocando('saida')) irPara('geral'); }); return true; };      // acabou: volta para a visão geral, se ninguém pegou a câmera
+  const comCena = () => V3.cenas.tocando('stage') || V3.cenas.tocando('saida');
+  const emCena = nome => { const fim = !pe && !passeio && V3.cenas.tocar(nome, {fica: true}); if (!fim) return false; V3.replica.cena(true); fecharInfo(); marcarVista(null); fim.then(() => { V3.replica.cena(comCena()); if (V3.vistas.atual().tipo === 'cena' && !V3.naMao() && !comCena()) irPara('geral'); }); return true; };      // acabou: volta para a visão geral, se ninguém pegou a câmera
   const fecharCena = () => { V3.cenas.parar('stage'); V3.cenas.parar('saida'); }; $('#bFechar').addEventListener('click', fecharCena);
   // passeio: o vídeo do processo (cenas/passeio.js) ou, enquanto ele não está pronto, uma volta pelas vistas, girando devagar em cada uma
   const ROTEIRO = ['giro', 'planta', 'flow', 'big', 'B', 'esteira', 'A', 'geral'];      // giro: meia-volta em torno do galpão inteiro
@@ -156,10 +157,10 @@ function tela(V3) {
     for (const p of V3.picaveis) for (const h of ray.intersectObjects(p.objetos, false)) { if (m && h.distance >= m.d) break; const o = p.resolver(h); if (o) { m = {o, d: h.distance}; break; } }
     return m ? m.o : null;
   }
-  cv.addEventListener('pointerdown', e => { if (V3.descansando()) { baixo = null; return; } baixo = {x: e.clientX, y: e.clientY, ux: e.clientX, uy: e.clientY, id: e.pointerId}; if (pe) { if (!V3.voando()) cv.setPointerCapture(e.pointerId); return; } if (V3.cfg.painel) return; parar(); V3.mexeram(); marcarVista(null); });
-  cv.addEventListener('pointermove', e => { if (pe && baixo && e.pointerId === baixo.id) { pe.yaw -= (e.clientX - baixo.ux) * 0.0042; pe.pitch = M3.clamp(pe.pitch + (e.clientY - baixo.uy) * 0.0036, -1.1, 1.1); baixo.ux = e.clientX; baixo.uy = e.clientY; } else if (V3.cfg.painel && baixo && !baixo.mexeu && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) >= 7) { baixo.mexeu = true; parar(); V3.mexeram(); } if (e.pointerType === 'mouse') { porTela(e); mouseMudou = true; } });
+  cv.addEventListener('pointerdown', e => { if (V3.descansando()) { baixo = null; return; } baixo = {x: e.clientX, y: e.clientY, ux: e.clientX, uy: e.clientY, id: e.pointerId}; if (pe) { if (!V3.voando()) cv.setPointerCapture(e.pointerId); return; } if (V3.cfg.painel || comCena()) return; parar(); V3.mexeram(); marcarVista(null); });      // no painel e durante uma cena, só um arrasto pega a câmera
+  cv.addEventListener('pointermove', e => { if (pe && baixo && e.pointerId === baixo.id) { pe.yaw -= (e.clientX - baixo.ux) * 0.0042; pe.pitch = M3.clamp(pe.pitch + (e.clientY - baixo.uy) * 0.0036, -1.1, 1.1); baixo.ux = e.clientX; baixo.uy = e.clientY; } else if ((V3.cfg.painel || comCena()) && baixo && !baixo.mexeu && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) >= 7) { baixo.mexeu = true; parar(); V3.mexeram(); } if (e.pointerType === 'mouse') { porTela(e); mouseMudou = true; } });
   cv.addEventListener('pointerup', e => {
-    if (baixo && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) < 7) {
+    if (baixo && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) < 7 && (V3.cfg.painel || pe || !comCena())) {      // durante uma cena, um toque no galpão não abre ficha nenhuma
       porTela(e); const o = alvo(); if (V3.cfg.painel) V3.ponte.tocou(o || {tipo: 'nada'}); else if (!o || (pe && !o.rota)) { fecharInfo(); if (pe && ray.ray.intersectPlane(chao, pt) && Math.hypot(pt.x - pe.x, pt.z - pe.z) < 60) pe.ir = [pt.x, pt.z]; } else if (o.rota) mostrarGaiola(o); else if (o.gaiolas) mostrarRua(o);
     }
     baixo = null;

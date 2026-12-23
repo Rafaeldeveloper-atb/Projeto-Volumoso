@@ -91,7 +91,7 @@ V3.modulo('cenas', V3 => {
     /** Volta andando para o lugar e a pose de quem mora no galpão. */
     async volta(pts = [], o) { const l = this.p.casa; await this.anda([...pts, [l.x, l.z]], o); await this.vira(l.ry); await this.pose(l.pose, 0.4); }
     async entraPor(nome, pts = [], o) {
-      const q = PASSAGENS[nome], p = this.p; p.some = p.espera = true; p.x = q.fora; p.z = q.pe; p.ry = -q.lado * Math.PI / 2; await this.c.quando(() => livre(q, p)).finally(() => { p.espera = false; }); p.some = false; await this.anda([[q.x - q.lado * 3, q.pe], ...pts], o);
+      const q = PASSAGENS[nome], p = this.p; p.some = p.espera = true; p.x = q.fora; p.z = q.pe; p.ry = -q.lado * Math.PI / 2; await this.c.quando(() => { if (!livre(q, p)) return false; p.some = p.espera = false; return true; }).catch(e => { p.espera = false; throw e; }); await this.anda([[q.x - q.lado * 3, q.pe], ...pts], o);
     }
     async saiPor(nome, pts = [], o) { const q = PASSAGENS[nome], p = this.p; await this.anda([...pts, [q.x - q.lado * 3, q.pe, () => livre(q, p)], [q.fora, q.pe]], o); this.sai(); }
     /** Vai embora sozinho, por este caminho e pela passagem, enquanto a cena segue ou já acabou. */
@@ -169,13 +169,13 @@ V3.modulo('cenas', V3 => {
     lista: cenas, diario: [],                                          // diario: os passos que já aconteceram (o teste confere)
     tocar(nome, dados, o = {}) {                                       // promessa (true = foi até o fim), ou null quando a cena não está pronta, não pode agora ou o aparelho pede pouco movimento
       const d = cenas.get(nome); if (!d || V3.calmo || (!d.pronta && !o.ensaio) || (d.pode && !d.pode())) return null;
-      const ja = [...rodadas].find(c => c.nome === nome); if (ja) return ja.fim; for (const c of [...rodadas]) if (c.principal) c.limpar();      // uma cena com câmera de cada vez
+      const ja = [...rodadas].find(c => c.nome === nome); if (ja && !ja.fica) return ja.fim; for (const c of [...rodadas]) if (c.principal) c.limpar();      // uma cena com câmera de cada vez
       const c = rodar(nome, dados, Object.assign({camera: true}, o)); let t = 0; c.principal = true;
       c.tarefa(dt => !c.fica && (t += dt) > (d.limite || 150)).then(() => c.limpar(), () => {}); return c.fim;      // nenhuma cena prende a tela: se passar do limite, em segundos, ela se desfaz
     },
     parar(nome) { for (const c of [...rodadas]) if (!nome || c.nome === nome) c.limpar(); },
     tocando: nome => [...rodadas].some(c => c.nome === nome),
-    ocupado: () => { for (const c of rodadas) if (!c.sempre) return true; return false; },      // alguma cena, fora as que rodam sempre
+    ocupado: () => { for (const c of rodadas) if (!c.sempre && !c.fica) return true; return false; },      // alguma cena andando, fora as que rodam sempre e as que já acabaram e esperam o Fechar
     soltarCamera() { for (const c of rodadas) { c.comCamera = false; c.alvo = null; } },      // quem está olhando mexeu na câmera: ela é dele
   };
   let comecou = false;

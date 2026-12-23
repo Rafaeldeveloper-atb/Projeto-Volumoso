@@ -101,7 +101,7 @@ V3.modulo('vistas', V3 => {
     lugar,
   };
   /** A câmera de uma cena. false: quem está olhando anda por dentro e fica com a dele. */
-  V3.filmar = (p, a, seg, fov) => { if (V3.andandoPorDentro()) return false; chegar(false); atual = {tipo: 'cena'}; const l = lugar({p, a}); voar(l.p, l.a, seg * 1000, fov); return true; };
+  V3.filmar = (p, a, seg, fov) => { if (V3.andandoPorDentro()) return false; chegar(false); atual = {tipo: 'cena'}; mexeu = false; const l = lugar({p, a}); voar(l.p, l.a, seg * 1000, fov); return true; };
 
   // roda do mouse no painel: aproxima do ponto que está debaixo da seta, e não do meio da tela
   const chao = new THREE.Plane(ALTO, 0), raio = new THREE.Raycaster(), ptr = new THREE.Vector2(), LIM = [7, 260];

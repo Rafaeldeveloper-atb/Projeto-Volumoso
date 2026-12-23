@@ -16,8 +16,9 @@ V3.modulo('replica', V3 => {
   // o dia da réplica é o do galpão nesta hora: as que estão nas ruas, as que estão a caminho e as que já chegaram, cada uma na sua vaga
   const abertas = new Set(), T = V3.tempo, hora = t => Date.now() - (T.t - t) * 6e4, onde = p => (p.g ? 'arm' : T.saindo(p) ? 'cam' : p.fim <= T.t ? 'ok' : '');
   const publica = (p, st) => ({r: [p.rota], side: p.rua.lado, rua: p.rua.n, area: p.area, pos: p.k, g: V3.codigoDe(p), st, t: hora(p.ini), ts: st === 'arm' ? 0 : hora(p.fim), tc: st === 'ok' ? hora(p.fim) + 3e5 : 0, vg: st === 'ok' ? p.vaga : 0});
+  let naCena = false;
   function arrumar() {                                                 // computador: à direita, na altura toda; celular: embaixo
-    document.body.classList.toggle('comtela', abertas.size > 0);       // com a tela do sistema aberta, só ela e o galpão: os botões da página somem
+    document.body.classList.toggle('comtela', abertas.size > 0 || naCena);      // com a tela do sistema aberta, só ela, o galpão e o Fechar: os botões da página somem
     const W = innerWidth, H = innerHeight, deitada = W >= H, soma = [...abertas].reduce((s, t) => s + TAM[t.nome][0] + 14, 0); let x = 0;
     if (!abertas.size) { V3.tampa.direita = V3.tampa.embaixo = 0; return; } const alto = Math.max(...[...abertas].map(t => TAM[t.nome][1])), k = deitada ? Math.min(1.7, (H - 40) / alto, W * 0.37 / soma) : Math.min(1.4, (W - 16) / soma, H * 0.6 / alto);
     for (const t of abertas) { const [w, h] = TAM[t.nome], s = t.quadro.style; s.width = w * k + 'px'; s.height = h * k + 'px'; s.right = (deitada ? 20 : (W - soma * k) / 2) + x + 'px'; s.bottom = (deitada ? (H - h * k) / 2 : 10) + 'px'; t.pagina.style.width = w + 'px'; t.pagina.style.height = h + 'px'; t.pagina.style.transform = `scale(${k})`; x += (w + 14) * k; }
@@ -27,14 +28,20 @@ V3.modulo('replica', V3 => {
   // Abrir a página do sistema leva um instante e engasga o 3D. Por isso uma fica aberta de antemão, escondida, e no clique só aparece.
   let pronta = null, marcada = 0;
   function montar(nome, classe) { const quadro = document.createElement('div'), pagina = document.createElement('iframe'); quadro.className = classe; quadro.dataset.tela = nome; pagina.title = 'Réplica do sistema'; pagina.tabIndex = -1; pagina.src = 'replica/' + (nome === 'coletor' ? '?tela=coletor' : ''); quadro.append(pagina); document.body.append(quadro); return {quadro, pagina}; }
+  /** O que a página do quadro oferece. Sem rede, o navegador põe a página de erro dele no lugar, e ali não dá para olhar. */
+  const naPagina = pagina => { try { return (pagina.contentWindow && pagina.contentWindow.REPLICA) || {}; } catch (e) { return {falhou: true}; } };
   function preparar() { marcada = 0; if (pronta || abertas.size || V3.calmo || V3.cfg.painel) return; pronta = montar('painel', 'replica-espera'); }
   const marcar = ms => { clearTimeout(marcada); marcada = setTimeout(preparar, ms); }; if (!V3.cfg.passo && !V3.cfg.painel) marcar(6500);
 
   V3.replica = {
+    /** A cena de um botão começou ou acabou: o Fechar fica na tela a cena inteira, mesmo que a página do sistema não abra. */
+    cena(on) { naCena = on; arrumar(); },
     abrir(nome, {sem = [], caminho = [], ver} = {}) {
-      clearTimeout(marcada); const desde = performance.now(), {quadro, pagina} = nome === 'painel' && pronta || montar(nome, 'replica'), dentro = () => (pagina.contentWindow && pagina.contentWindow.REPLICA) || {}, faz = (f, ...a) => { const r = dentro(); if (r[f]) r[f](...a); };
+      clearTimeout(marcada); if (pronta && naPagina(pronta.pagina).falhou) { pronta.quadro.remove(); pronta = null; }      // a que estava à espera não abriu: outra, agora
+      let esperou = 0, olhou = performance.now(); const demora = () => { const t = performance.now(); if (!document.hidden) esperou += Math.min(500, t - olhou); olhou = t; return esperou; };      // só conta o tempo com a página na tela
+      const {quadro, pagina} = nome === 'painel' && pronta || montar(nome, 'replica'), dentro = () => naPagina(pagina), faz = (f, ...a) => { const r = dentro(); if (r[f]) r[f](...a); };
       if (nome === 'painel') pronta = null; quadro.className = 'replica';
-      const t = {nome, quadro, pagina, pronta: () => !!dentro().aberta && dentro().aberta(), falhou: () => !abertas.has(t) || !!dentro().falhou || performance.now() - desde > 12000,
+      const t = {nome, quadro, pagina, pronta: () => !!dentro().aberta && dentro().aberta(), falhou: () => !abertas.has(t) || !!dentro().falhou || demora() > 12000,
         /** O dia começa como o galpão está agora, menos as gaiolas de `sem` e com as de `caminho` ainda indo. A primeira tela aberta decide; a segunda vê o mesmo dia. */
         comecar() { if (abertas.size === 1) faz('comecar', T.plano.filter(p => !sem.includes(p)).map(p => publica(p, caminho.includes(p) ? 'cam' : onde(p))).filter(g => g.st)); if (ver) faz('ver', ver); quadro.classList.add('on'); },
         stage(p) { faz('gravar', 'stage', {raw: p.rota, rua: [p.rua.lado, p.rua.n], gaiola: V3.codigoDe(p), lugar: {area: p.area, pos: p.k}}); },
