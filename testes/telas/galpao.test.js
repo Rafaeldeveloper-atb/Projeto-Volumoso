@@ -9,6 +9,16 @@ let ok = 0, falhas = 0;
 const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, (JSON.stringify(got) || '').slice(0, 600)); } };
 const CENAS = ['pedestres', 'stage', 'saida', 'parada', 'conversa', 'reprocesso', 'bancada', 'area-big', 'tintas', 'area-ps', 'abastece', 'lideres', 'recebimento', 'veiculos', 'passeio', 'abertura'];
 const LEVE = {rapido: 1, semao: 1};
+/** Dentro da página: leva a câmera a cada vista e diz quais não cabem na parte livre da tela, pela projeção do que cada uma tem de mostrar. */
+async function medidas(livre) {
+  const W = innerWidth, H = innerHeight, l = livre || {x0: 0, y0: 0, x1: W, y1: H}, GA = V3.gaiolas, gw = V3.GAIOLA.w / 2, gd = V3.GAIOLA.d / 2, C = V3.CASA, v = new THREE.Vector3(), fora = [], vazias = []; V3.areaLivre = () => l; V3.cena.visible = false; await V3.adiantar(2, 0.1);
+  const de = (r, a) => a.flatMap(a => GA.lugares(r, a).map((q, k) => q && GA.lugar(r, a, k)).filter(Boolean)), cantos = l => l.flatMap(c => [-gw, gw].flatMap(i => [-gd, gd].flatMap(j => [0, V3.GAIOLA.h].map(y => [c.x + i, y, c.z + j])))), casa = [C.X0, C.X1].flatMap(x => [C.Z0, C.Z1].flatMap(z => [0, 7].map(y => [x, y, z]))), tudo = ['r', 'i', 's'], pontos = [[-5, -10], [9, 4]];
+  const casos = [[{tipo: 'geral'}, casa], [{tipo: 'planta'}, casa], [{tipo: 'pontos', pontos}, cantos(pontos.map(([x, z]) => ({x, z})))]]; for (const lado of ['A', 'B']) casos.push([{tipo: 'lado', lado}, cantos(V3.RUAS.filter(r => r.lado === lado).flatMap(r => de(r, tudo)))], [{tipo: 'xpt', lado}, cantos(de({lado, n: 0}, ['x']))], ...[1, 4, 7].map(n => [{tipo: 'rua', lado, rua: n}, cantos(de(V3.RUAS.find(r => r.lado === lado && r.n === n), tudo))]));
+  for (const [vista, pts] of casos) {
+    const ok = await V3.vistas.ir(vista, {ja: true}); V3.cam.updateMatrixWorld(); const x = [], y = []; for (const p of pts) { v.set(...p).project(V3.cam); x.push((v.x + 1) / 2 * W); y.push((1 - v.y) / 2 * H); }
+    const b = [Math.min(...x) - l.x0, l.x1 - Math.max(...x), Math.min(...y) - l.y0, l.y1 - Math.max(...y)], nome = Object.values(vista).join(' '); if (!ok || b.some(q => q < 0)) fora.push([nome, ok, b.map(Math.round)]); if (vista.tipo !== 'pontos' && (b[0] + b[1]) / (l.x1 - l.x0) > 0.3 && (b[2] + b[3]) / (l.y1 - l.y0) > 0.3) vazias.push([nome, b.map(Math.round)]);
+  } V3.cena.visible = true; return {fora, vazias};
+}
 
 (async () => {
   const g = await abrirGalpao();
@@ -26,7 +36,7 @@ const LEVE = {rapido: 1, semao: 1};
     const r = {}; for (const [nome, v] of [['rua', {tipo: 'rua', lado: 'B', rua: 3}], ['xpt', {tipo: 'xpt', lado: 'A'}], ['pontos', {tipo: 'pontos', pontos: [[0, 0], [10, 5]]}]]) { let chegou = null; V3.vistas.ir(v).then(ok => { chegou = ok; }); await V3.adiantar(2, 0.1); r[nome] = [chegou, V3.ctl.target.toArray().map(n => +n.toFixed(1))]; }
     const a = V3.vistas.ir({tipo: 'lado', lado: 'A'}); V3.vistas.parar(); r.interrompida = await a; return r;
   });
-  chk('V3.vistas.ir leva à rua, ao XPT e a um grupo de pontos', ['rua', 'xpt', 'pontos'].every(k => vistas[k][0] === true) && Math.abs(vistas.pontos[1][0] - 5) < 0.2, vistas);
+  chk('V3.vistas.ir leva à rua, ao XPT e a um grupo de pontos', ['rua', 'xpt', 'pontos'].every(k => vistas[k][0] === true) && Math.abs(vistas.pontos[1][0] - 5) < 1, vistas);
   chk('V3.vistas.parar interrompe o voo', vistas.interrompida === false, vistas);
   await pg.context().close();
 
@@ -47,6 +57,23 @@ const LEVE = {rapido: 1, semao: 1};
   chk('painel: sem turno de exemplo e sem os botões do galpão', p.plano === 0 && p.comRota === 0 && !p.visivel, p);
   chk('painel: a área livre começa como a tela inteira', p.livre.x1 === 640 && p.livre.y1 === 360, p);
   chk('painel: toque no vazio, Esc e roda do mouse chegam à ponte', JSON.stringify(p.recados.slice(0, 3)) === '[["tocou","nada"],["tecla","Escape"],["saiu",null]]', p.recados);
+  // cada vista cabe inteira na parte da tela que o painel não cobre, e se encaixa de novo quando essa parte muda
+  for (const [nome, w, h, livre] of [['1920×1080', 1920, 1080, null], ['1366×768 com o painel aberto', 1366, 768, {x0: 90, y0: 64, x1: 946, y1: 748}], ['412×860', 412, 860, null], ['412×860 com o painel aberto', 412, 860, {x0: 0, y0: 70, x1: 412, y1: 430}]]) {
+    await pg.setViewportSize({width: w, height: h}); const r = await pg.evaluate(medidas, livre); chk(`vistas em ${nome}: todas chegam e cabem inteiras`, r.fora.length === 0, r.fora); chk(`vistas em ${nome}: aproveitam a tela`, r.vazias.length === 0, r.vazias);
+  }
+  const mexer = await pg.evaluate(async () => {
+    V3.areaLivre = () => ({x0: 0, y0: 0, x1: innerWidth, y1: innerHeight}); recados.length = 0; const dist = () => V3.cam.position.distanceTo(V3.ctl.target), onde = () => V3.cam.position.toArray(), longe = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), r = {};
+    await V3.adiantar(1, 0.1); await Promise.all([V3.vistas.ir({tipo: 'rua', lado: 'B', rua: 3}), V3.adiantar(3, 0.1)]); const a = onde(); V3.areaLivre = () => ({x0: 0, y0: 0, x1: innerWidth, y1: innerHeight * 0.6}); await V3.adiantar(2, 0.1); r.reencaixou = longe(a, onde()) > 1;
+    const d0 = dist(); V3.vistas.aproximar(1); V3.vistas.aproximar(1); await V3.adiantar(2, 0.1); r.perto = dist() / d0; V3.vistas.aproximar(-1); await V3.adiantar(2, 0.1); r.volta = dist() / d0; const b = onde(); V3.areaLivre = () => ({x0: 0, y0: 0, x1: innerWidth, y1: innerHeight}); await V3.adiantar(2, 0.1); r.ficou = longe(b, onde()) < 0.01;
+    for (let i = 0; i < 30; i++) V3.vistas.aproximar(1); await V3.adiantar(4, 0.1); r.limite = [dist(), V3.cam.position.y]; r.saiu = recados.filter(x => x[0] === 'saiu').length;
+    const x = V3.vistas.ir({tipo: 'lado', lado: 'A'}); await V3.adiantar(0.3, 0.1); const y = V3.vistas.ir({tipo: 'lado', lado: 'B'}); r.trocou = await x; await V3.adiantar(3, 0.1); r.chegou = await y; r.ja = await V3.vistas.ir({tipo: 'geral'}, {ja: true}); r.atual = V3.vistas.atual().tipo; return r;
+  });
+  chk('a vista se encaixa de novo quando a parte livre muda, menos se a pessoa já mexeu na câmera', mexer.reencaixou && mexer.ficou, mexer); chk('aproximar e afastar somam, têm limite e avisam a ponte uma vez', Math.abs(mexer.perto - 1 / 1.35 ** 2) < 0.02 && Math.abs(mexer.volta - 1 / 1.35) < 0.02 && mexer.limite[0] > 4 && mexer.limite[1] > 0.6 && mexer.saiu === 1, mexer);
+  chk('uma vista interrompe a outra, e {ja} chega na hora', mexer.trocou === false && mexer.chegou === true && mexer.ja === true && mexer.atual === 'geral', mexer);
+  await pg.setViewportSize({width: 640, height: 360}); await pg.evaluate(() => Promise.all([V3.vistas.ir({tipo: 'rua', lado: 'A', rua: 2}), V3.adiantar(3, 0.1)]));
+  const noChao = () => pg.evaluate(() => { const v = new THREE.Vector3(420 / innerWidth * 2 - 1, 1 - 130 / innerHeight * 2, 0.5).unproject(V3.cam).sub(V3.cam.position), k = -V3.cam.position.y / v.y; return [V3.cam.position.x + v.x * k, V3.cam.position.z + v.z * k, V3.cam.position.y, V3.ctl.target.x]; }), antes = await noChao();
+  await pg.mouse.move(420, 130); await pg.mouse.wheel(0, -240); await pg.evaluate(() => V3.adiantar(1.5, 0.05)); const roda = await noChao(); await pg.mouse.down(); await pg.mouse.move(360, 150, {steps: 6}); await pg.mouse.up(); await pg.evaluate(() => V3.adiantar(0.5, 0.05)); const puxou = await noChao();
+  chk('a roda do mouse aproxima do ponto debaixo da seta', roda[2] < antes[2] * 0.8 && Math.hypot(roda[0] - antes[0], roda[1] - antes[1]) < 0.3, [antes, roda]); chk('arrastar leva o mapa junto, sem girar', Math.abs(puxou[3] - roda[3]) > 0.5 && Math.abs(puxou[2] - roda[2]) < 0.05, [roda, puxou]);
   await pg.context().close();
 
   // ---------- o corpo e as mãos ----------

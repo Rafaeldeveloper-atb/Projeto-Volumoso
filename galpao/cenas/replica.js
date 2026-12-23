@@ -17,9 +17,9 @@ V3.modulo('replica', V3 => {
   const publica = (p, st) => ({r: [p.rota], side: p.rua.lado, rua: p.rua.n, area: p.area, pos: p.k, g: V3.codigoDe(p), st, t: hora(p.ini), ts: st === 'arm' ? 0 : hora(p.fim), tc: st === 'ok' ? hora(p.fim) + 3e5 : 0, vg: st === 'ok' ? p.vaga : 0});
   function arrumar() {                                                 // computador: à direita, na altura toda; celular: embaixo
     const W = innerWidth, H = innerHeight, deitada = W >= H, soma = [...abertas].reduce((s, t) => s + TAM[t.nome][0] + 14, 0); let x = 0;
-    if (!abertas.size) return V3.espaco(); const alto = Math.max(...[...abertas].map(t => TAM[t.nome][1])), k = deitada ? Math.min(1, (H - 40) / alto, W * 0.44 / soma) : Math.min(1, (W - 16) / soma, H * 0.6 / alto);
+    if (!abertas.size) { V3.tampa.direita = V3.tampa.embaixo = 0; return; } const alto = Math.max(...[...abertas].map(t => TAM[t.nome][1])), k = deitada ? Math.min(1, (H - 40) / alto, W * 0.44 / soma) : Math.min(1, (W - 16) / soma, H * 0.6 / alto);
     for (const t of abertas) { const [w, h] = TAM[t.nome], s = t.quadro.style; s.width = w * k + 'px'; s.height = h * k + 'px'; s.right = (deitada ? 20 : (W - soma * k) / 2) + x + 'px'; s.bottom = (deitada ? (H - h * k) / 2 : 10) + 'px'; t.pagina.style.width = w + 'px'; t.pagina.style.height = h + 'px'; t.pagina.style.transform = `scale(${k})`; x += (w + 14) * k; }
-    if (deitada) V3.espaco((soma * k + 20) / W, 0); else V3.espaco(0, (alto * k + 10) / H);
+    V3.tampa.direita = deitada ? soma * k + 20 : 0; V3.tampa.embaixo = deitada ? 0 : alto * k + 10;      // js/camera.js centra o galpão no que sobra
   }
   addEventListener('resize', arrumar);
 
