@@ -19,6 +19,7 @@ function camRect() {
 }
 function camera() {
   clearTimeout(camT);
+  if (MAPA4D.naTela()) { MAPA4D.ver(); return; }
   if (st.v === 'xpt') {                // animação própria: abre a faixa de baixo inteira, isola o XPT do lado e passa o feixe de luz
     const own = pad(G.xpt[st.side].area, .004), n = nav;
     if (st.intro && !RM) { st.intro = false; enquadrar(union([G.xpt.B.area, G.xpt.A.area]), 3, .04, 'glide');
@@ -43,7 +44,7 @@ function go(ns) {
 const ladoDaVista = v => v.v === 'side' || v.v === 'rua' ? v.side : (v.v === 'route' || v.v === 'som') ? (R => R && R.rua ? R.side : '')(routes().get(v.code)) : '';
 const ruaDaVista = v => v.v === 'rua' ? v.side + v.r : (v.v === 'route' || v.v === 'som') ? (R => R && R.rua ? R.side + R.rua : '')(routes().get(v.code)) : '';
 function passarFeixe(antes, n) {
-  if (RM) return;
+  if (RM || MAPA4D.naTela()) return;
   let areas = null, rx = 6, quais = null;
   if (st.v === 'side' && ladoDaVista(antes) !== st.side) { areas = [G.zone[st.side]]; rx = 12; quais = gaiolasDoLado(st.side); }
   else if (st.v === 'rua' && ruaDaVista(antes) !== ruaDaVista(st)) { const g = G[st.side][st.r - 1];

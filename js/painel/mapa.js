@@ -4,6 +4,7 @@ let hoverZone = '', mapaDe = '', zpT0 = 0, zpDl = [];        // zpT0 e zpDl: qua
 const holeSVG = (b, rx = 6) => `<rect x="${b[0] * VB[0]}" y="${b[1] * VB[1]}" width="${(b[2] - b[0]) * VB[0]}" height="${(b[3] - b[1]) * VB[1]}" rx="${rx}" fill="#000"/>`;
 const zoneRect = k => k === 'B' || k === 'A' ? G.zone[k] : k === 'xB' ? G.xzone.B : G.xzone.A;
 function renderMap() {
+  MAPA4D.mandar(); if (MAPA4D.naTela()) return;                // com o mapa 4D, quem desenha é o galpão
   const vk = JSON.stringify([st.v, st.side, st.r, st.code]), mesmo = vk === mapaDe; mapaDe = vk;   // mesmo lugar: sem repetir as entradas
   const holes = [], hot = new Set(); let pins = '', hs = '', path = '', ficam = false;
   hs += `<button type="button" class="zone c" data-cons="big" style="${rect(G.big)}" aria-label="Área Big"></button><button type="button" class="zone c" data-cons="tint" style="${rect(G.tint)}" aria-label="Tintas e pneus"></button>`;

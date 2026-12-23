@@ -47,6 +47,7 @@ map.addEventListener('pointerup', endP); map.addEventListener('pointercancel', e
 map.addEventListener('click', e => { if (sup) { e.stopPropagation(); e.preventDefault(); } }, true);
 map.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .0015)); }, {passive: false});
 map.addEventListener('dblclick', e => zoomAt(e.clientX, e.clientY, 1.8, true));
-$('#zIn').onclick = () => zoomAt(innerWidth / 2, innerHeight / 2, 1.5, true);
-$('#zOut').onclick = () => zoomAt(innerWidth / 2, innerHeight / 2, 1 / 1.5, true);
+const aproximar = passo => { if (MAPA4D.naTela()) MAPA4D.aproximar(passo); else zoomAt(innerWidth / 2, innerHeight / 2, passo > 0 ? 1.5 : 1 / 1.5, true); };
+$('#zIn').onclick = () => aproximar(1);
+$('#zOut').onclick = () => aproximar(-1);
 $('#zFit').onclick = () => camera();

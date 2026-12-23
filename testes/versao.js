@@ -5,9 +5,9 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const RAIZ = path.join(__dirname, '..');
-// Quem cita outros arquivos, na ordem: quem é citado vem antes de quem cita. O galpão vem primeiro; depois o inicio.js (pede a planta por
-// fetch) e, por último, as páginas.
-const CITANTES = ['galpao/replica/abrir.js', 'galpao/replica/index.html', 'galpao/index.html', 'js/painel/inicio.js', 'index.html', 'coletor/index.html', 'teste/index.html'];
+// Quem cita outros arquivos, na ordem: quem é citado vem antes de quem cita. O galpão vem primeiro; depois o mapa4d.js (abre o galpão num
+// quadro) e o inicio.js (pede a planta por fetch) e, por último, as páginas.
+const CITANTES = ['galpao/replica/abrir.js', 'galpao/replica/index.html', 'galpao/index.html', 'js/painel/mapa4d.js', 'js/painel/inicio.js', 'index.html', 'coletor/index.html', 'teste/index.html'];
 const REF = /(["'}])((?:\.\.\/)?(?:js|css|lib|planta|cenas|galpao)\/[\w/.-]+?\.(?:js|css|webp|html)|abrir\.js)(?:\?v=([0-9a-f]{8}))?(?=["'&])/g;
 const marca = arq => crypto.createHash('sha1').update(fs.readFileSync(arq)).digest('hex').slice(0, 8);
 

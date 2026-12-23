@@ -32,7 +32,7 @@ const semRede = () => !falha || falha.tipo === 'rede' || falha.tipo === 'tempo';
 function aplicarEstado(d) {
   const vis = d.cages.filter(c => c.area !== 'n');
   SEM = d.cages.filter(c => c.area === 'n');
-  S = {cages: vis.map(c => Object.assign({}, c)), expLog: [], seq: d.seq, dia: d.dia, ini: d.ini || 0};   // ini: quando o dia começou
+  S = {cages: vis.map(c => Object.assign({}, c)), expLog: [], seq: d.seq, dia: d.dia, ini: d.ini || 0, ev: d.ev || null};   // ini: quando o dia começou; ev: os últimos bips (null até a planilha responder)
   for (const c of vis) if (c.st === 'ok') for (const code of c.r) S.expLog.push({code, side: c.side, rua: c.rua, area: c.area, t: c.tc, vg: c.vg || 0});
   if (typeof d.devs === 'number') DEVS = d.devs;
   if (Array.isArray(d.aps)) APS = d.aps;

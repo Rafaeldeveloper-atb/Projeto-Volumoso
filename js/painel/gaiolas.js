@@ -42,12 +42,12 @@ function drawLines() {
   $('#lines').innerHTML = h;
 }
 function ring(b) {
-  if (RM || !b) return; const w = (b[2] - b[0]) * 1.5, e = document.createElement('span'); e.className = 'ring';
+  if (RM || !b || MAPA4D.naTela()) return; const w = (b[2] - b[0]) * 1.5, e = document.createElement('span'); e.className = 'ring';
   e.style.cssText = `left:${pct((b[0] + b[2]) / 2)};top:${pct(b[3] - (b[3] - b[1]) * .18)};width:${pct(w)};height:${pct(w * G.aspect * .42)}`;
   fx.append(e); setTimeout(() => e.remove(), 1200);
 }
 function flyArc(from, to) {        // a gaiola excedente "voa" da rua para a sombra
-  if (RM || !from || !to) return;
+  if (RM || !from || !to || MAPA4D.naTela()) return;
   const a = [ctr(from)[0] * VB[0], from[1] * VB[1] + 4], b = [ctr(to)[0] * VB[0], to[1] * VB[1] + 4], my = Math.min(a[1], b[1]) - 30;
   const d = `M${a[0].toFixed(1)} ${a[1].toFixed(1)} C${a[0].toFixed(1)} ${my.toFixed(1)} ${b[0].toFixed(1)} ${my.toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`;
   const svg = $('#fly'); svg.innerHTML = `<g><path d="${d}"/><circle><animateMotion dur=".8s" fill="freeze" path="${d}"/></circle></g>`;

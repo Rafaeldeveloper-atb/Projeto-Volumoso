@@ -1,12 +1,12 @@
 // Roda todos os testes e mostra a saída de cada um. Termina com erro se algum falhar.
 // Os testes não dependem um do outro: os rápidos rodam juntos; depois os três de tela, dois por vez (um por vez em máquina de poucos
-// núcleos, senão o relógio deles acusa demora); por último, sozinhos, os do 3D (uns 3 minutos ao todo).
+// núcleos, senão o relógio deles acusa demora); por último, sozinhos, os do 3D (uns 4 minutos ao todo).
 // Na pasta testes: npm install (uma vez), npx playwright install chromium (uma vez) e depois npm test.
 'use strict';
 const {spawn} = require('child_process');
 const os = require('os'), path = require('path');
 
-const RAPIDOS = ['motor', 'previsao', 'chave', 'dados', 'concorrencia', 'etiqueta', 'gaiolas', 'compat', 'versao'], TELAS = ['telas/telas', 'telas/fluxo', 'telas/imprevistos'], EM_3D = ['telas/galpao'];
+const RAPIDOS = ['motor', 'previsao', 'chave', 'dados', 'concorrencia', 'etiqueta', 'gaiolas', 'compat', 'versao'], TELAS = ['telas/telas', 'telas/fluxo', 'telas/imprevistos'], EM_3D = ['telas/galpao', 'telas/dia', 'telas/ponte'];
 const falharam = [];
 /** Roda até n testes ao mesmo tempo; a saída de cada um sai inteira, quando ele termina. */
 async function rodar(testes, n) {

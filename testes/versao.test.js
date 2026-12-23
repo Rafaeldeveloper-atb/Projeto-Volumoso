@@ -16,6 +16,7 @@ for (const rel of CITANTES) {
 }
 chk('o painel pede a planta com versão', /'planta\/base\.webp\?v=[0-9a-f]{8}'/.test(fs.readFileSync(path.join(RAIZ, 'js/painel/inicio.js'), 'utf8'))
   && /'planta\/gaiolas\.webp\?v=[0-9a-f]{8}'/.test(fs.readFileSync(path.join(RAIZ, 'js/painel/inicio.js'), 'utf8')), null);
+chk('o painel pede o galpão 4D com versão', /'galpao\/index\.html\?v=[0-9a-f]{8}&painel'/.test(fs.readFileSync(path.join(RAIZ, 'js/painel/mapa4d.js'), 'utf8')), null);
 
 console.log(falhas ? `versão: FALHAS: ${falhas}` : 'versão: tudo certo', '· verificações ok:', ok);
 process.exit(falhas ? 1 : 0);
