@@ -1,9 +1,10 @@
 // Galpão 4D do volumoso · MOTOR DAS CENAS: quem entra, por onde anda, que gesto faz e em que ordem.
 //
 // Uma cena é uma função assíncrona, um passo depois do outro. O guia com exemplos é galpao/LEIA-ME.md.
-//   V3.novaCena('nome', {titulo, pronta, pode, sempre, pausa: [min, max], async roda(c, dados) { ... }})
+//   V3.novaCena('nome', {titulo, pronta, pode, sempre, limite, pausa: [min, max], async roda(c, dados) { ... }})
 //     pronta: false = só roda no ensaio (?cena=nome); true = entra no ar.   pode: () => dá para fazer agora?
 //     sempre: true = roda sozinha, de novo e de novo, com uma pausa sorteada entre uma volta e outra.
+//     limite: quantos segundos ela pode durar (150, se não disser). Passou disso, ela se desfaz.
 // Dentro dela, c é a rodada de agora:
 //   c.entra({x, z, ry, pose})   alguém emprestado para a cena          await c.chama('ps')      quem já mora no galpão
 //   await c.espera(2)           segundos do galpão                     await c.quando(() => …)  até a condição valer
@@ -16,6 +17,8 @@
 // E cada ator:
 //   await a.anda([[x, z], …])   por um caminho de curvas macias        await a.vira([x, z])     vira para um ponto
 //   await a.pose('bipar', 0.3)  troca de pose aos poucos               a.olha([x, z])           só a cabeça
+//   await a.gesto('bipar', {alvo})   um gesto inteiro                  a.mira({x, y, z})        a cabeça segue um ponto (null: solta)
+//   await a.aparece()           no lugar, sem vir andando              await a.desaparece()
 //   a.segura('coletor')         na mão, até soltar                     a.naMao('prancheta')    onde está o que ela segura
 //   await a.empurra(g, […])     empurra alguma coisa                   await a.leva(p)         leva a gaiola do turno para a expedição
 //   await a.volta()             volta andando para o posto dela        a.vaiEmbora(…)          sai sozinha enquanto a cena segue
@@ -25,7 +28,14 @@
 V3.modulo('cenas', V3 => {
   const {CASA, PASSAGENS} = V3, cenas = new Map(), tarefas = new Set(), rodadas = new Set(), PAROU = {parou: true}, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const volta = a => Math.atan2(Math.sin(a), Math.cos(a)), limite = (v, m) => Math.max(-m, Math.min(m, v)), ponto = o => (Array.isArray(o) ? o : [o.x, o.z]);
-  const letreiro = document.getElementById('legenda'), FEIXE = new THREE.MeshBasicMaterial({color: '#ff2b2b', transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false}), ALTO = new THREE.Vector3(0, 1, 0);
+  const letreiro = document.getElementById('legenda'), FEIXE = new THREE.MeshBasicMaterial({color: '#ff2418', vertexColors: true, transparent: true, side: THREE.DoubleSide, toneMapped: false, depthWrite: false}), ALTO = new THREE.Vector3(0, 1, 0);
+  // a luz do leitor: um leque fraco, da janela do coletor até o alvo, e a linha viva em cima dele. De z 0 a -1, com largura 1; cada bip estica o seu
+  const LEQUE = new THREE.BufferGeometry(); { const p = [], c = [], tri = (...l) => { for (const [x, y, z, a] of l) { p.push(x, y, z); c.push(1, 1, 1, a); } }; tri([0, 0, 0, 0.85], [-0.5, 0, -1, 0.3], [0.5, 0, -1, 0.3]); for (const [h, a] of [[0.045, 0.4], [0.014, 1]]) tri([-0.5, -h, -0.985, a], [0.5, -h, -0.985, a], [0.5, h, -0.985, a], [-0.5, -h, -0.985, a], [0.5, h, -0.985, a], [-0.5, h, -0.985, a]); LEQUE.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); LEQUE.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); }
+
+  // o clarão do bip em cima do QR: abre e apaga; os que já apagaram servem para o próximo
+  const CLARAO = V3.tela(128, 128, g => { const q = g.createRadialGradient(64, 64, 4, 64, 64, 63); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.2, 'rgba(255,240,130,.95)'); q.addColorStop(0.45, 'rgba(255,210,0,.5)'); q.addColorStop(1, 'rgba(255,200,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), claroes = [];
+  { const a = new THREE.Mesh(LEQUE, FEIXE), b = new THREE.Sprite(new THREE.SpriteMaterial({map: CLARAO, transparent: true, depthWrite: false, depthTest: false, toneMapped: false})); let n = 0; for (const o of [a, b]) { o.frustumCulled = false; o.scale.setScalar(1e-4); V3.cena.add(o); } V3.animar(() => { if (n < 4 && ++n === 4) V3.cena.remove(a, b); }); }      // já na abertura a placa de vídeo prepara a luz do leitor e o clarão: o primeiro bip não engasga
+  const clarao = () => claroes.find(s => !s.parent) || (claroes.push(new THREE.Sprite(new THREE.SpriteMaterial({map: CLARAO, transparent: true, depthWrite: false, depthTest: false, toneMapped: false}))), claroes[claroes.length - 1]);
 
   // ===================== caminho de curvas macias =====================
   // Um ponto pode levar uma condição: [x, z, () => livre]. Quem chega espera ali até ela valer.
@@ -44,8 +54,8 @@ V3.modulo('cenas', V3 => {
   };
 
   // Uma pessoa por vez em cada passagem; na da expedição, a gaiola que vem vindo tem a preferência.
-  const cruzando = (q, eu) => q.com && q.com !== eu && !q.com.some && Math.hypot(q.com.x - q.x, q.com.z - q.z) < 4.5;
-  const gaiolaVindo = () => !!V3.tempo && V3.tempo.indo.some(a => a.g.x < CASA.X0 + 17 && a.g.x > CASA.X0 - 3);
+  const cruzando = (q, eu) => q.com && q.com !== eu && !q.com.some && Math.hypot(q.com.x - q.x, q.com.z - q.z) < 11.5;
+  const gaiolaVindo = () => !!V3.saida && V3.saida.indo().some(g => g.falta < 36 && g.x > CASA.X0 - 4);      // a uns 5 segundos do portão, ou menos
   const livre = (q, p) => { if (cruzando(q, p) || (q.nome === 'expedicao' && gaiolaVindo())) return false; q.com = p; return true; };
 
   // ===================== ator: uma pessoa dentro de uma cena =====================
@@ -60,7 +70,14 @@ V3.modulo('cenas', V3 => {
       return this.c.tarefa(dt => { const d = volta(para() - p.ry), k = Math.min(1, Math.abs(d) * 2); p.ry += limite(d, gira * dt * Math.max(0.25, k)); p.anda = Math.min(0.5, k * 0.5); if (Math.abs(d) > 0.01) return false; p.anda = 0; return true; });
     }
     olha(alvo, seg = 0.4) { const p = this.p, de = p.olha || 0, para = alvo ? limite(volta(Math.atan2(ponto(alvo)[0] - p.x, ponto(alvo)[1] - p.z) - p.ry), 1.1) : 0; let t = 0; return this.c.tarefa(dt => { t = Math.min(1, t + dt / seg); p.olha = de + (para - de) * t * t * (3 - 2 * t); return t >= 1; }); }
-    pose(pose, seg = 0.4) { V3.posar(this.p, pose, seg); return this.c.espera(seg); }
+    pose(pose, seg = 0.4, o) { V3.posar(this.p, pose, seg, o); return this.c.espera(seg); }
+    /** Olha para um ponto do galpão ({x, y, z}), corpo parado; null: volta a olhar para onde a pose manda. */
+    mira(alvo, seg) { V3.olhar(this.p, alvo, seg); }
+    /** Um gesto inteiro, com começo, meio e fim: ver V3.GESTOS, em cenas/poses.js. */
+    gesto(nome, o) { return V3.GESTOS[nome](this, o); }
+    /** Aparece no lugar, sem vir andando (quem entrou com vulto: 0), e some do mesmo jeito. */
+    aparece(seg = 0.45) { V3.surgir(this.p, seg); return this.c.espera(seg); }
+    desaparece(seg = 0.4) { this.c.atores.delete(this); V3.sumir(this.p, seg); return this.c.espera(seg); }
     segura(nome) { V3.segurar(this.p, nome); }
     solta(nome) { V3.soltar(this.p, nome); }
     empurra(coisa, pts, o = {}) {                                      // a coisa vai pelo caminho e a pessoa vai atrás dela, com as mãos na barra
@@ -69,18 +86,12 @@ V3.modulo('cenas', V3 => {
     }
     /** Onde está agora o que a pessoa segura: {x, y, z}. */
     naMao(nome) { const o = Object.values(this.p.mao).find(o => o.nome === nome); if (!o) return null; if (!o.centro) { o.malha.geometry.computeBoundingSphere(); o.centro = o.malha.geometry.boundingSphere.center; } return o.centro.clone().applyMatrix4(o.malha.matrix); }
-    /** Leva uma gaiola do turno para a expedição: ao lado dela até o corredor (rodízio anda de lado, sem virar), dá a volta e empurra até o fim, onde os dois somem. */
-    async leva(p) {
-      const g = p.g, eu = this.p, T = V3.tempo, GA = V3.gaiolas, B = p.rua.lado === 'B', s = B ? -1 : 1, x = GA.corredor[p.rua.lado] - 1.15, vao = 1.5;
-      await this.anda([[g.x, g.z + vao]]); await this.vira(s * Math.PI / 2); await this.pose(B ? 'guiaE' : 'guiaD', 0.35);
-      await this.c.percorre(g, [[x, g.z]], {vel: 2, fixo: true, passo: v => { eu.x = g.x; eu.anda = Math.min(1, v / 1.2); GA.desenhar(g); }}); eu.anda = 0; V3.posar(eu, 'parado', 0.3);
-      await this.anda([[x + 2, g.z + vao - 0.4], [x + 2, g.z - 1.95], [x, g.z - 1.95]], {raio: 0.9}); await this.vira(0); await this.pose('empurrar', 0.3);
-      this.c.atores.delete(this); eu.anda = 1; T.levar(p, eu); await this.c.quando(() => !T.saindo(p));      // daqui em diante quem anda é o turno: mesmo que a cena pare, os dois chegam lá
-    }
+    /** Leva uma gaiola do turno do lugar dela até a expedição, onde os dois somem: mesmo que a cena pare, os dois chegam lá. */
+    leva(p) { this.c.atores.delete(this); V3.tempo.levar(p, this.p); return this.c.quando(() => !V3.tempo.saindo(p)); }
     /** Volta andando para o lugar e a pose de quem mora no galpão. */
     async volta(pts = [], o) { const l = this.p.casa; await this.anda([...pts, [l.x, l.z]], o); await this.vira(l.ry); await this.pose(l.pose, 0.4); }
     async entraPor(nome, pts = [], o) {
-      const q = PASSAGENS[nome], p = this.p; p.some = true; p.x = q.fora; p.z = q.pe; p.ry = -q.lado * Math.PI / 2; await this.c.quando(() => livre(q, p)); p.some = false; await this.anda([[q.x - q.lado * 3, q.pe], ...pts], o);
+      const q = PASSAGENS[nome], p = this.p; p.some = p.espera = true; p.x = q.fora; p.z = q.pe; p.ry = -q.lado * Math.PI / 2; await this.c.quando(() => livre(q, p)).finally(() => { p.espera = false; }); p.some = false; await this.anda([[q.x - q.lado * 3, q.pe], ...pts], o);
     }
     async saiPor(nome, pts = [], o) { const q = PASSAGENS[nome], p = this.p; await this.anda([...pts, [q.x - q.lado * 3, q.pe, () => livre(q, p)], [q.fora, q.pe]], o); this.sai(); }
     /** Vai embora sozinho, por este caminho e pela passagem, enquanto a cena segue ou já acabou. */
@@ -98,6 +109,7 @@ V3.modulo('cenas', V3 => {
     tarefa(f) { const q = !this.viva ? Promise.reject(PAROU) : new Promise((ok, nao) => tarefas.add({c: this, f, ok, nao})); q.catch(() => {}); return q; }
     espera(seg) { let t = 0; return this.tarefa(dt => (t += dt) >= seg); }
     quando(f) { return this.tarefa(() => !!f()); }
+    passagemLivre(q, p) { return livre(q, p); }                       // reserva a passagem do portão para esta pessoa
     junto(l) { return Promise.all(l); }
     acaso(a, b) { return a + Math.random() * (b - a); }
     sorteia(l) { return l[Math.floor(Math.random() * l.length)]; }
@@ -111,17 +123,22 @@ V3.modulo('cenas', V3 => {
     depois(f) { this.coisas.push(f); }
     depoisDeTudo(f) { let c = this; while (c.pai) c = c.pai; c.depois(f); }
     traz(o) { V3.cena.add(o); this.depois(() => V3.cena.remove(o)); return o; }
+    /** Acabou, mas ninguém some: a cena fica como está, com a pessoa ali, até alguém fechar. */
+    async ficar(a) { this.fica = true; for (;;) await a.gesto('espera', {rua: a.frente && a.frente.alvo}); }
     async tela(nome, o) { const t = V3.replica.abrir(nome, o); this.depois(() => t.fechar()); await this.quando(() => t.pronta() || t.falhou()); if (t.falhou()) t.fechar(); else t.comecar(); return t; }      // sem a página do sistema, a cena segue sem ela (ver cenas/replica.js)
-    async bip(ator, alvo, {anel = true} = {}) {                        // alvo: {x, y, z}. O feixe vermelho sai do coletor, o anel amarelo marca o chão
-      const de = ator.naMao('coletor') || new THREE.Vector3(ator.x, 2.9, ator.z), ate = new THREE.Vector3(alvo.x, alvo.y, alvo.z);
-      const g = new THREE.CylinderGeometry(0.022, 0.05, de.distanceTo(ate), 8), m = this.traz(new THREE.Mesh(g, FEIXE)); m.position.lerpVectors(de, ate, 0.5); m.quaternion.setFromUnitVectors(ALTO, de.sub(ate).normalize()); m.renderOrder = 6; if (anel) V3.gaiolas.onda(alvo.x, alvo.z);
-      await this.espera(0.22); V3.cena.remove(m); g.dispose();
+    /** Um clarão que abre e apaga num ponto do galpão. */
+    acende(o, tam) { const f = clarao(); let t = 0; f.position.set(o.x, o.y, o.z); f.renderOrder = 7; this.traz(f); this.tarefa(dt => { t = Math.min(1, t + dt / 0.55); f.scale.setScalar(tam * (0.25 + 0.75 * Math.sqrt(t))); f.material.opacity = 0.95 * (1 - t) ** 1.4; return t >= 1; }).then(() => V3.cena.remove(f), () => {}); }
+    async bip(ator, alvo, {anel = alvo} = {}) {                        // alvo: {x, y, z}. A luz vermelha sai da janela do coletor até ele, um clarão abre em cima e o anel amarelo marca o chão. anel: a gaiola que esse bip acendeu, ou false
+      const m = this.traz(new THREE.Mesh(LEQUE, FEIXE)), de = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(); let t = 0; m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 6; if (anel) V3.gaiolas.onda(anel.x, anel.z);
+      this.acende(alvo, 1.5); if (anel && anel !== alvo) this.acende({x: anel.x, y: 2.75, z: anel.z + 0.8}, 3.4);
+      const luz = () => { const q = V3.noObjeto(ator.p, 'coletor', 0, 0.05, -0.24); if (q) de.copy(q); else de.set(ator.x, 2.9, ator.z); z.set(de.x - alvo.x, de.y - alvo.y, de.z - alvo.z); x.crossVectors(ALTO, z).normalize().multiplyScalar(0.02 + 0.38 * Math.min(1, t / 0.05, Math.max(0, (0.28 - t) / 0.07))); y.crossVectors(z, x).normalize(); m.matrix.makeBasis(x, y, z).setPosition(de); m.matrixWorldNeedsUpdate = true; };
+      luz(); await this.tarefa(dt => { t += dt; luz(); return t >= 0.28; }); V3.cena.remove(m);
     }
-    percorre(o, pts, {vel = 2.9, raio = 1.2, acel = 3.2, gira = 6, embalo, fixo, passo} = {}) {      // o: qualquer coisa com x, z e ry; embalo: não freia no fim (vem outro trecho em seguida); fixo: anda sem virar
+    percorre(o, pts, {vel = 2.9, raio = 1.2, acel = 3.2, gira = 6, embalo, fixo, passo, teto} = {}) {      // o: qualquer coisa com x, z e ry; embalo: não freia no fim (vem outro trecho em seguida); fixo: anda sem virar; teto(): a velocidade máxima agora (quem vai na frente segura quem vem atrás)
       const t = V3.trilha([[o.x, o.z], ...pts], raio); let d = 0, v = o.embalo || 0; o.embalo = 0; if (this.ensaio) this.riscar(t.pts);
       return this.tarefa(dt => {
         const freio = v * v / (2 * acel) + 1, porta = t.portas.find(q => q.d > d - 0.01 && q.d - d < freio && !q.livre()), falta = (porta ? porta.d : t.tot) - d, para = porta || !embalo ? Math.sqrt(2 * acel * Math.max(0, falta)) : vel, alvo = t.em(Math.min(t.tot, d + 0.05)).ry, dif = alvo === null || fixo ? 0 : volta(alvo - o.ry);
-        v = Math.min(v + acel * dt, vel * Math.max(0, Math.cos(limite(dif, Math.PI / 2))), para); d += Math.min(v * dt, Math.max(0, falta)); const e = t.em(d);
+        v = Math.min(v + acel * dt, vel * Math.max(0, Math.cos(limite(dif, Math.PI / 2))), para, teto ? teto() : vel); d += Math.min(v * dt, Math.max(0, falta)); const e = t.em(d);
         o.x = e.x; o.z = e.z; o.ry += limite(dif * Math.min(1, dt * 9), gira * dt); if (passo) passo(Math.abs(dif) > 1.2 ? vel * 0.3 : v); if (t.tot - d > 0.004) return false; if (embalo) o.embalo = v; return true;
       });
     }
@@ -153,7 +170,8 @@ V3.modulo('cenas', V3 => {
     tocar(nome, dados, o = {}) {                                       // promessa (true = foi até o fim), ou null quando a cena não está pronta, não pode agora ou o aparelho pede pouco movimento
       const d = cenas.get(nome); if (!d || V3.calmo || (!d.pronta && !o.ensaio) || (d.pode && !d.pode())) return null;
       const ja = [...rodadas].find(c => c.nome === nome); if (ja) return ja.fim; for (const c of [...rodadas]) if (c.principal) c.limpar();      // uma cena com câmera de cada vez
-      const c = rodar(nome, dados, Object.assign({camera: true}, o)); c.principal = true; return c.fim;
+      const c = rodar(nome, dados, Object.assign({camera: true}, o)); let t = 0; c.principal = true;
+      c.tarefa(dt => !c.fica && (t += dt) > (d.limite || 150)).then(() => c.limpar(), () => {}); return c.fim;      // nenhuma cena prende a tela: se passar do limite, em segundos, ela se desfaz
     },
     parar(nome) { for (const c of [...rodadas]) if (!nome || c.nome === nome) c.limpar(); },
     tocando: nome => [...rodadas].some(c => c.nome === nome),

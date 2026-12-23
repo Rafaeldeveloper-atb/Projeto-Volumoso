@@ -104,7 +104,7 @@ V3.modulo('gaiolas', V3 => {
   });
   const geoQ = new THREE.PlaneGeometry(0.42, 0.42).translate(QR.x, QR.y, Z + 0.076); { const uv = geoQ.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) / 2, uv.getY(i) / 2 + 0.5); }
   const matQ = V3.mat('#ffffff', {map: texQ, roughness: 0.42, envMapIntensity: 0.8}); matQ.onBeforeCompile = porQuadro;
-  const imQ = peca(geoQ, matQ, NMAX, {pele: true}); imQ.name = 'adesivo do QR'; for (let i = 0; i < NMAX; i++) imQ.geometry.attributes.pele.setXY(i, i % 2 / 2, -((i >> 1) % 2) / 2);
+  const imQ = peca(geoQ, matQ, NMAX, {pele: true}); imQ.userData.qr = true; for (let i = 0; i < NMAX; i++) imQ.geometry.attributes.pele.setXY(i, i % 2 / 2, -((i >> 1) % 2) / 2);
 
   // ===================== o que vai dentro =====================
   // O fundo é dividido em colunas (lado a lado e, às vezes, uma atrás da outra); cada coluna tem um volume embaixo e

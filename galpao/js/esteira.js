@@ -27,7 +27,7 @@ V3.modulo('esteira', V3 => {
   o.cubo('#0c0e14', EX, ALT - 0.42, (Z0 + Z1) / 2, LB, 0.06, Z1 - Z0);
   for (let z = Z0 + 1.2; z < Z1 - 0.4; z += 4.1) { for (const sg of [-1, 1]) { pe(EX + sg * (LC / 2 - 0.1), z, ALT - 0.48); o.tubo('#262b36', [EX + sg * (LC / 2 - 0.12), 0.5, z], [EX + sg * (LC / 2 - 0.12), ALT - 0.55, z + 0.62], 0.03, 6); } o.cubo('#262b36', EX, 0.55, z, LC - 0.2, 0.1, 0.1, {b: 0.02}); }
   mt.cil('#8b929d', EX, ALT - 0.17, Z0 + 0.1, 0.155, LB, {eixo: 'x', seg: 18}); mt.cil('#8b929d', EX, ALT - 0.17, Z1 - 0.1, 0.155, LB, {eixo: 'x', seg: 18});
-  o.em(EX + LC / 2 + 0.42, ALT - 0.55, Z0 + 5.2, 0, () => {              // motorredutor: caixa de engrenagens, motor com aletas, tampa do ventilador
+  o.em(EX + LC / 2 + 0.42, ALT - 0.55, Z0 + 1.2, 0, () => {              // motorredutor, fora do caminho das gaiolas atrás da Rua 1: caixa de engrenagens, motor com aletas, tampa do ventilador
     o.cubo('#2c3242', 0, 0, 0, 0.56, 0.6, 0.8, {b: 0.1}); o.cil('#3a4154', -0.3, 0, 0, 0.2, 0.18, {eixo: 'x', seg: 18}); o.cil('#39404f', 0, 0, 0.86, 0.27, 0.96, {eixo: 'z', seg: 20}); for (let i = 0; i < 9; i++) o.cil('#454d5e', 0, 0, 0.5 + i * 0.09, 0.315, 0.032, {eixo: 'z', seg: 20, b: 0.01}); o.cil('#232834', 0, 0, 1.38, 0.3, 0.16, {eixo: 'z', seg: 20, b: 0.05}); o.cubo('#2c3242', 0.1, 0.32, 0.8, 0.3, 0.16, 0.34, {b: 0.04}); o.dobrado('#14161b', [[0.1, 0.4, 0.8], [0.1, 0.62, 0.8], [-0.34, 0.62, 0.8], [-0.34, 0.2, 0.8]], 0.026, {raio: 0.12, seg: 6});
   });
   const texCorreia = V3.tela(256, 512, (g, w, h) => {                     // borracha com relevo fino, marca de uso no meio, poeira nas bordas e a emenda
@@ -107,7 +107,7 @@ V3.modulo('esteira', V3 => {
   let feito = false;
   V3.animar(dt => {
     if (V3.calmo && feito) return; feito = true;
-    const v = V3.calmo ? 0 : VEL * (V3.ritmo || 1) * V3.esteiraCentral.ritmo * dt; texCorreia.offset.y = (texCorreia.offset.y + v / 2.6) % 1;
+    const v = V3.calmo ? 0 : VEL * V3.esteiraCentral.ritmo * dt; texCorreia.offset.y = (texCorreia.offset.y + v / 2.6) % 1;
     for (const p of pac) {
       p.d += v; let q = por(p); if (!q && p.d > 0) { novo(p, -sorte() * 2); q = null; }
       const m = q ? mtx(q.x, q.y - p.h * (1 - q.k) / 2, q.z, q.ry, p.w * q.k, p.h * q.k, p.p * q.k) : ZR;

@@ -27,7 +27,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b), noStage = d => 
   await deCenario('antes de a planilha responder: fileiras, sombras e XPT cheios, a ilhota livre');
   chk('o primeiro estado não chama ninguém', igual(await mandar(comeco()), []), null); await deCenario('dia sem bip: continua o cenário');
   chk('toda gaiola tem o adesivo do QR, no ponto que o coletor mira', await pg.evaluate(async () => {
-    await V3.adiantar(0.1); const qr = V3.cena.getObjectByName('adesivo do QR'), raio = new THREE.Raycaster();
+    await V3.adiantar(0.1); const qr = V3.cena.children.find(o => o.userData.qr), raio = new THREE.Raycaster();
     return V3.gaiolas.lista.every(g => { if (!g) return true; const p = V3.pontoDoQr(g); raio.set(new THREE.Vector3(p.x, p.y, p.z + 0.1), new THREE.Vector3(0, 0, -1)); raio.far = 0.2; const [t] = raio.intersectObject(qr); return !!t && t.instanceId === g.i && Math.abs(t.uv.x % 0.5 - 0.25) < 0.02; });
   }), null);
   chk('sem bip, a fase é o início e não falta nada', await dia() === 'inicio' && igual([await dia('ruas'), await dia('faltam'), await dia('ultimo')], [[], [], null]), await dia());

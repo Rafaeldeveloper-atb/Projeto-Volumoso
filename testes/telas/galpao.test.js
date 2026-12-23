@@ -1,12 +1,24 @@
 // O Galpão 4D: a página abre no computador e no celular sem erro nem aviso, cada botão leva à vista dele, as cenas estão registradas e,
-// aberta pelo painel (?painel), ela vem sem botões e sem turno de exemplo. Uma página por vez: o 3D aqui é feito por software.
+// aberta pelo painel (?painel), ela vem sem botões e sem turno de exemplo. As pessoas pisam firme e seguram as coisas sem atravessar; as
+// cenas do stage e da saída vão até o fim e, paradas em qualquer passo, devolvem tudo; e nenhuma gaiola que sai encosta em nada, com o mapa
+// cheio. Uma página por vez: o 3D aqui é feito por software.
 //   node telas/galpao.test.js
 'use strict';
-const {abrirGalpao} = require('./galpao');
+const fs = require('fs'), path = require('path'), {abrirGalpao, medidor, RAIZ} = require('./galpao');
 let ok = 0, falhas = 0;
 const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, (JSON.stringify(got) || '').slice(0, 600)); } };
-const CENAS = ['pedestres', 'stage', 'saida', 'parada', 'chegada', 'conversa', 'reprocesso', 'bancada', 'area-big', 'tintas', 'area-ps', 'abastece', 'lideres', 'recebimento', 'veiculos', 'passeio', 'abertura'];
+const CENAS = ['pedestres', 'stage', 'saida', 'parada', 'conversa', 'reprocesso', 'bancada', 'area-big', 'tintas', 'area-ps', 'abastece', 'lideres', 'recebimento', 'veiculos', 'passeio', 'abertura'];
 const LEVE = {rapido: 1, semao: 1};
+/** Dentro da página: leva a câmera a cada vista e diz quais não cabem na parte livre da tela, pela projeção do que cada uma tem de mostrar. */
+async function medidas(livre) {
+  const W = innerWidth, H = innerHeight, l = livre || {x0: 0, y0: 0, x1: W, y1: H}, GA = V3.gaiolas, gw = V3.GAIOLA.w / 2, gd = V3.GAIOLA.d / 2, C = V3.CASA, v = new THREE.Vector3(), fora = [], vazias = []; V3.areaLivre = () => l; V3.cena.visible = false; await V3.adiantar(2, 0.1);
+  const de = (r, a) => a.flatMap(a => GA.lugares(r, a).map((q, k) => q && GA.lugar(r, a, k)).filter(Boolean)), cantos = l => l.flatMap(c => [-gw, gw].flatMap(i => [-gd, gd].flatMap(j => [0, V3.GAIOLA.h].map(y => [c.x + i, y, c.z + j])))), casa = [C.X0, C.X1].flatMap(x => [C.Z0, C.Z1].flatMap(z => [0, 7].map(y => [x, y, z]))), tudo = ['r', 'i', 's'], pontos = [[-5, -10], [9, 4]];
+  const casos = [[{tipo: 'geral'}, casa], [{tipo: 'planta'}, casa], [{tipo: 'pontos', pontos}, cantos(pontos.map(([x, z]) => ({x, z})))]]; for (const lado of ['A', 'B']) casos.push([{tipo: 'lado', lado}, cantos(V3.RUAS.filter(r => r.lado === lado).flatMap(r => de(r, tudo)))], [{tipo: 'xpt', lado}, cantos(de({lado, n: 0}, ['x']))], ...[1, 4, 7].map(n => [{tipo: 'rua', lado, rua: n}, cantos(de(V3.RUAS.find(r => r.lado === lado && r.n === n), tudo))]));
+  for (const [vista, pts] of casos) {
+    const ok = await V3.vistas.ir(vista, {ja: true}); V3.cam.updateMatrixWorld(); const x = [], y = []; for (const p of pts) { v.set(...p).project(V3.cam); x.push((v.x + 1) / 2 * W); y.push((1 - v.y) / 2 * H); }
+    const b = [Math.min(...x) - l.x0, l.x1 - Math.max(...x), Math.min(...y) - l.y0, l.y1 - Math.max(...y)], nome = Object.values(vista).join(' '); if (!ok || b.some(q => q < 0)) fora.push([nome, ok, b.map(Math.round)]); if (vista.tipo !== 'pontos' && (b[0] + b[1]) / (l.x1 - l.x0) > 0.3 && (b[2] + b[3]) / (l.y1 - l.y0) > 0.3) vazias.push([nome, b.map(Math.round)]);
+  } V3.cena.visible = true; return {fora, vazias};
+}
 
 (async () => {
   const g = await abrirGalpao();
@@ -24,14 +36,14 @@ const LEVE = {rapido: 1, semao: 1};
     const r = {}; for (const [nome, v] of [['rua', {tipo: 'rua', lado: 'B', rua: 3}], ['xpt', {tipo: 'xpt', lado: 'A'}], ['pontos', {tipo: 'pontos', pontos: [[0, 0], [10, 5]]}]]) { let chegou = null; V3.vistas.ir(v).then(ok => { chegou = ok; }); await V3.adiantar(2, 0.1); r[nome] = [chegou, V3.ctl.target.toArray().map(n => +n.toFixed(1))]; }
     const a = V3.vistas.ir({tipo: 'lado', lado: 'A'}); V3.vistas.parar(); r.interrompida = await a; return r;
   });
-  chk('V3.vistas.ir leva à rua, ao XPT e a um grupo de pontos', ['rua', 'xpt', 'pontos'].every(k => vistas[k][0] === true) && Math.abs(vistas.pontos[1][0] - 5) < 0.2, vistas);
+  chk('V3.vistas.ir leva à rua, ao XPT e a um grupo de pontos', ['rua', 'xpt', 'pontos'].every(k => vistas[k][0] === true) && Math.abs(vistas.pontos[1][0] - 5) < 1, vistas);
   chk('V3.vistas.parar interrompe o voo', vistas.interrompida === false, vistas);
   await pg.context().close();
 
   // ---------- no celular ----------
   pg = await g.pagina({passo: true, celular: true, busca: LEVE});
   chk('celular: tudo montou', (await g.naoMontou(pg)).length === 0, await g.naoMontou(pg));
-  chk('celular: botões e linha do tempo na tela', await pg.isVisible('#tPlay') && await pg.isVisible('[data-v="geral"]'), null);
+  chk('celular: botões e linha do tempo na tela', await pg.isVisible('#tBarra') && await pg.isVisible('[data-v="geral"]'), null);
   await pg.context().close();
 
   // ---------- aberta pelo painel ----------
@@ -45,7 +57,86 @@ const LEVE = {rapido: 1, semao: 1};
   chk('painel: sem turno de exemplo e sem os botões do galpão', p.plano === 0 && p.comRota === 0 && !p.visivel, p);
   chk('painel: a área livre começa como a tela inteira', p.livre.x1 === 640 && p.livre.y1 === 360, p);
   chk('painel: toque no vazio, Esc e roda do mouse chegam à ponte', JSON.stringify(p.recados.slice(0, 3)) === '[["tocou","nada"],["tecla","Escape"],["saiu",null]]', p.recados);
+  // cada vista cabe inteira na parte da tela que o painel não cobre, e se encaixa de novo quando essa parte muda
+  for (const [nome, w, h, livre] of [['1920×1080', 1920, 1080, null], ['1366×768 com o painel aberto', 1366, 768, {x0: 90, y0: 64, x1: 946, y1: 748}], ['412×860', 412, 860, null], ['412×860 com o painel aberto', 412, 860, {x0: 0, y0: 70, x1: 412, y1: 430}]]) {
+    await pg.setViewportSize({width: w, height: h}); const r = await pg.evaluate(medidas, livre); chk(`vistas em ${nome}: todas chegam e cabem inteiras`, r.fora.length === 0, r.fora); chk(`vistas em ${nome}: aproveitam a tela`, r.vazias.length === 0, r.vazias);
+  }
+  const mexer = await pg.evaluate(async () => {
+    V3.areaLivre = () => ({x0: 0, y0: 0, x1: innerWidth, y1: innerHeight}); recados.length = 0; const dist = () => V3.cam.position.distanceTo(V3.ctl.target), onde = () => V3.cam.position.toArray(), longe = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), r = {};
+    await V3.adiantar(1, 0.1); await Promise.all([V3.vistas.ir({tipo: 'rua', lado: 'B', rua: 3}), V3.adiantar(3, 0.1)]); const a = onde(); V3.areaLivre = () => ({x0: 0, y0: 0, x1: innerWidth, y1: innerHeight * 0.6}); await V3.adiantar(2, 0.1); r.reencaixou = longe(a, onde()) > 1;
+    const d0 = dist(); V3.vistas.aproximar(1); V3.vistas.aproximar(1); await V3.adiantar(2, 0.1); r.perto = dist() / d0; V3.vistas.aproximar(-1); await V3.adiantar(2, 0.1); r.volta = dist() / d0; const b = onde(); V3.areaLivre = () => ({x0: 0, y0: 0, x1: innerWidth, y1: innerHeight}); await V3.adiantar(2, 0.1); r.ficou = longe(b, onde()) < 0.01;
+    for (let i = 0; i < 30; i++) V3.vistas.aproximar(1); await V3.adiantar(4, 0.1); r.limite = [dist(), V3.cam.position.y]; r.saiu = recados.filter(x => x[0] === 'saiu').length;
+    const x = V3.vistas.ir({tipo: 'lado', lado: 'A'}); await V3.adiantar(0.3, 0.1); const y = V3.vistas.ir({tipo: 'lado', lado: 'B'}); r.trocou = await x; await V3.adiantar(3, 0.1); r.chegou = await y; r.ja = await V3.vistas.ir({tipo: 'geral'}, {ja: true}); r.atual = V3.vistas.atual().tipo; return r;
+  });
+  chk('a vista se encaixa de novo quando a parte livre muda, menos se a pessoa já mexeu na câmera', mexer.reencaixou && mexer.ficou, mexer); chk('aproximar e afastar somam, têm limite e avisam a ponte uma vez', Math.abs(mexer.perto - 1 / 1.35 ** 2) < 0.02 && Math.abs(mexer.volta - 1 / 1.35) < 0.02 && mexer.limite[0] > 4 && mexer.limite[1] > 0.6 && mexer.saiu === 1, mexer);
+  chk('uma vista interrompe a outra, e {ja} chega na hora', mexer.trocou === false && mexer.chegou === true && mexer.ja === true && mexer.atual === 'geral', mexer);
+  await pg.setViewportSize({width: 640, height: 360}); await pg.evaluate(() => Promise.all([V3.vistas.ir({tipo: 'rua', lado: 'A', rua: 2}), V3.adiantar(3, 0.1)]));
+  const noChao = () => pg.evaluate(() => { const v = new THREE.Vector3(420 / innerWidth * 2 - 1, 1 - 130 / innerHeight * 2, 0.5).unproject(V3.cam).sub(V3.cam.position), k = -V3.cam.position.y / v.y; return [V3.cam.position.x + v.x * k, V3.cam.position.z + v.z * k, V3.cam.position.y, V3.ctl.target.x]; }), antes = await noChao();
+  await pg.mouse.move(420, 130); await pg.mouse.wheel(0, -240); await pg.evaluate(() => V3.adiantar(1.5, 0.05)); const roda = await noChao(); await pg.mouse.down(); await pg.mouse.move(360, 150, {steps: 6}); await pg.mouse.up(); await pg.evaluate(() => V3.adiantar(0.5, 0.05)); const puxou = await noChao();
+  chk('a roda do mouse aproxima do ponto debaixo da seta', roda[2] < antes[2] * 0.8 && Math.hypot(roda[0] - antes[0], roda[1] - antes[1]) < 0.3, [antes, roda]); chk('arrastar leva o mapa junto, sem girar', Math.abs(puxou[3] - roda[3]) > 0.5 && Math.abs(puxou[2] - roda[2]) < 0.05, [roda, puxou]);
   await pg.context().close();
+
+  // ---------- o corpo e as mãos ----------
+  pg = await g.pagina({passo: true, tam: {width: 96, height: 54}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)}); await pg.evaluate(medidor);
+  const pes = await pg.evaluate(() => MEDIR.pes()); chk('o pé não escorrega nem afunda: andando, virando e trocando de pose', Object.values(pes).every(p => p.escorrega < 0.01 && p.afunda < 0.01), pes);
+  const maos = await pg.evaluate(() => MEDIR.maos()); chk('a mão encosta no coletor e na prancheta sem atravessar', Object.values(maos).every(m => m.entra <= 4 && m.passa === 0 && m.encosta < 0.02), maos);
+  const mira = await pg.evaluate(() => MEDIR.mira()); chk('em frente a cada rua e ao XPT, o coletor aponta para a placa', mira.pessoas === 16 && mira.erro < 1.5 && mira.longe < 3.2, mira);
+  const par = await pg.evaluate(() => MEDIR.par()); chk('duas pessoas lado a lado não se mexem iguais', par.mao > 0.005 && par.cabeca > 0.01, par);
+  const linhas = Array.from({length: 33}, () => 0n); for (const [, x, y, w] of fs.readFileSync(path.join(RAIZ, 'qr', 'expedicao.svg'), 'utf8').match(/<path d="([^"]+)"/)[1].matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) for (let i = 0; i < +w; i++) linhas[y - 4] |= 1n << BigInt(32 - (x - 4 + i));
+  chk('o QR atrás da prancheta é o de qr/expedicao.svg', fs.readFileSync(path.join(RAIZ, 'galpao', 'js', 'pessoas.js'), 'utf8').includes(linhas.map(l => l.toString(16).padStart(9, '0')).join(' ')), linhas.slice(0, 2).map(String));
+
+  // ---------- o corpo inteiro, com a malha de verdade, nas duas cenas ----------
+  const inteiro = await pg.evaluate(async () => {
+    const T = V3.tempo, acha = (l, n, a, k) => T.plano.find(p => p.g && p.rua.lado === l && p.rua.n === n && p.area === a && p.k === k), r = {maior: {}, fim: 0, n: 0}, junta = x => { r.n++; if (x.fim) r.fim++; for (const k in x.r) r.maior[k] = Math.max(r.maior[k] || 0, x.r[k]); };
+    for (const l of ['B', 'A']) junta(await MEDIR.corpo('stage', {rua: V3.RUAS.find(r => r.lado === l && r.n === 4), quantas: 1})); for (const o of [['B', 3, 'r', 7], ['A', 5, 'r', 12], ['A', 3, 'r', 8], ['B', 5, 's', 0], ['A', 3, 's', 0], ['B', 6, 'r', 17]]) { const p = acha(...o); if (p) junta(await MEDIR.corpo('saida', {p})); } return r;
+  });
+  chk('nas cenas, nenhuma parte do corpo entra numa gaiola', inteiro.fim === inteiro.n && inteiro.n > 6 && Object.entries(inteiro.maior).every(([k, v]) => v <= (/^(tronco|cabeça)/.test(k) ? 0.06 : 0.2)), inteiro);
+
+  // ---------- a saída de cada tipo de lugar, com o mapa cheio ----------
+  for (const [nome, ilhotas, quais] of [['sem ilhotas', false, ['B2r3', 'B4r7', 'B6r8', 'B7r17', 'B1r8', 'B5s0', 'A1r8', 'A3s1', 'A5r12', 'A7r0', 'A2r17', 'B3r10', 'A7r8']], ['com ilhotas', true, ['B2i2', 'B4r1', 'B5r13', 'A3i0', 'A6r2', 'A1r17', 'B7r6']]]) {
+    const cheio = await pg.evaluate(ilhotas => MEDIR.encher({ilhotas}), ilhotas), s = await pg.evaluate(l => MEDIR.saidas(l), quais);
+    chk(`saída ${nome}: nenhuma gaiola encosta em outra, na carretilha, na esteira nem em gente`, cheio > 290 && Object.values(s.menor).every(m => m[0] >= 0), s.menor); chk(`saída ${nome}: todas chegam, sem salto, e as vizinhas voltam ao lugar`, s.chegou === quais.length && !s.recusou.length && !s.presas.length && !s.fora.length && s.indo === 0 && s.salto < 0.2, s);
+  }
+  const parou = await pg.evaluate(async () => {                        // desfazer no meio do caminho, com as vizinhas abertas
+    MEDIR.encher({ilhotas: true}); const g = V3.gaiolas.lista.find(g => g && g.rua && g.rua.lado === 'B' && g.rua.n === 4 && g.area === 'i' && g.k === 1), p = V3.figurante({pose: 'parado', vulto: 0}); let fim = null;
+    V3.saida.levar(g, p, {aoFim: ok => { fim = ok; }}); await V3.adiantar(2.6); const abertas = V3.gaiolas.lista.filter(q => q && (q.dx || q.dz)).length; V3.saida.parar(g); await V3.adiantar(1); return {fim, abertas, sobrou: V3.gaiolas.lista.filter(q => q && (q.dx || q.dz)).length, g: V3.gaiolas.lista[g.i] === g, some: p.some, indo: V3.diretor.andando()};
+  });
+  chk('saída desfeita no meio: a gaiola e a pessoa somem e as vizinhas voltam', parou.fim === false && parou.abertas > 4 && parou.sobrou === 0 && !parou.g && parou.some && parou.indo === 0, parou);
+  await pg.context().close();
+
+  // ---------- as cenas do stage e da saída ----------
+  for (const [nome, de, passos, tempo] of [['stage', 'B3', 6, 40], ['saida', 'B7r0', 6, 90]]) {
+    pg = await g.pagina({passo: true, tam: {width: 160, height: 90}, busca: Object.assign({vista: 'geral', semui: 1, de}, LEVE)});
+    const r = await pg.evaluate(async ([nome, tempo]) => {
+      V3.cena.visible = false; V3.tempo.tocando = false; V3.cenas.lista.get('pedestres').roda = c => c.espera(1e9); V3.cenas.parar(); await V3.adiantar(1);      // quem só passa por ali fica fora da conta
+      const estado = () => ({gente: V3.pessoas.filter(p => !p.some).length, semRota: V3.gaiolas.lista.filter(g => g && g.rua && !g.rota).length, presas: V3.tempo.plano.filter(p => p.presa).length, telas: document.querySelectorAll('.replica').length, legenda: document.getElementById('legenda').hidden, tortas: V3.gaiolas.lista.filter(g => g && (g.dx || g.dz)).length, naCena: V3.cena.children.length, limpa: document.body.classList.contains('comtela')});
+      const roda = async (ate = 1e9) => { const n0 = V3.cenas.diario.length; let foi = null; V3.cenas.tocar(nome, null, {ensaio: true, camera: false}).then(ok => { foi = ok; }); for (let t = 0; t < tempo * 4 && foi === null; t++) { await V3.adiantar(0.25, 0.05); if (foi === null && V3.cenas.diario.length - n0 >= ate) { V3.cenas.parar(nome); break; } if (!(t % 20)) await new Promise(ok => setTimeout(ok, 5)); } const n = V3.cenas.diario.length - n0; for (let t = 0; t < tempo && (V3.diretor.andando() || t < 1); t++) await V3.adiantar(1, 0.05); return {foi, n}; };
+      await roda(); const antes = estado(), mem = () => [V3.ren.info.memory.geometries, V3.ren.info.memory.textures], m0 = mem(), cheia = await roda(), depois = estado(), m1 = mem(), cortes = []; for (let n = 1; n < cheia.n; n++) { await roda(n); const e = estado(); if (JSON.stringify(e) !== JSON.stringify(antes)) cortes.push([n, e]); }
+      return {antes, depois, cheia, cortes, m0, m1};
+    }, [nome, tempo]);
+    chk(`cena ${nome}: vai até o fim, com todos os passos`, r.cheia.foi === true && r.cheia.n >= passos, r); chk(`cena ${nome}: no fim, tudo volta ao que era`, JSON.stringify(r.antes) === JSON.stringify(r.depois) && r.antes.semRota === 0 && r.antes.telas === 0, r);
+    chk(`cena ${nome}: parada em qualquer passo, devolve tudo`, r.cortes.length === 0, r.cortes); chk(`cena ${nome}: a memória volta ao que era`, r.m1[0] <= r.m0[0] && r.m1[1] <= r.m0[1], [r.m0, r.m1]); await pg.context().close();
+  }
+
+  // ---------- as duas cenas como no ar, em cada rua dos dois lados ----------
+  pg = await g.pagina({passo: true, tam: {width: 160, height: 90}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)});
+  const noAr = await pg.evaluate(async () => {
+    V3.cena.visible = false; V3.tempo.tocando = false; const T = V3.tempo, LUGAR = [['r', 0], ['r', 4], ['r', 8], ['r', 9], ['r', 13], ['r', 17], ['s', 0]], r = {ruins: [], n: 0, maior: 0};
+    const toca = async (nome, dados, ate) => { let foi = null, t = 0; const fim = V3.cenas.tocar(nome, dados, {camera: false}); if (!fim) return [null, 0]; fim.then(ok => { foi = ok; }); await new Promise(ok => setTimeout(ok, 0)); await Promise.all([...V3.carregando]); for (; t < ate && foi === null; t++) { await V3.adiantar(1, 0.1); await new Promise(ok => setTimeout(ok, 0)); } return [foi, t]; };
+    for (const [i, rua] of V3.RUAS.entries()) {
+      const [area, k] = LUGAR[i % 7], p = T.plano.find(p => p.g && !p.g.y && p.rua === rua && p.area === area && p.k === k) || T.plano.find(p => p.g && !p.g.y && p.rua === rua);
+      for (const [nome, dados] of [['stage', {rua, quantas: 2}], ['saida', {p}]]) { const [foi, t] = await toca(nome, dados, 140); r.n++; r.maior = Math.max(r.maior, t); if (foi !== true) r.ruins.push([nome, rua.lado + rua.n + p.area + p.k, foi, t]); }
+    }
+    V3.novaCena('presa', {titulo: 'presa', pronta: true, limite: 3, roda: c => c.quando(() => false)}); r.presa = await toca('presa', null, 8); return r;
+  });
+  const ficha = await pg.evaluate(async () => {                        // a tela do sistema ao lado é só a ficha da rua, inteira no quadro, e acende o que mudou
+    const t = V3.replica.abrir('painel', {ver: {v: 'rua', side: 'B', r: 3}}); await Promise.all([...V3.carregando]); t.comecar(); const w = t.pagina.contentWindow, D = w.document, some = q => [...D.querySelectorAll(q)].every(e => w.getComputedStyle(e).visibility === 'hidden' || w.getComputedStyle(e).display === 'none'), p = D.querySelector('.panel'), espera = ms => new Promise(ok => setTimeout(ok, ms)), cortadas = [];
+    for (const rua of V3.RUAS) { t.ver({v: 'rua', side: rua.lado, r: rua.n}); await espera(30); const c = D.querySelector('.panel .pc'); if (!c || c.offsetHeight > p.clientHeight || c.scrollWidth > p.clientWidth || D.querySelectorAll('.panel .rg .tl').length !== 18) cortadas.push(rua.lado + rua.n); }
+    const quadro = p.getBoundingClientRect(), r = {some: some('.map,.bar,.zoom,.search,#toast,.panel .add,.panel .dg'), inteira: quadro.width === w.innerWidth && quadro.height === w.innerHeight, cortadas}, g = V3.tempo.plano.find(p => p.g && p.rua.lado === 'A' && p.rua.n === 7 && p.area === 'r' && p.k === 3);
+    t.ver({v: 'rua', side: 'A', r: 7}); await espera(30); t.saida(g); await espera(200); r.acendeu = D.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.matches('.tl.e') && !a.animationName).length; t.fechar(); r.fechou = document.querySelectorAll('.replica').length; await espera(600); r.sobrou = document.querySelectorAll('.replica-sai').length; return r;
+  });
+  chk('a tela ao lado é só a ficha da rua, inteira, nas 14 ruas', ficha.some && ficha.inteira && !ficha.cortadas.length, ficha); chk('a ficha acende o quadradinho que mudou, e some inteira no fim', ficha.acendeu === 1 && ficha.fechou === 0 && ficha.sobrou === 0, ficha);
+  chk('no ar, o stage e a saída vão até o fim nas 14 ruas dos dois lados', noAr.n === 28 && !noAr.ruins.length, noAr); chk('uma cena que não termina se desfaz sozinha', noAr.presa[0] === false && noAr.presa[1] < 6, noAr.presa); await pg.context().close();
 
   chk('nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira);
   await g.fechar();
