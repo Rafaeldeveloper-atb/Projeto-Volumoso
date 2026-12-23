@@ -82,6 +82,7 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2, e continua valendo.
 7. **Simples de entender, regra fixa:** quem trabalha no volumoso bate o olho e entende, sem treinamento e sem lógica para decorar. Vale para tudo o que aparece na tela.
 8. **Painel da direita** (da Frente A, A5): muito simplificado. Mostra o mapa, o que falta, o que está na sombra, o que já foi expedido e o que falta expedir da sombra. O desenho novo das gaiolas segue a mesma regra.
 9. **O que esta frente faz com capricho:** as animações, e o encaixe delas no painel e no sistema.
+10. **Coletor e celular:** perfeitos como estão. Nada muda neles. O 4D e a simplificação são só do painel, no computador.
 
 ## 4. A sua metade: o movimento e a câmera
 

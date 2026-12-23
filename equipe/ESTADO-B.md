@@ -19,6 +19,7 @@
 7. **Simples de entender, regra fixa das duas frentes:** quem trabalha no volumoso bate o olho e entende, sem treinamento e sem lógica para decorar.
 8. **Painel da direita:** muito simplificado. Mostra o mapa, o que falta, o que está na sombra, o que já foi expedido e o que falta expedir da sombra. O desenho novo das gaiolas segue a mesma regra. **É da Frente A** (A5, com A2 e A3).
 9. **O que a Frente B faz com capricho:** as animações, e o encaixe delas no painel e no sistema.
+10. **Coletor e celular:** perfeitos como estão. **Nada muda neles, em nenhuma das duas frentes.** O 4D e a simplificação são só do painel, no computador.
 
 Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também estão em `galpao/LEIA-ME.md` (parte 2).
 
