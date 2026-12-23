@@ -17,7 +17,7 @@
 5. **Área BIG e Tintas e Pneus:** só um movimento simples, em volta sem fim, porque o sistema ainda não usa essas áreas. **É da Frente A** (A9).
 6. **Capricho no lugar certo:** nas gaiolas do Lado A e do Lado B, animações muito bem elaboradas e muito bem arquitetadas. Nas áreas que ainda não são usadas, simples e bem-feitas. Em nenhuma área, nada mais complicado do que precisa. **Vale para as duas frentes.**
 7. **Simples de entender, regra fixa das duas frentes:** quem trabalha no volumoso bate o olho e entende, sem treinamento e sem lógica para decorar.
-8. **Painel da direita:** muito simplificado. Mostra o mapa, o que falta, o que está na sombra, o que já foi expedido e o que falta expedir da sombra. O desenho novo das gaiolas segue a mesma regra. **É da Frente A** (A5, com A2 e A3).
+8. **Painel da direita:** muito simplificado. Mostra o mapa, o que falta, o que está na sombra, o que já foi expedido e o que falta expedir da sombra. O desenho novo das gaiolas segue a mesma regra. **O painel lateral inteiro é a ficha da rua:** a placa com o número, o desenho das vagas com cada rota no seu quadradinho e, embaixo, a sombra da rua. Dentro dele não entram o mapinha, a barra de cima, os botões de zoom nem o aviso amarelo. **É da Frente A** (A5, com A2 e A3).
 9. **O que a Frente B faz com capricho:** as animações, e o encaixe delas no painel e no sistema.
 10. **Coletor e celular:** perfeitos como estão. **Nada muda neles, em nenhuma das duas frentes.** O 4D e a simplificação são só do painel, no computador.
 
@@ -46,7 +46,7 @@ Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também est
 ## Preciso do A
 
 1. **Registrar no `PROTOCOLO.md`** as decisões de cima: na seção 2, e tirar `chegada` das seções 3 (B7) e 4.
-2. **Painel da direita (A5):** o item 8 de cima.
+2. **Painel da direita (A5):** o item 8 de cima. O modelo aprovado pelo dono já aparece nas cenas de demonstração, ao lado do galpão. É a própria ficha de `js/painel/lateral.js`, sem o resto da página. O quadradinho que mudou dá um pulo e acende em amarelo (`galpao/replica/planilha.js`, `acende`): vale fazer igual no painel. Se a ficha ficar mais alta, avise: o quadro das cenas tem 440 por 440, e o teste do galpão acusa.
 3. **Área BIG e Tintas e Pneus (A9):** o item 5 de cima.
 4. **A ponte e as gaiolas de verdade no `main`** (os dois commits do `frente-a`): a sessão 2 desta frente depende delas.
 
@@ -57,5 +57,5 @@ Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também est
 ## Testes
 
 - `npm test`: os 13 arquivos passaram nesta versão. Os dois da câmera falsa, na segunda tentativa, pelo motivo de cima.
-- `telas/galpao.test.js`: 52 verificações, cerca de 1 minuto. Entraram o corpo e os gestos, a saída de cada tipo de lugar com o mapa cheio, as duas cenas nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
+- `telas/galpao.test.js`: 54 verificações, cerca de 1 minuto. Entraram o corpo e os gestos, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
 - Fora do teste, uma vez: 616 saídas, uma de cada lugar, e 9 turmas de 40 a 60 gaiolas saindo juntas. Nenhuma encostou em nada.

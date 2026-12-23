@@ -29,16 +29,15 @@ V3.modulo('tempo', V3 => {
   }
 
   // ---------- estado numa hora ----------
-  const T = V3.tempo = {INI, DUR, t: 390, tocando: true, ritmo: 1, RITMOS: [1, 10, 40], plano, indo, mudou: true};   // 390 = 00:30, o galpão cheio como na planta
+  const T = V3.tempo = {INI, DUR, t: 390, plano, indo, mudou: true};   // 390 = 00:30, o galpão cheio como na planta. A hora só muda pela linha do tempo: sozinha, nenhuma gaiola entra nem sai
   const horaDeVerdade = () => { const d = new Date(V3.dia.agora()); return Math.min(DUR, (d.getHours() * 60 + d.getMinutes() - INI + 1440) % 1440); };      // de dia, fora do turno, fica a luz do amanhecer
   if (V3.cfg.hora !== null) T.t = ((V3.cfg.hora * 60 - INI) % 1440 + 1440) % 1440; else if (V3.cfg.painel) T.t = horaDeVerdade();
   const por = (p, cai) => { p.g = GA.nova(Object.assign({rota: p.rota, rua: p.rua, area: p.area, k: p.k, nivel: p.nivel, semente: p.semente, fora: p.fora, p}, GA.lugar(p.rua, p.area, p.k))); if (p.g && cai) GA.cair(p.g); };
-  T.ir = (t, animado) => {
-    const volta = t < T.t; T.t = Math.max(0, Math.min(DUR, t));
-    if (!animado && indo.length) V3.saida.parar();
+  T.ir = t => {
+    T.t = Math.max(0, Math.min(DUR, t)); if (indo.length) V3.saida.parar();
     for (const p of plano) {
       const deve = p.ini <= T.t && (T.t < p.fim || p.presa);
-      if (deve && !p.g) por(p, animado && !volta); else if (!deve && p.g) { if (animado && !volta && T.t >= p.fim) sair(p); else { if (V3.aoSumir) V3.aoSumir(p.g); GA.apagar(p.g); p.g = null; } }
+      if (deve && !p.g) por(p); else if (!deve && p.g) { if (V3.aoSumir) V3.aoSumir(p.g); GA.apagar(p.g); p.g = null; }
     }
     T.mudou = true;
   };
@@ -59,14 +58,13 @@ V3.modulo('tempo', V3 => {
   const LUZ = [[0, '#3a2f55', '#ffe3bd', 0.8], [75, '#1c1a45', '#fff1dc', 0.77], [150, '#0e1132', '#fff9f0', 0.76], [560, '#0e1132', '#fff9f0', 0.76], [655, '#233a63', '#f6f6ff', 0.77], [720, '#4d7399', '#fff0da', 0.82]].map(l => [l[0], new THREE.Color(l[1]), new THREE.Color(l[2]), l[3]]);
   const luz = () => { let i = 0; while (i < LUZ.length - 2 && T.t > LUZ[i + 1][0]) i++; const a = LUZ[i], b = LUZ[i + 1], k = Math.max(0, Math.min(1, (T.t - a[0]) / (b[0] - a[0]))); V3.FUNDO.copy(a[1]).lerp(b[1], k); if (V3.fora) V3.fora.color.copy(V3.FUNDO); V3.sol.color.copy(a[2]).lerp(b[2], k); V3.sol.intensity = a[3] + (b[3] - a[3]) * k; };
   const CAMINHAO = [[14, 150], [318, 482], [598, 690]]; let kc = null;
-  T.ir(T.t, false); luz();
+  T.ir(T.t); luz();
 
   // ---------- quadro a quadro ----------
-  let resto = 0, vista = 0;
+  let vista = 0;
   V3.animar((dt, tt, agora) => {
     if (V3.cfg.painel) { if (V3.cfg.hora === null && agora - vista > 5000) { vista = agora; const t = horaDeVerdade(); if (t !== T.t) { T.t = t; luz(); } } }
-    else if (T.tocando && !V3.calmo) { const passo = dt * 0.2 * T.ritmo; resto += passo; if (resto > 0.12) { const n = T.t + resto; resto = 0; if (n >= DUR) { T.ir(0, false); } else T.ir(n, true); luz(); } } else if (T.mudou) luz();
-    V3.ritmo = T.tocando ? (T.ritmo > 20 ? 2.4 : T.ritmo > 5 ? 1.7 : 1) : 1;
-    if (V3.caminhao && !V3.caminhao.folga) { const tem = CAMINHAO.some(([a, b]) => T.t >= a && T.t < b) ? 1 : 0; if (kc === null || V3.calmo) kc = tem; kc += Math.sign(tem - kc) * Math.min(Math.abs(tem - kc), dt * 0.22 * (T.ritmo > 5 ? 2 : 1)); V3.caminhao.em(kc * kc * (3 - 2 * kc)); }
+    else if (T.mudou) luz();
+    if (V3.caminhao && !V3.caminhao.folga) { const tem = CAMINHAO.some(([a, b]) => T.t >= a && T.t < b) ? 1 : 0; if (kc === null || V3.calmo) kc = tem; kc += Math.sign(tem - kc) * Math.min(Math.abs(tem - kc), dt * 0.22); V3.caminhao.em(kc * kc * (3 - 2 * kc)); }
   });
 }, 70);

@@ -26,7 +26,7 @@ Este guia tem duas partes: **como o galpão funciona** e **o escopo do que falta
 | `js/app.js` | Câmera, botões, toque, passeio e "Por dentro". |
 | `cenas/motor.js` | O motor das cenas. **A lista do que uma cena sabe fazer está no começo dele.** |
 | `cenas/poses.js` | Os gestos usados nas cenas. |
-| `cenas/replica.js` e `replica/` | O painel e o coletor de verdade, abertos dentro do galpão com um dia de exemplo. |
+| `cenas/replica.js` e `replica/` | O painel e o coletor de verdade, abertos dentro do galpão com um dia de exemplo. Do painel aparece só a ficha da rua. |
 | `cenas/pedestres.js` | A cena que já está no ar. **É o exemplo a seguir.** |
 | `cenas/*.js` (as outras) | O esqueleto das cenas que faltam: cada uma já roda do começo ao fim, em marcação. |
 

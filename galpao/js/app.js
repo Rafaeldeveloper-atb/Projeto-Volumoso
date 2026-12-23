@@ -68,19 +68,15 @@ function tela(V3) {
   function avisar(t) { aviso.textContent = t; aviso.classList.add('on'); clearTimeout(avisoT); avisoT = setTimeout(() => aviso.classList.remove('on'), 3400); }
 
   // ===================== linha do tempo =====================
-  const barra = $('#tBarra'), play = $('#tPlay'), ritmo = $('#tRitmo'), hora = $('#tHora'), conta = $('#tConta');
+  const barra = $('#tBarra'), hora = $('#tHora'), conta = $('#tConta');
   function desenharTempo() {
     if (!T) return; T.mudou = false; const h = T.hora(); if (hora.textContent !== h) hora.textContent = h; if (document.activeElement !== barra || !puxando) barra.value = T.t; barra.setAttribute('aria-valuetext', h); barra.style.setProperty('--p', (T.t / T.DUR * 100).toFixed(2) + '%');
     const c = T.conta(); conta.innerHTML = `<span><b>${c.stage}</b> no stage</span><span><b>${c.indo}</b> a caminho</span><span><b>${c.foi}</b> ${c.foi === 1 ? 'expedida' : 'expedidas'}</span>`;
   }
   let puxando = false, pedir = null;
-  const botaoPlay = () => { play.classList.toggle('pausado', !T.tocando); play.setAttribute('aria-label', T.tocando ? 'Pausar o turno' : 'Continuar o turno'); };
   if (T && !V3.cfg.painel) {
     { const g = $('#tGraf'), c = g.getContext('2d'), W = g.width = 720, H = g.height = 60, n = 121, y = Array.from({length: n}, (_, i) => T.plano.filter(p => p.ini <= i * 6 && i * 6 < p.fim).length), mx = Math.max(...y);   // quantas gaiolas no stage em cada hora
       const q = c.createLinearGradient(0, 0, 0, H); q.addColorStop(0, 'rgba(255,214,0,.85)'); q.addColorStop(1, 'rgba(255,214,0,.12)'); c.fillStyle = q; c.beginPath(); c.moveTo(0, H); y.forEach((v, i) => c.lineTo(i / (n - 1) * W, H - v / mx * (H - 6))); c.lineTo(W, H); c.closePath(); c.fill(); c.strokeStyle = '#FFE600'; c.lineWidth = 2.5; c.beginPath(); y.forEach((v, i) => c[i ? 'lineTo' : 'moveTo'](i / (n - 1) * W, H - v / mx * (H - 6))); c.stroke(); }
-    if (calmo) T.tocando = false; botaoPlay();
-    play.addEventListener('click', () => { T.tocando = !T.tocando; botaoPlay(); avisar(T.tocando ? 'Turno andando' : 'Turno parado'); });
-    ritmo.addEventListener('click', () => { const l = T.RITMOS; T.ritmo = l[(l.indexOf(T.ritmo) + 1) % l.length]; ritmo.textContent = T.ritmo + '×'; if (!T.tocando) { T.tocando = true; botaoPlay(); } });
     barra.addEventListener('input', () => { puxando = true; pedir = +barra.value; });
     barra.addEventListener('change', () => { puxando = false; });
     $('#bStage').addEventListener('click', () => { if (emCena('stage')) return; const p = T.stagear(); if (!p) return avisar('As ruas estão cheias nesta hora. Puxe a linha do tempo ou simule uma saída.'); avisar(`${p.rota} → ${p.area === 's' ? 'Sombra da rua' : 'Rua'} ${p.rua.n} · Lado ${p.rua.lado}`); if (p.g && !passeio && !pe) { marcarVista(null); voar([p.g.x + 9, 15, p.g.z + 19], [p.g.x, 1, p.g.z], 1300); } });
@@ -94,7 +90,7 @@ function tela(V3) {
   function marcarVista(v) { vista = v || vista; for (const b of botoes) { const on = b.dataset.v === v; b.setAttribute('aria-pressed', String(on)); if (on && b.scrollIntoView && innerWidth < 760) b.scrollIntoView({inline: 'center', block: 'nearest', behavior: calmo ? 'auto' : 'smooth'}); } }
   function irPara(v, ms) { marcarVista(NOMES.includes(v) ? v : null); return V3.vistas.ir(NOMES.includes(v) ? {tipo: v} : v, {ms}); }
   // a cena do botão, quando ela já está pronta (cenas/*.js); senão, o botão faz como sempre fez
-  const emCena = nome => { const fim = !pe && !passeio && V3.cenas.tocar(nome); if (!fim) return false; fecharInfo(); marcarVista(null); fim.then(() => { if (V3.vistas.atual().tipo === 'cena' && !V3.naMao() && !V3.cenas.tocando('stage') && !V3.cenas.tocando('saida')) irPara('geral'); }); return true; };      // acabou: volta para a visão geral, se ninguém pegou a câmera
+  const emCena = nome => { const fim = !pe && !passeio && V3.cenas.tocar(nome, {fica: true}); if (!fim) return false; fecharInfo(); marcarVista(null); fim.then(() => { if (V3.vistas.atual().tipo === 'cena' && !V3.naMao() && !V3.cenas.tocando('stage') && !V3.cenas.tocando('saida')) irPara('geral'); }); return true; };      // acabou: volta para a visão geral, se ninguém pegou a câmera
   const fecharCena = () => { V3.cenas.parar('stage'); V3.cenas.parar('saida'); }; $('#bFechar').addEventListener('click', fecharCena);
   // passeio: o vídeo do processo (cenas/passeio.js) ou, enquanto ele não está pronto, uma volta pelas vistas, girando devagar em cada uma
   const ROTEIRO = ['geral', 'flow', 'big', 'B', 'esteira', 'A', 'planta'];
@@ -111,7 +107,7 @@ function tela(V3) {
   const OLHO = 4.15, joy = $('#joy'), bola = $('#joyB'), teclas = new Set(); let pe = null, vetor = [0, 0];
   function entrar(ja) {
     parar(); fecharInfo(); marcarVista('dentro'); ctl.enabled = false; pe = {x: px(813), z: pz(1470), yaw: -0.42, pitch: -0.06, ir: null, fase: 0, pronto: false}; document.body.classList.add('dentro');
-    const d = direcao(pe); voar([pe.x, OLHO, pe.z], [pe.x + d[0] * 6, OLHO + d[1] * 6, pe.z + d[2] * 6], ja ? 1 : 2400, 62); avisar(V3.fraco ? 'Arraste para olhar · use o controle ou toque no chão para andar' : 'Arraste para olhar · W A S D ou setas para andar · clique no chão para ir até lá');
+    const d = direcao(pe); voar([pe.x, OLHO, pe.z], [pe.x + d[0] * 6, OLHO + d[1] * 6, pe.z + d[2] * 6], ja ? 1 : 2400, 62); avisar(matchMedia('(pointer: coarse)').matches ? 'Arraste para olhar · use o controle ou toque no chão para andar' : 'Arraste para olhar · W A S D ou setas para andar · clique no chão para ir até lá');
   }
   const direcao = q => [Math.sin(q.yaw) * Math.cos(q.pitch), Math.sin(q.pitch), -Math.cos(q.yaw) * Math.cos(q.pitch)];
   V3.andandoPorDentro = () => !!pe; V3.sairDeDentro = sairDeDentro;
@@ -165,7 +161,7 @@ function tela(V3) {
     if (pe) { if (!voando) andar(dt); }
     else if (!voando) { ctl.update(); const A = ctl.target; A.x = M3.clamp(A.x, -52, 52); A.z = M3.clamp(A.z, -40, 44); A.y = M3.clamp(A.y, 0, 9); if (cam.position.y < 0.6) cam.position.y = 0.6; }
     passoPasseio(agora);
-    if (T && pedir !== null) { T.ir(pedir, false); pedir = null; if (sel && sel.gaiolas) mostrarRua(sel); }
+    if (T && pedir !== null) { T.ir(pedir); pedir = null; if (sel && sel.gaiolas) mostrarRua(sel); }
     if (T && !V3.cfg.painel && (T.mudou || agora - ult > 480)) { ult = agora; desenharTempo(); }
     const g = V3.cfg.painel ? null : sobre || (sel && sel.rota ? sel : null); etiquetar(g && GA && GA.lista[g.i] === g ? g : null);
     if (dica) { const d = dicaDe, h = M3.clamp(cam.position.distanceTo(d) * 0.026, 0.62, 3.2); dica.position.set(d.x, d.y + GA.CH + 0.4 + h / 2, d.z); dica.scale.set(h * dica.userData.r, h, 1); }
@@ -177,9 +173,12 @@ function tela(V3) {
   if (V3.cfg.semUI) document.body.classList.add('semui');
   async function ensaiar(nome) { document.body.classList.add('semui'); irPara('geral', 1); for (;;) if (!await V3.cenas.tocar(nome, null, {ensaio: true})) return; }      // ?cena=nome: a cena em volta sem fim, com o número de cada passo e o caminho riscado no chão
   {
-    if (T && !V3.cfg.painel) desenharTempo(); carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700);
+    if (T && !V3.cfg.painel) desenharTempo();
+    // Os primeiros quadros são os mais pesados: é quando a placa de vídeo prepara tudo. Eles passam atrás da tela de carregamento, até o galpão correr liso.
+    const firme = V3.cfg.passo ? Promise.resolve() : (async () => { const ini = performance.now(); let antes = ini, bons = 0; while (bons < 7 && antes - ini < 4500) { await new Promise(requestAnimationFrame); const t = performance.now(); bons = t - antes < 40 ? bons + 1 : 0; antes = t; } })();
+    firme.then(() => { carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700); });
     const pedida = NOMES.includes(V3.cfg.vista) ? V3.cfg.vista : '', v = pedida || (calmo || V3.cfg.painel ? 'geral' : 'planta');
-    if (V3.travado) return; if (V3.cfg.vista === 'dentro') entrar(true); else { irPara(v, 1); if (V3.cfg.cena) ensaiar(V3.cfg.cena); else if (v === 'planta' && !pedida) setTimeout(() => { if (!baixo && !V3.voando() && vista === 'planta') irPara('geral', 3400); }, 1500); }
+    if (V3.travado) return; if (V3.cfg.vista === 'dentro') entrar(true); else { irPara(v, 1); if (V3.cfg.cena) ensaiar(V3.cfg.cena); else if (v === 'planta' && !pedida) firme.then(() => setTimeout(() => { if (!baixo && !V3.voando() && vista === 'planta') irPara('geral', 2600); }, 700)); }
   }
 }
 }

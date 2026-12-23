@@ -43,7 +43,7 @@ async function medidas(livre) {
   // ---------- no celular ----------
   pg = await g.pagina({passo: true, celular: true, busca: LEVE});
   chk('celular: tudo montou', (await g.naoMontou(pg)).length === 0, await g.naoMontou(pg));
-  chk('celular: botões e linha do tempo na tela', await pg.isVisible('#tPlay') && await pg.isVisible('[data-v="geral"]'), null);
+  chk('celular: botões e linha do tempo na tela', await pg.isVisible('#tBarra') && await pg.isVisible('[data-v="geral"]'), null);
   await pg.context().close();
 
   // ---------- aberta pelo painel ----------
@@ -92,7 +92,7 @@ async function medidas(livre) {
   }
   const parou = await pg.evaluate(async () => {                        // desfazer no meio do caminho, com as vizinhas abertas
     MEDIR.encher({ilhotas: true}); const g = V3.gaiolas.lista.find(g => g && g.rua && g.rua.lado === 'B' && g.rua.n === 4 && g.area === 'i' && g.k === 1), p = V3.figurante({pose: 'parado', vulto: 0}); let fim = null;
-    V3.saida.levar(g, p, {aoFim: ok => { fim = ok; }}); await V3.adiantar(6); const abertas = V3.gaiolas.lista.filter(q => q && (q.dx || q.dz)).length; V3.saida.parar(g); await V3.adiantar(1); return {fim, abertas, sobrou: V3.gaiolas.lista.filter(q => q && (q.dx || q.dz)).length, g: V3.gaiolas.lista[g.i] === g, some: p.some, indo: V3.diretor.andando()};
+    V3.saida.levar(g, p, {aoFim: ok => { fim = ok; }}); await V3.adiantar(2.6); const abertas = V3.gaiolas.lista.filter(q => q && (q.dx || q.dz)).length; V3.saida.parar(g); await V3.adiantar(1); return {fim, abertas, sobrou: V3.gaiolas.lista.filter(q => q && (q.dx || q.dz)).length, g: V3.gaiolas.lista[g.i] === g, some: p.some, indo: V3.diretor.andando()};
   });
   chk('saída desfeita no meio: a gaiola e a pessoa somem e as vizinhas voltam', parou.fim === false && parou.abertas > 4 && parou.sobrou === 0 && !parou.g && parou.some && parou.indo === 0, parou);
   await pg.context().close();
@@ -122,6 +122,13 @@ async function medidas(livre) {
     }
     V3.novaCena('presa', {titulo: 'presa', pronta: true, limite: 3, roda: c => c.quando(() => false)}); r.presa = await toca('presa', null, 8); return r;
   });
+  const ficha = await pg.evaluate(async () => {                        // a tela do sistema ao lado é só a ficha da rua, inteira no quadro, e acende o que mudou
+    const t = V3.replica.abrir('painel', {ver: {v: 'rua', side: 'B', r: 3}}); await Promise.all([...V3.carregando]); t.comecar(); const w = t.pagina.contentWindow, D = w.document, some = q => [...D.querySelectorAll(q)].every(e => w.getComputedStyle(e).visibility === 'hidden' || w.getComputedStyle(e).display === 'none'), p = D.querySelector('.panel'), espera = ms => new Promise(ok => setTimeout(ok, ms)), cortadas = [];
+    for (const rua of V3.RUAS) { t.ver({v: 'rua', side: rua.lado, r: rua.n}); await espera(30); const c = D.querySelector('.panel .pc'); if (!c || c.offsetHeight > p.clientHeight || c.scrollWidth > p.clientWidth || D.querySelectorAll('.panel .rg .tl').length !== 18) cortadas.push(rua.lado + rua.n); }
+    const quadro = p.getBoundingClientRect(), r = {some: some('.map,.bar,.zoom,.search,#toast,.panel .add,.panel .dg'), inteira: quadro.width === w.innerWidth && quadro.height === w.innerHeight, cortadas}, g = V3.tempo.plano.find(p => p.g && p.rua.lado === 'A' && p.rua.n === 7 && p.area === 'r' && p.k === 3);
+    t.ver({v: 'rua', side: 'A', r: 7}); await espera(30); t.saida(g); await espera(200); r.acendeu = D.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.matches('.tl.e') && !a.animationName).length; t.fechar(); r.fechou = document.querySelectorAll('.replica').length; await espera(600); r.sobrou = document.querySelectorAll('.replica-sai').length; return r;
+  });
+  chk('a tela ao lado é só a ficha da rua, inteira, nas 14 ruas', ficha.some && ficha.inteira && !ficha.cortadas.length, ficha); chk('a ficha acende o quadradinho que mudou, e some inteira no fim', ficha.acendeu === 1 && ficha.fechou === 0 && ficha.sobrou === 0, ficha);
   chk('no ar, o stage e a saída vão até o fim nas 14 ruas dos dois lados', noAr.n === 28 && !noAr.ruins.length, noAr); chk('uma cena que não termina se desfaz sozinha', noAr.presa[0] === false && noAr.presa[1] < 6, noAr.presa); await pg.context().close();
 
   chk('nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira);

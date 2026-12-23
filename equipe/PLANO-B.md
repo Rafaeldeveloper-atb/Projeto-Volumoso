@@ -80,7 +80,7 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2, e continua valendo.
 5. **Área BIG e Tintas e Pneus** (da Frente A): só um movimento simples, em volta sem fim.
 6. **Capricho no lugar certo:** nas gaiolas do Lado A e do Lado B (stage, saída, tudo o que acontece nas ruas), as animações têm de ser muito bem elaboradas e muito bem arquitetadas. Nas áreas que ainda não são usadas, simples e bem-feitas. Em nenhuma área, nada mais complicado do que precisa.
 7. **Simples de entender, regra fixa:** quem trabalha no volumoso bate o olho e entende, sem treinamento e sem lógica para decorar. Vale para tudo o que aparece na tela.
-8. **Painel da direita** (da Frente A, A5): muito simplificado. Mostra o mapa, o que falta, o que está na sombra, o que já foi expedido e o que falta expedir da sombra. O desenho novo das gaiolas segue a mesma regra.
+8. **Painel da direita** (da Frente A, A5): muito simplificado. Mostra o mapa, o que falta, o que está na sombra, o que já foi expedido e o que falta expedir da sombra. O desenho novo das gaiolas segue a mesma regra. **O painel lateral inteiro é a ficha da rua:** a placa com o número, o desenho das vagas com cada rota no seu quadradinho e, embaixo, a sombra da rua. Dentro dele não entram o mapinha, a barra de cima, os botões de zoom nem o aviso amarelo.
 9. **O que esta frente faz com capricho:** as animações, e o encaixe delas no painel e no sistema.
 10. **Coletor e celular:** perfeitos como estão. Nada muda neles. O 4D e a simplificação são só do painel, no computador.
 

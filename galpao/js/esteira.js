@@ -107,7 +107,7 @@ V3.modulo('esteira', V3 => {
   let feito = false;
   V3.animar(dt => {
     if (V3.calmo && feito) return; feito = true;
-    const v = V3.calmo ? 0 : VEL * (V3.ritmo || 1) * V3.esteiraCentral.ritmo * dt; texCorreia.offset.y = (texCorreia.offset.y + v / 2.6) % 1;
+    const v = V3.calmo ? 0 : VEL * V3.esteiraCentral.ritmo * dt; texCorreia.offset.y = (texCorreia.offset.y + v / 2.6) % 1;
     for (const p of pac) {
       p.d += v; let q = por(p); if (!q && p.d > 0) { novo(p, -sorte() * 2); q = null; }
       const m = q ? mtx(q.x, q.y - p.h * (1 - q.k) / 2, q.z, q.ry, p.w * q.k, p.h * q.k, p.p * q.k) : ZR;

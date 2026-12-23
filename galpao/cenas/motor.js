@@ -34,6 +34,7 @@ V3.modulo('cenas', V3 => {
 
   // o clarão do bip em cima do QR: abre e apaga; os que já apagaram servem para o próximo
   const CLARAO = V3.tela(128, 128, g => { const q = g.createRadialGradient(64, 64, 4, 64, 64, 63); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.2, 'rgba(255,240,130,.95)'); q.addColorStop(0.45, 'rgba(255,210,0,.5)'); q.addColorStop(1, 'rgba(255,200,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), claroes = [];
+  { const a = new THREE.Mesh(LEQUE, FEIXE), b = new THREE.Sprite(new THREE.SpriteMaterial({map: CLARAO, transparent: true, depthWrite: false, depthTest: false, toneMapped: false})); let n = 0; for (const o of [a, b]) { o.frustumCulled = false; o.scale.setScalar(1e-4); V3.cena.add(o); } V3.animar(() => { if (n < 4 && ++n === 4) V3.cena.remove(a, b); }); }      // já na abertura a placa de vídeo prepara a luz do leitor e o clarão: o primeiro bip não engasga
   const clarao = () => claroes.find(s => !s.parent) || (claroes.push(new THREE.Sprite(new THREE.SpriteMaterial({map: CLARAO, transparent: true, depthWrite: false, depthTest: false, toneMapped: false}))), claroes[claroes.length - 1]);
 
   // ===================== caminho de curvas macias =====================
@@ -53,8 +54,8 @@ V3.modulo('cenas', V3 => {
   };
 
   // Uma pessoa por vez em cada passagem; na da expedição, a gaiola que vem vindo tem a preferência.
-  const cruzando = (q, eu) => q.com && q.com !== eu && !q.com.some && Math.hypot(q.com.x - q.x, q.com.z - q.z) < 4.5;
-  const gaiolaVindo = () => !!V3.saida && V3.saida.indo().some(g => g.z > CASA.Z1 - 9 && g.x < CASA.X0 + 17 && g.x > CASA.X0 - 3);
+  const cruzando = (q, eu) => q.com && q.com !== eu && !q.com.some && Math.hypot(q.com.x - q.x, q.com.z - q.z) < 11.5;
+  const gaiolaVindo = () => !!V3.saida && V3.saida.indo().some(g => g.falta < 36 && g.x > CASA.X0 - 4);      // a uns 5 segundos do portão, ou menos
   const livre = (q, p) => { if (cruzando(q, p) || (q.nome === 'expedicao' && gaiolaVindo())) return false; q.com = p; return true; };
 
   // ===================== ator: uma pessoa dentro de uma cena =====================
@@ -108,6 +109,7 @@ V3.modulo('cenas', V3 => {
     tarefa(f) { const q = !this.viva ? Promise.reject(PAROU) : new Promise((ok, nao) => tarefas.add({c: this, f, ok, nao})); q.catch(() => {}); return q; }
     espera(seg) { let t = 0; return this.tarefa(dt => (t += dt) >= seg); }
     quando(f) { return this.tarefa(() => !!f()); }
+    passagemLivre(q, p) { return livre(q, p); }                       // reserva a passagem do portão para esta pessoa
     junto(l) { return Promise.all(l); }
     acaso(a, b) { return a + Math.random() * (b - a); }
     sorteia(l) { return l[Math.floor(Math.random() * l.length)]; }
@@ -121,6 +123,8 @@ V3.modulo('cenas', V3 => {
     depois(f) { this.coisas.push(f); }
     depoisDeTudo(f) { let c = this; while (c.pai) c = c.pai; c.depois(f); }
     traz(o) { V3.cena.add(o); this.depois(() => V3.cena.remove(o)); return o; }
+    /** Acabou, mas ninguém some: a cena fica como está, com a pessoa ali, até alguém fechar. */
+    async ficar(a) { this.fica = true; for (;;) await a.gesto('espera', {rua: a.frente && a.frente.alvo}); }
     async tela(nome, o) { const t = V3.replica.abrir(nome, o); this.depois(() => t.fechar()); await this.quando(() => t.pronta() || t.falhou()); if (t.falhou()) t.fechar(); else t.comecar(); return t; }      // sem a página do sistema, a cena segue sem ela (ver cenas/replica.js)
     /** Um clarão que abre e apaga num ponto do galpão. */
     acende(o, tam) { const f = clarao(); let t = 0; f.position.set(o.x, o.y, o.z); f.renderOrder = 7; this.traz(f); this.tarefa(dt => { t = Math.min(1, t + dt / 0.55); f.scale.setScalar(tam * (0.25 + 0.75 * Math.sqrt(t))); f.material.opacity = 0.95 * (1 - t) ** 1.4; return t >= 1; }).then(() => V3.cena.remove(f), () => {}); }
@@ -130,11 +134,11 @@ V3.modulo('cenas', V3 => {
       const luz = () => { const q = V3.noObjeto(ator.p, 'coletor', 0, 0.05, -0.24); if (q) de.copy(q); else de.set(ator.x, 2.9, ator.z); z.set(de.x - alvo.x, de.y - alvo.y, de.z - alvo.z); x.crossVectors(ALTO, z).normalize().multiplyScalar(0.02 + 0.38 * Math.min(1, t / 0.05, Math.max(0, (0.28 - t) / 0.07))); y.crossVectors(z, x).normalize(); m.matrix.makeBasis(x, y, z).setPosition(de); m.matrixWorldNeedsUpdate = true; };
       luz(); await this.tarefa(dt => { t += dt; luz(); return t >= 0.28; }); V3.cena.remove(m);
     }
-    percorre(o, pts, {vel = 2.9, raio = 1.2, acel = 3.2, gira = 6, embalo, fixo, passo} = {}) {      // o: qualquer coisa com x, z e ry; embalo: não freia no fim (vem outro trecho em seguida); fixo: anda sem virar
+    percorre(o, pts, {vel = 2.9, raio = 1.2, acel = 3.2, gira = 6, embalo, fixo, passo, teto} = {}) {      // o: qualquer coisa com x, z e ry; embalo: não freia no fim (vem outro trecho em seguida); fixo: anda sem virar; teto(): a velocidade máxima agora (quem vai na frente segura quem vem atrás)
       const t = V3.trilha([[o.x, o.z], ...pts], raio); let d = 0, v = o.embalo || 0; o.embalo = 0; if (this.ensaio) this.riscar(t.pts);
       return this.tarefa(dt => {
         const freio = v * v / (2 * acel) + 1, porta = t.portas.find(q => q.d > d - 0.01 && q.d - d < freio && !q.livre()), falta = (porta ? porta.d : t.tot) - d, para = porta || !embalo ? Math.sqrt(2 * acel * Math.max(0, falta)) : vel, alvo = t.em(Math.min(t.tot, d + 0.05)).ry, dif = alvo === null || fixo ? 0 : volta(alvo - o.ry);
-        v = Math.min(v + acel * dt, vel * Math.max(0, Math.cos(limite(dif, Math.PI / 2))), para); d += Math.min(v * dt, Math.max(0, falta)); const e = t.em(d);
+        v = Math.min(v + acel * dt, vel * Math.max(0, Math.cos(limite(dif, Math.PI / 2))), para, teto ? teto() : vel); d += Math.min(v * dt, Math.max(0, falta)); const e = t.em(d);
         o.x = e.x; o.z = e.z; o.ry += limite(dif * Math.min(1, dt * 9), gira * dt); if (passo) passo(Math.abs(dif) > 1.2 ? vel * 0.3 : v); if (t.tot - d > 0.004) return false; if (embalo) o.embalo = v; return true;
       });
     }
@@ -167,7 +171,7 @@ V3.modulo('cenas', V3 => {
       const d = cenas.get(nome); if (!d || V3.calmo || (!d.pronta && !o.ensaio) || (d.pode && !d.pode())) return null;
       const ja = [...rodadas].find(c => c.nome === nome); if (ja) return ja.fim; for (const c of [...rodadas]) if (c.principal) c.limpar();      // uma cena com câmera de cada vez
       const c = rodar(nome, dados, Object.assign({camera: true}, o)); let t = 0; c.principal = true;
-      c.tarefa(dt => (t += dt) > (d.limite || 150)).then(() => c.limpar(), () => {}); return c.fim;      // nenhuma cena prende a tela: se passar do limite, em segundos, ela se desfaz
+      c.tarefa(dt => !c.fica && (t += dt) > (d.limite || 150)).then(() => c.limpar(), () => {}); return c.fim;      // nenhuma cena prende a tela: se passar do limite, em segundos, ela se desfaz
     },
     parar(nome) { for (const c of [...rodadas]) if (!nome || c.nome === nome) c.limpar(); },
     tocando: nome => [...rodadas].some(c => c.nome === nome),

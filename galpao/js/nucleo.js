@@ -46,6 +46,9 @@ window.V3 = (() => {
     painel: q.has('painel'),
   };
   V3.fraco = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
+  if (!V3.fraco && !V3.cfg.passo) try {                                 // computador sem placa de vídeo dedicada: os mesmos cuidados do celular
+    const g = document.createElement('canvas').getContext('webgl2') || {}, e = g.getExtension && g.getExtension('WEBGL_debug_renderer_info'), placa = e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; V3.fraco = !g.getExtension || (/intel|swiftshader|llvmpipe|basic render|mesa|radeon\(tm\) (r\d|vega \d |graphics)/i.test(placa) && !/arc/i.test(placa)); if (g.getExtension && g.getExtension('WEBGL_lose_context')) g.getExtension('WEBGL_lose_context').loseContext();
+  } catch (e) { V3.fraco = true; }
   V3.calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
   V3.erros = [];
 
@@ -456,29 +459,32 @@ window.V3 = (() => {
 
     if (V3.cfg.regiao) enquadrar(V3.cfg.regiao, V3.cfg.angulo);
     const relogio = new THREE.Clock();
-    // Qualidade automática: se o aparelho não acompanha, a imagem fica um pouco menos nítida para continuar suave.
-    let soma = 0, n = 0, lentos = 0; const piso = V3.fraco ? 1 : 0.9;
+    // Qualidade automática: primeiro a fluidez. Se o aparelho não acompanha, a imagem perde nitidez aos poucos, depois sai o sombreado fino, e a
+    // sombra de quem anda se refaz menos vezes. Sobrando folga, a nitidez volta.
+    let l = [], soma = 0, pula = 0, bons = 0, cada = 45; const piso = V3.fraco ? 0.8 : 0.66, mudar = v => { V3.nitidez = v; ren.setPixelRatio(v); ajustar(); pula = 8; };      // cada: de quantos em quantos milissegundos a sombra se refaz
     const medirRitmo = dt => {
-      soma += dt; if (++n < 45) return;
-      const ms = soma / n * 1000; soma = n = 0; if (document.hidden) return;
-      const alvo = ms > 27 ? V3.nitidez * 0.85 : ms < 17.5 ? V3.nitidez * 1.08 : V3.nitidez, novo = Math.max(piso, Math.min(PR, alvo));
-      if (Math.abs(novo - V3.nitidez) > 0.04) { V3.nitidez = novo; ren.setPixelRatio(novo); ajustar(); }
-      else if (ms > 34 && V3.nitidez <= piso + 0.05 && V3.imagem && V3.imagem.ligada && ++lentos > 2) V3.imagem.desligar();      // nem assim: sai o sombreado fino
+      if (document.hidden) { l = []; soma = 0; return; } if (pula > 0) { pula--; return; }
+      l.push(dt); soma += dt; if (l.length < 13 && soma < 0.9) return; l.sort((a, b) => a - b); const meio = l.length > 6 ? l.slice(2, -2) : l, ms = meio.reduce((a, b) => a + b, 0) / meio.length * 1000; l = []; soma = 0;      // sem os extremos: um engasgo só não conta
+      cada = ms > 26 ? 170 : ms > 19 ? 90 : 45; bons = ms < 17.4 ? bons + 1 : 0;
+      if (ms > 20.5) {
+        if (V3.nitidez > 1.02) mudar(Math.max(1, V3.nitidez * Math.max(0.6, Math.sqrt(16 / ms)))); else if (V3.imagem && V3.imagem.ligada) { V3.imagem.desligar(); pula = 8; } else if (V3.nitidez > piso + 0.02) mudar(Math.max(piso, V3.nitidez * Math.max(0.75, Math.sqrt(16 / ms))));
+      } else if (bons > 14 && V3.nitidez < PR - 0.02) { bons = 0; mudar(Math.min(PR, V3.nitidez * 1.1)); }
     };
     // O relógio das animações: o da página ou, com ?passo na barra de endereço, só o que V3.adiantar(segundos) mandar passar. É assim que
     // as fotos e os testes chegam a qualquer momento de uma cena, sempre do mesmo jeito e sem esperar.
-    let vez = -1e9, passou = 0, adiante = 0; V3.agora = () => (V3.cfg.passo ? 0 : performance.now()) + adiante;
+    let vez = -1e9, feita = -1e9, passou = 0, adiante = 0; V3.agora = () => (V3.cfg.passo ? 0 : performance.now()) + adiante;
     const andar = dt => { passou += dt; const agora = V3.agora(); for (const f of animacoes) f(dt, passou, agora); for (const f of finais) f(dt, passou, agora); };
     const canal = new MessageChannel(), respirar = () => new Promise(ok => { canal.port1.onmessage = ok; canal.port2.postMessage(0); });
     V3.carregando = new Set();                                                    // promessas de coisas de fora do galpão (a réplica do sistema): o ensaio espera por elas
     V3.adiantar = async (seg, passo = 1 / 30) => { for (let n = Math.max(1, Math.round(seg / passo)); n > 0; n--) { while (V3.carregando.size) await Promise.all(V3.carregando); adiante += passo * 1000; andar(passo); await respirar(); } desenhar(); };
     const quadro = () => {
-      requestAnimationFrame(quadro); const bruto = relogio.getDelta(); if (!V3.cfg.rapido && !V3.travado) medirRitmo(Math.min(0.25, bruto));
-      andar(Math.min(0.05, bruto)); desenhar();
+      requestAnimationFrame(quadro); const bruto = relogio.getDelta(); if (!V3.cfg.rapido && !V3.travado) medirRitmo(bruto);
+      for (let t = Math.min(0.25, bruto), k = Math.max(1, Math.ceil(t / 0.05)), i = 0; i < k; i++) andar(t / k);      // aparelho lento: mais passos por quadro, para ninguém andar em câmera lenta
+      desenhar();
     };
     const desenhar = () => {
       const agora = V3.agora(); if (agora - vez > 180) { vez = agora; nivelar(); }
-      if (sombraSuja) { ren.shadowMap.needsUpdate = true; sombraSuja = false; }
+      if (sombraSuja && (V3.cfg.passo || agora - feita > cada)) { ren.shadowMap.needsUpdate = true; sombraSuja = false; feita = agora; }
       const longe = cam.position.distanceTo(ctl.target), perto = Math.min(14, Math.max(0.22, longe * 0.035)); if (Math.abs(perto - cam.near) > cam.near * 0.12) { cam.near = perto; cam.updateProjectionMatrix(); }
       cena.fog.near = 90 + longe * 1.35; cena.fog.far = 260 + longe * 2.6; cena.fog.color.copy(V3.FUNDO); if (V3.imagem && V3.imagem.ligada) cena.fog.color.convertLinearToSRGB();      // no quadro à parte a névoa entra com a cor já pronta
       if (V3.imagem && V3.imagem.ligada) V3.imagem.desenhar(); else ren.render(cena, cam);

@@ -26,6 +26,9 @@ V3.modulo('poses', V3 => {
     const estica = Math.max(0, Math.hypot(O.x + 0.42, O.y - 3.42, O.z - 0.06) - 0.85); return V3.pose(base, {pega: {E: Object.assign(V3.maoNoObjeto('coletor', m), {abre: 1.1})}, t: 5 + estica * 22, k: 20, cE: [10, 9], cD: [-8, 6]});
   };
 
+  // quem leva uma gaiola: o corpo inclinado e as mãos na altura do tubo de cima, com os cotovelos juntos, já antes de segurar
+  const noTubo = l => Object.assign(mao(l * 0.34, 2.84, 0.86, [-l * 0.08, 0.36, 0.93], [0, -0.93, 0.36], 0.042, 0.5, 0), {abre: 0.4, asa: 0.9}); pose('leva', 'parado', {D: noTubo(1), E: noTubo(-1)}, {luva: true, cE: [0, 0], cD: [0, 0], t: 9, k: -5, pesa: 0});
+
   // conversa, bancada e recebimento
   pose('explica', 'parado', {D: mao(0.42, 2.86, 0.86, [0.1, 0.25, 0.96], [-0.25, 0.95, -0.15], 0, 0.15, 0.05), E: mao(-0.34, 2.72, 0.8, [0.1, 0.2, 0.97], [0.3, 0.92, -0.2], 0, 0.2, 0.05)}, {k: 4});
   pose('aponta', 'parado', {D: mao(0.6, 3.1, 1.02, [0.2, 0.05, 0.98], [-0.5, -0.85, 0], 0, 0.6, 0.02)}, {k: 2});
@@ -36,28 +39,28 @@ V3.modulo('poses', V3 => {
   // ===================== gestos: várias poses em sequência, com preparação, ação e acomodação (a.gesto('bipar', {alvo})) =====================
   // Em todos, o olhar vai antes da mão. `a` é o ator da cena; `aoBip` acontece no instante do bip.
   const apertar = async (a, pose, alvo, aoBip, o) => {                 // o dedo aperta, o coletor treme de leve e a luz sai
-    const h = pose.pega.E; V3.posar(a.p, V3.pose(pose, {pega: {E: Object.assign({}, h, {p: [h.p[0], h.p[1] - 0.018, h.p[2] - 0.03], fecha: 0.8})}}), 0.07, {antes: 0, depois: 0}); await a.c.espera(0.05);
-    if (aoBip) aoBip(); const luz = a.c.bip(a, alvo, o); V3.posar(a.p, pose, 0.2, {antes: 0, depois: 0.3}); await luz;
+    const h = pose.pega.E; V3.posar(a.p, V3.pose(pose, {pega: {E: Object.assign({}, h, {p: [h.p[0], h.p[1] - 0.018, h.p[2] - 0.03], fecha: 0.8})}}), 0.05, {antes: 0, depois: 0}); await a.c.espera(0.035);
+    if (aoBip) aoBip(); const luz = a.c.bip(a, alvo, o); V3.posar(a.p, pose, 0.16, {antes: 0, depois: 0.3}); await luz;
   };
   const naPrancheta = (p, eixo) => { const q = V3.noObjeto(p, 'prancheta', 0, -0.02, -0.06); return q ? q[eixo] : 0; };
   V3.GESTOS = {
     /** Bipa um ponto: olha, leva o coletor até a mira, aperta, confere na tela dele e abaixa. anel: a gaiola que esse bip acendeu. */
     async bipar(a, {alvo, anel, aoBip} = {}) {
-      const com = !!a.naMao('prancheta'); a.mira(alvo, 0.24); await a.c.espera(0.16); const m = V3.mirar(a.p, alvo, com ? 'miraSaida' : 'mira'); await a.pose(m, 0.5, {antes: 0.5, depois: 0.55}); await a.c.espera(0.12);
-      await apertar(a, m, alvo, aoBip, {anel}); await a.c.espera(0.14); a.mira(null, 0.35); await a.pose(com ? 'saida' : 'coletor', 0.52, {antes: 0.2, depois: 0.4});
+      const com = !!a.naMao('prancheta'); a.mira(alvo, 0.18); await a.c.espera(0.07); const m = V3.mirar(a.p, alvo, com ? 'miraSaida' : 'mira'); await a.pose(m, 0.34, {antes: 0.45, depois: 0.5}); await a.c.espera(0.03);
+      await apertar(a, m, alvo, aoBip, {anel}); a.mira(null, 0.26); await a.pose(com ? 'saida' : 'coletor', 0.36, {antes: 0.15, depois: 0.4});
     },
     /** Vira a prancheta e bipa o QR da expedição, que fica atrás dela. */
     async 'bipar-prancheta'(a, {aoBip} = {}) {
       const p = a.p, vivo = {get x() { return naPrancheta(p, 'x'); }, get y() { return naPrancheta(p, 'y'); }, get z() { return naPrancheta(p, 'z'); }};
-      a.mira(vivo, 0.3); await a.c.espera(0.12); await a.pose('ergueSaida', 0.46, {antes: 0.35, depois: 0.2}); await a.pose('viraPrancheta', 0.5, {antes: 0.15, depois: 0.45}); await a.c.espera(0.1);
-      const alvo = {x: vivo.x, y: vivo.y, z: vivo.z}, m = V3.mirar(p, alvo, 'viraPrancheta'); await a.pose(m, 0.46, {antes: 0.4, depois: 0.5}); await a.c.espera(0.1); await apertar(a, m, alvo, aoBip, {anel: false}); await a.c.espera(0.22);
-      await a.pose('ergueSaida', 0.42, {antes: 0.15, depois: 0.2}); a.mira(null, 0.35); await a.pose('saida', 0.46, {antes: 0.1, depois: 0.4});
+      a.mira(vivo, 0.2); await a.c.espera(0.05); await a.pose('ergueSaida', 0.3, {antes: 0.3, depois: 0.15}); await a.pose('viraPrancheta', 0.34, {antes: 0.1, depois: 0.4}); await a.c.espera(0.04);
+      const alvo = {x: vivo.x, y: vivo.y, z: vivo.z}, m = V3.mirar(p, alvo, 'viraPrancheta'); await a.pose(m, 0.32, {antes: 0.35, depois: 0.45}); await a.c.espera(0.03); await apertar(a, m, alvo, aoBip, {anel: false}); await a.c.espera(0.06);
+      await a.pose('ergueSaida', 0.28, {antes: 0.1, depois: 0.15}); a.mira(null, 0.26); await a.pose('saida', 0.32, {antes: 0.05, depois: 0.4});
     },
     /** Quem espera o próximo bip: confere a prancheta, olha para a rua ou muda de lado, cada um no seu tempo. rua: para onde olhar ({x, y, z}). */
     async espera(a, {rua} = {}) {
-      const c = a.c, p = a.p, q = c.acaso(0, 1); if (q < 0.4) { a.mira({get x() { return naPrancheta(p, 'x'); }, get y() { return naPrancheta(p, 'y') + 0.2; }, get z() { return naPrancheta(p, 'z'); }}, 0.5); await c.espera(c.acaso(1.1, 2)); }
-      else if (q < 0.8 && rua) { a.mira(rua, 0.55); await c.espera(c.acaso(1, 1.9)); } else await a.vira(p.ry + (c.acaso(0, 1) < 0.5 ? -0.22 : 0.22), 0.9);
-      a.mira(null, 0.6); await c.espera(c.acaso(0.7, 1.8));
+      const c = a.c, p = a.p, q = c.acaso(0, 1); if (q < 0.4) { a.mira({get x() { return naPrancheta(p, 'x'); }, get y() { return naPrancheta(p, 'y') + 0.2; }, get z() { return naPrancheta(p, 'z'); }}, 0.35); await c.espera(c.acaso(0.7, 1.2)); }
+      else if (q < 0.8 && rua) { a.mira(rua, 0.4); await c.espera(c.acaso(0.6, 1.2)); } else await a.vira(p.ry + (c.acaso(0, 1) < 0.5 ? -0.22 : 0.22), 1.4);
+      a.mira(null, 0.4); await c.espera(c.acaso(0.4, 1));
     },
   };
 }, 73);
