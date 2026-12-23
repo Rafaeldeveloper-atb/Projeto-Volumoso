@@ -87,8 +87,8 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2, e continua valendo.
 12. **Quem bipa não some:** aparece na hora do clique e fica em frente à rua até fecharem a cena. Só some quem leva a gaiola, junto com ela, pelo portão da expedição.
 13. **Fluidez antes de tudo:** abrir rápido, sem engasgo, em qualquer computador. Movimento mais rápido e mais solto. Nenhuma parte do corpo ou da gaiola entra em outra coisa.
 14. **Quando animar:** stage e saída só se animam quando a rua do bip é a que está aberta no painel. Nas outras, o mapa se atualiza sem animação e, de vez em quando, por sorteio, um bip aparece animado.
-15. **Descanso:** 10 minutos sem ninguém tocar em nada, e o passeio começa sozinho, com a operação de agora. Ele vem antes das outras animações. Qualquer toque acaba com ele.
-16. **Passeio mais rápido:** a câmera gira 10 vezes mais depressa do que girava.
+15. **Modo standby:** 10 minutos parado no mapa, sem nada aberto nem acontecendo, e o passeio começa sozinho, com a operação de agora e "Modo standby" no canto de cima, à esquerda. Ele vem antes das outras animações. Mexeu o mouse, para na hora e volta ao ponto exato. Com Ver tudo, Expedição, Vagas ou outra janela aberta, não começa.
+16. **Passeio:** entra em cada setor e gira lá dentro. Nada de vista de cima, como planta, nem de volta por fora. 10 vezes mais rápido do que era.
 17. **Quem leva a gaiola** fica com o cotovelo para baixo.
 
 ## 4. A sua metade: o movimento e a câmera

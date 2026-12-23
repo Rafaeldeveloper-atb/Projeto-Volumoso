@@ -189,14 +189,33 @@ async function medidas(livre) {
   });
   chk('quem leva a gaiola fica com o cotovelo para baixo, a saída inteira', cotovelo.n > 100 && cotovelo.menor > 0.1 && cotovelo.sobe < 0.04, cotovelo); await pg.context().close();
 
-  // ---------- descanso: 10 minutos sem toque, e o passeio começa sozinho ----------
+  // ---------- o passeio: um voo baixo por dentro do galpão, que entra e gira em cada setor ----------
   pg = await g.pagina({passo: true, tam: {width: 640, height: 600}, busca: Object.assign({vista: 'B'}, LEVE)});
-  const descanso = await pg.evaluate(async () => {
-    const r = {}, giro = () => Math.atan2(V3.cam.position.x - V3.ctl.target.x, V3.cam.position.z - V3.ctl.target.z) * 180 / Math.PI; V3.cena.visible = false; await V3.adiantar(0.5, 0.05); V3.fluidez.semToque(590000); await V3.adiantar(0.2, 0.05); r.cedo = V3.descansando(); V3.fluidez.semToque(600001); await V3.adiantar(0.2, 0.05); r.comecou = V3.descansando() && document.body.classList.contains('filme');
-    await V3.adiantar(1.8, 0.05); const a = giro(); V3.fluidez.semToque(600001); await V3.adiantar(8.9, 0.05); r.meiaVolta = Math.round(giro() - a); r.lugares = new Set(); for (let i = 0; i < 46; i++) { V3.fluidez.semToque(600001); await V3.adiantar(1, 0.05); r.lugares.add(V3.cam.position.toArray().map(v => Math.round(v / 6)).join()); } r.lugares = r.lugares.size; r.segue = V3.descansando(); return r;
+  const rota = await pg.evaluate(() => {
+    const S = {recebimento: [36, -40, 48, -30], flow: [6, -40, 36, -29], esteira: [12, -28, 17, 33], ladoB: [-13, -28, 14, 25], xptB: [-13, 25, 12, 40], ladoA: [15, -28, 42, 25], xptA: [16, 25, 42, 40], ps: [-25, -40, -14, -30], veiculos: [-49, -41, -26, -30], big: [-49, -28, -26, 8], tintas: [-49, 9, -26, 29], reatribuicao: [-49, 30, -17, 40]};
+    const r = {setores: {}, alto: 0, baixo: 99, deCima: 0, fora: 0, rapida: 0, gira: 0, volta: Math.round(V3.rotaDoPasseio.volta)}, passo = 0.05, {X0, X1, Z0, Z1} = V3.CASA; let antes = null;
+    for (let t = 0; t <= V3.rotaDoPasseio.volta; t += passo) {
+      const [p, a] = V3.rotaDoPasseio.onde(t), d = Math.hypot(p[0] - a[0], p[2] - a[2]), g = Math.atan2(p[0] - a[0], p[2] - a[2]) * 180 / Math.PI; r.alto = Math.max(r.alto, p[1]); r.baixo = Math.min(r.baixo, p[1]); r.deCima = Math.max(r.deCima, Math.atan2(p[1] - a[1], d) * 180 / Math.PI); if (p[0] < X0 + 1 || p[0] > X1 - 1 || p[2] < Z0 + 1 || p[2] > Z1 - 1) r.fora++;
+      const dg = antes ? Math.abs((g - antes.g + 540) % 360 - 180) : 0; if (antes) { r.rapida = Math.max(r.rapida, Math.hypot(...p.map((v, i) => v - antes.p[i])) / passo, 0); r.gira = Math.max(r.gira, dg / passo); }
+      for (const n in S) { const [x0, z0, x1, z1] = S[n]; if (a[0] < x0 || a[0] > x1 || a[2] < z0 || a[2] > z1) continue; const s = r.setores[n] = r.setores[n] || {seg: 0, giro: 0, perto: 99}; s.seg += passo; s.giro += dg; s.perto = Math.min(s.perto, d); } antes = {p, g};
+    }
+    r.faltam = Object.keys(S).filter(n => !r.setores[n] || r.setores[n].seg < 1.8 || r.setores[n].giro < 25 || r.setores[n].perto > 14); for (const n in r.setores) r.setores[n] = Object.values(r.setores[n]).map(v => Math.round(v)).join(' '); const [p0] = V3.rotaDoPasseio.onde(0), [p1] = V3.rotaDoPasseio.onde(V3.rotaDoPasseio.volta - 1e-6); r.emenda = Math.hypot(...p0.map((v, i) => v - p1[i])); return r;
   });
-  await pg.mouse.move(300, 300); await pg.mouse.down(); await pg.mouse.up(); const acordou = await pg.evaluate(async () => { await V3.adiantar(2, 0.05); return {fim: !V3.descansando() && !document.body.classList.contains('filme'), vista: V3.vistas.atual().tipo, cartao: !document.querySelector('#info').hidden, livre: V3.ctl.enabled}; });
-  chk('10 minutos sem toque: o passeio começa sozinho, dá meia-volta no galpão em 9 segundos e não para', !descanso.cedo && descanso.comecou && descanso.meiaVolta > 160 && descanso.lugares > 24 && descanso.segue, descanso); chk('o primeiro toque só acorda: a vista volta e nada se abre', acordou.fim && acordou.vista === 'B' && !acordou.cartao && acordou.livre, acordou); await pg.context().close();
+  chk('o passeio entra e gira em cada setor: Lado A, Lado B, XPT, esteira, Flow, recebimento, PS, veículos, BIG, tintas e reatribuição', rota.faltam.length === 0, rota);
+  chk('o passeio é baixo e por dentro: nunca de cima, nunca por fora, sem trancos e sem emenda', rota.alto < 10 && rota.baixo > 4.9 && rota.deCima < 38 && rota.fora === 0 && rota.rapida < 14 && rota.gira < 45 && rota.emenda < 0.01, rota);
+
+  // ---------- modo standby: 10 minutos parado no mapa, e o passeio começa sozinho ----------
+  const descanso = await pg.evaluate(async () => {
+    const r = {}, placa = () => { const e = document.querySelector('#standby'), b = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && e.textContent === 'Modo standby' && b.left < 40 && b.top < 40; }, parado = async (ms, seg = 0.2) => { V3.fluidez.semToque(ms); await V3.adiantar(seg, 0.05); return V3.descansando(); };
+    V3.cena.visible = false; await V3.adiantar(0.5, 0.05); V3.cam.position.x += 3.21; V3.ctl.target.x += 3.21; V3.mexeram(); await V3.adiantar(0.2, 0.05); r.cedo = await parado(590000) || placa();
+    const ocioso = V3.ponte.ocioso; V3.ponte.ocioso = () => false; r.comJanela = await parado(600001); V3.ponte.ocioso = ocioso; const toca = V3.cenas.tocando; V3.cenas.tocando = n => n === 'saida' || toca(n); r.comCena = await parado(600001); V3.cenas.tocando = toca;
+    window.ANTES = [...V3.cam.position.toArray(), ...V3.ctl.target.toArray(), V3.cam.fov]; r.comecou = await parado(600001) && document.body.classList.contains('filme') && placa(); await parado(600001, 2.2); r.anda = 0; let p = V3.cam.position.clone();
+    for (let i = 0; i < 84; i++) { await parado(600001, 1); if (V3.cam.position.distanceTo(p) > 0.5) r.anda++; p.copy(V3.cam.position); } r.segue = V3.descansando(); return r;
+  });
+  await pg.mouse.move(300, 300); await pg.evaluate(() => V3.adiantar(1, 0.05)); await pg.evaluate(async () => { V3.fluidez.semToque(600001); await V3.adiantar(0.3, 0.05); }); await pg.mouse.move(302, 300); const treme = await pg.evaluate(async () => { await V3.adiantar(0.2, 0.05); return V3.descansando(); });
+  await pg.mouse.move(330, 300); const acordou = await pg.evaluate(async () => { await V3.adiantar(0.1, 0.05); const r = {naHora: !V3.descansando() && getComputedStyle(document.querySelector('#standby')).display === 'none'}; await V3.adiantar(0.6, 0.05); const c = [...V3.cam.position.toArray(), ...V3.ctl.target.toArray(), V3.cam.fov]; r.longe = Math.max(...c.map((v, i) => Math.abs(v - ANTES[i]))); return Object.assign(r, {barras: !document.body.classList.contains('filme'), cartao: !document.querySelector('#info').hidden, livre: V3.ctl.enabled}); });
+  chk('modo standby: começa sozinho com 10 minutos parado no mapa, com o aviso no canto, e não para', !descanso.cedo && descanso.comecou && descanso.anda > 80 && descanso.segue, descanso); chk('modo standby: não começa com uma janela aberta nem no meio de uma cena', !descanso.comJanela && !descanso.comCena, descanso);
+  chk('modo standby: mexeu o mouse, para na hora e volta ao ponto exato, sem abrir nada; mesa que treme não acorda', treme && acordou.naHora && acordou.longe < 0.02 && acordou.barras && !acordou.cartao && acordou.livre, [treme, acordou]); await pg.context().close();
 
   // ---------- bugs que já aconteceram e não podem voltar ----------
   pg = await g.pagina({passo: true, tam: {width: 1280, height: 720}, busca: {}}); await pg.evaluate(() => V3.adiantar(0.5));

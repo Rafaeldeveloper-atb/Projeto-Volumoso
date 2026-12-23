@@ -97,7 +97,10 @@ let acordado = 0, tocado = 0, ultimo = 0, camera = '', mexeuCamera = -1e9, menor
 const escala = {mexendo: 1, parado: 1};
 /** Alguma coisa vai se mexer: o galpão corre a 60 quadros por segundo pelos próximos segundos. */
 F.acordar = (seg = 1.2) => { acordado = Math.max(acordado, performance.now() + seg * 1000); };
-const tocou = () => { tocado = performance.now(); F.acordar(1.5); }, tocouFora = () => { tocado = performance.now(); };
+let ratoX = null, ratoY = 0;
+/** O mouse só conta quando anda de verdade: a mesa que treme, ou a tela que muda debaixo dele, não acorda ninguém. */
+const mexeuMesmo = e => { if (!e || e.type !== 'pointermove' || e.pointerType !== 'mouse') return true; if (ratoX !== null && Math.hypot(e.screenX - ratoX, e.screenY - ratoY) < 4) return false; ratoX = e.screenX; ratoY = e.screenY; return true; };
+const tocou = e => { if (!mexeuMesmo(e)) return; tocado = performance.now(); F.acordar(1.5); }, tocouFora = e => { if (mexeuMesmo(e)) tocado = performance.now(); };
 /** Há quantos milissegundos ninguém toca em nada, nem aqui nem no painel. Com um número, faz de conta que é esse (para os testes). */
 F.semToque = ms => { if (ms !== undefined) tocado = performance.now() - ms; return performance.now() - tocado; };
 const emCena = () => !!(V3.cenas && V3.cenas.ocupado && V3.cenas.ocupado()) || !!(V3.voando && V3.voando()) || !!(V3.andandoPorDentro && V3.andandoPorDentro());

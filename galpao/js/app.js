@@ -93,25 +93,38 @@ function tela(V3) {
   const comCena = () => V3.cenas.tocando('stage') || V3.cenas.tocando('saida');
   const emCena = nome => { const fim = !pe && !passeio && V3.cenas.tocar(nome, {fica: true}); if (!fim) return false; V3.replica.cena(true); fecharInfo(); marcarVista(null); fim.then(() => { V3.replica.cena(comCena()); if (V3.vistas.atual().tipo === 'cena' && !V3.naMao() && !comCena()) irPara('geral'); }); return true; };      // acabou: volta para a visão geral, se ninguém pegou a câmera
   const fecharCena = () => { V3.cenas.parar('stage'); V3.cenas.parar('saida'); }; $('#bFechar').addEventListener('click', fecharCena);
-  // passeio: o vídeo do processo (cenas/passeio.js) ou, enquanto ele não está pronto, uma volta pelas vistas, girando devagar em cada uma
-  const ROTEIRO = ['giro', 'planta', 'flow', 'big', 'B', 'esteira', 'A', 'geral'];      // giro: meia-volta em torno do galpão inteiro
+  // passeio: o vídeo do processo (cenas/passeio.js) ou, enquanto ele não está pronto, um voo baixo e sem parar por dentro do galpão. A câmera entra
+  // em cada setor e gira lá dentro, sempre pouco acima das gaiolas. Nada de vista de cima nem de volta por fora.
+  // Cada linha: setor, segundos até a linha seguinte, para onde ela olha (x e z), a distância, a inclinação e de que lado ela está, em graus
+  // (0 = da frente do galpão, 90 = da direita, -90 = da esquerda). A última linha emenda na primeira.
+  const ROTA = [
+    ['recebimento', 3.2, 41.5, -34, 14, 32, -62], ['recebimento', 2.4, 42, -35, 10, 30, 5],
+    ['flow', 2.2, 30, -35.5, 12, 30, 35], ['flow', 2.6, 16, -33.5, 10.5, 30, 48], ['flow', 2.4, 13.5, -33, 9, 29, -20],
+    ['esteira', 2.6, 14.4, -22, 10, 29, -80], ['esteira', 2.6, 14.4, -4, 10, 28, -125], ['esteira', 2.6, 14.4, 14, 10, 28, -105], ['esteira', 2.8, 14.4, 31, 11, 30, -45], ['esteira', 2.2, 13, 34, 9.5, 30, 25],
+    ['xptB', 2.4, -2, 33, 11, 31, 40], ['B', 2.6, -7, 20, 11.5, 30, 28], ['B', 2.6, 2, 7, 10, 28, -22], ['B', 2.6, -4, -7, 10, 28, -68], ['B', 2.6, -3, -21, 11, 30, -25],
+    ['ps', 2.4, -18.5, -35, 10.5, 31, -6], ['ps', 2.6, -21, -35.5, 10, 31, 46], ['veiculos', 2.8, -36, -35, 15, 31, 62],
+    ['big', 3, -36, -21, 11, 30, 118], ['big', 3, -39, -8, 9.5, 28, 80], ['big', 2.8, -37, 3, 10, 29, 130],
+    ['tintas', 2.8, -37, 14, 10, 29, 95], ['tintas', 2.6, -39, 23, 9, 28, 40],
+    ['reatribuicao', 2.6, -38, 34, 10, 30, -15], ['reatribuicao', 2.4, -28, 35, 9.5, 30, 28],
+    ['xptB', 2.8, -4, 34.5, 10.5, 30, 20], ['goleiro', 2.6, 16, 34.5, 10.5, 30, 0], ['xptA', 2.6, 31, 34, 11, 30, -35],
+    ['A', 2.6, 36, 20, 11.5, 30, -28], ['A', 2.6, 27, 7, 10, 28, 22], ['A', 2.6, 33, -7, 10, 28, 68], ['A', 2.8, 32, -21, 11, 30, 20]];
+  const NR = ROTA.length, HORA = [0]; for (const l of ROTA) HORA.push(HORA[HORA.length - 1] + l[1]); const VOLTA = HORA[NR], CHEGA = 2200;      // CHEGA: milissegundos do voo até a primeira linha
+  /** Onde a câmera está, e para onde olha, t segundos depois de começar: uma curva só, que passa por todas as linhas sem parar em nenhuma. */
+  function naRota(t) {
+    t = ((t % VOLTA) + VOLTA) % VOLTA; let i = 0; while (HORA[i + 1] <= t) i++; const w = ROTA[i][1], u = calmo ? 0 : (t - HORA[i]) / w, l = n => ROTA[(i + n + NR) % NR], a = l(-1), b = l(0), c = l(1), d = l(2), u2 = u * u, u3 = u2 * u;
+    const [x, z, longe, el, giro] = [2, 3, 4, 5, 6].map(k => { const m0 = (c[k] - a[k]) / (a[1] + w) * w, m1 = (d[k] - b[k]) / (w + c[1]) * w; return (2 * u3 - 3 * u2 + 1) * b[k] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * c[k] + (u3 - u2) * m1; });
+    const e = el * Math.PI / 180, g = giro * Math.PI / 180; return [[x + longe * Math.cos(e) * Math.sin(g), 1.2 + longe * Math.sin(e), z + longe * Math.cos(e) * Math.cos(g)], [x, 1.2, z], b[0]];
+  }
+  /** Para os testes: o passeio inteiro, sem precisar esperar por ele. */
+  V3.rotaDoPasseio = {volta: VOLTA, onde: naRota};
   function comecarPasseio() {
-    sairDeDentro(); fecharInfo(); marcarVista('passeio'); const video = V3.cenas.tocar('passeio'); if (video) { video.then(ate => { if (vista !== 'passeio') return; if (ate) irPara('geral'); else marcarVista(null); }); return; }
-    passeio = {i: 0, t: V3.agora()}; volta(VOA);
+    sairDeDentro(); if (!descanso) fecharInfo(); marcarVista('passeio'); const video = V3.cenas.tocar('passeio'); if (video) { video.then(ate => { if (vista !== 'passeio') return; if (ate) irPara('geral'); else marcarVista(null); }); return; }
+    const [p, a] = naRota(0); passeio = {t: V3.agora() + CHEGA}; voar(p, a, CHEGA);
   }
-  // A câmera não para: dá meia-volta em torno do galpão e, em cada lugar, passa de um lado para o outro, a uns 20 graus por segundo.
-  const VOA = 1800, FICA = 4200, MEIA = 9000, VARRE = 58 * Math.PI / 180, duracao = () => (ROTEIRO[passeio.i] === 'giro' ? MEIA : FICA);      // milissegundos de cada voo, de cada lugar e da meia-volta; VARRE: quanto ela gira em cada lugar
-  /** Onde a câmera está neste ponto do roteiro: k de 0 a 1. */
-  function noPasseio(k) {
-    const nome = ROTEIRO[passeio.i], e = calmo ? 0.5 : k * k * (3 - 2 * k); if (nome === 'giro') { const l = V3.vistas.lugar({tudo: () => 36, giro: (e - 0.5) * Math.PI * 0.96, fov: 30}); return [l.p, l.a, l.fov]; }
-    const {p, a, fov} = V3.vistas.lugar({tipo: nome}), g = nome === 'planta' ? 0 : (e - 0.5) * VARRE * (passeio.i % 2 ? 1 : -1), c = Math.cos(g), s = Math.sin(g), x = p[0] - a[0], z = p[2] - a[2]; return [[a[0] + x * c + z * s, p[1], a[2] + z * c - x * s], a, fov];
-  }
-  function volta(ms) { const [p, a, fov] = noPasseio(0); passeio.voo = ms; voar(p, a, ms, fov); }
   function parar() { V3.cenas.parar('passeio'); V3.cenas.soltarCamera(); if (passeio) { passeio = null; ctl.autoRotate = false; } }
   V3.pararPasseio = parar;
   function passoPasseio(agora) {
-    if (!passeio || V3.voando()) return; const k = (agora - passeio.t - passeio.voo) / duracao(), [p, a] = noPasseio(M3.clamp(k, 0, 1)); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);
-    if (k < 1) return; passeio.i = (passeio.i + 1) % ROTEIRO.length; passeio.t = agora; volta(VOA);
+    if (!passeio || V3.voando()) return; const t = Math.max(0, (agora - passeio.t) / 1000), [p, a] = naRota(t + 0.6 * (Math.exp(-t / 0.6) - 1)); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);      // sai parada e pega velocidade em menos de um segundo
   }
 
   // ===================== por dentro: andar no galpão a pé =====================
@@ -177,22 +190,26 @@ function tela(V3) {
     passoPasseio(agora);
     if (T && pedir !== null) { T.ir(pedir); pedir = null; if (sel && sel.gaiolas) mostrarRua(sel); }
     if (T && !V3.cfg.painel && (T.mudou || agora - ult > 480)) { ult = agora; desenharTempo(); }
-    const g = V3.cfg.painel ? null : sobre || (sel && sel.rota ? sel : null); etiquetar(g && GA && GA.lista[g.i] === g ? g : null);
+    const g = V3.cfg.painel || descanso ? null : sobre || (sel && sel.rota ? sel : null); etiquetar(g && GA && GA.lista[g.i] === g ? g : null);
     if (dica) { const d = dicaDe, h = M3.clamp(cam.position.distanceTo(d) * 0.026, 0.62, 3.2); dica.position.set(d.x, d.y + GA.CH + 0.4 + h / 2, d.z); dica.scale.set(h * dica.userData.r, h, 1); }
     if (sel && sel.rota && caixaSel.visible) { const q = 1 + 0.035 * Math.sin(agora / 230); caixaSel.position.set(sel.x, sel.y + GA.CH / 2 + 0.06, sel.z); caixaSel.rotation.y = sel.ry; caixaSel.scale.set(V3.GAIOLA.w * 1.09 * q, GA.CH * 1.03, V3.GAIOLA.d * 1.13 * q); anelSel.position.set(sel.x, 0.045, sel.z); anelSel.scale.setScalar(q); }
     if (mouseMudou && !baixo && !voando) { mouseMudou = false; const o = alvo(); sobre = o && o.rota ? o : null; cv.style.cursor = o ? 'pointer' : pe ? 'crosshair' : ''; }
   });
 
-  // ===================== descanso: 10 minutos sem ninguém tocar em nada =====================
-  // O passeio começa sozinho e dá a volta no galpão, com a operação de agora, sem parar. Qualquer toque, no galpão ou no painel, acaba com ele, e a
-  // câmera volta para onde a pessoa estava. Esse primeiro toque só acorda: não abre nem arrasta nada.
-  const DESCANSO = 600000; let descanso = null;
+  // ===================== modo standby: 10 minutos sem ninguém tocar em nada =====================
+  // Só com a pessoa no mapa e nada acontecendo: nem Ver tudo, Expedição ou Vagas, nem outra janela, nem cena, nem andando por dentro. O passeio começa
+  // sozinho, com "Modo standby" escrito no canto de cima, à esquerda. Mexeu o mouse, tocou ou digitou: para na hora, e a tela volta ao ponto exato
+  // onde a pessoa estava. Esse primeiro toque só acorda: não abre nem arrasta nada.
+  const STANDBY = 600000, VOLTA_EM = 450; let descanso = null;
   V3.descansando = () => !!descanso;
   V3.animar(() => {
-    const parado = V3.fluidez.semToque();
-    if (!descanso) { if (parado < DESCANSO || pe || passeio || V3.fluidez.coberto || V3.cfg.cena || V3.cenas.tocando('abertura')) return; const v = V3.vistas.atual(); fecharCena(); descanso = {volta: v && ['geral', 'planta', 'lado', 'xpt', 'rua', 'pontos', 'B', 'A', 'esteira', 'flow', 'big'].includes(v.tipo) ? v : {tipo: 'geral'}}; document.body.classList.add('filme'); V3.ponte.filme(true); comecarPasseio(); return; }
-    if (parado > 1500 && !V3.fluidez.coberto) { if (!passeio && !V3.cenas.tocando('passeio')) comecarPasseio(); return; }      // acabou uma volta: começa outra
-    const {volta} = descanso; descanso = null; baixo = null; parar(); document.body.classList.remove('filme'); V3.ponte.filme(false); marcarVista(NOMES.includes(volta.tipo) ? volta.tipo : null); ctl.enabled = false; V3.vistas.ir(volta, {ms: 1200}).then(() => { ctl.enabled = !pe; });
+    const parado = V3.fluidez.semToque(), soMapa = !V3.fluidez.coberto && V3.ponte.ocioso();
+    if (!descanso) {
+      if (parado < STANDBY || !soMapa || pe || passeio || comCena() || V3.cfg.cena || V3.cenas.tocando('abertura') || V3.cenas.tocando('passeio')) return;
+      const b = botoes.find(b => b.getAttribute('aria-pressed') === 'true'); descanso = {camera: V3.vistas.guardar(), botao: b ? b.dataset.v : null}; document.body.classList.add('filme'); V3.ponte.filme(true); comecarPasseio(); return;
+    }
+    if (parado > 1500 && soMapa) { if (!passeio && !V3.cenas.tocando('passeio')) comecarPasseio(); return; }      // acabou uma volta: começa outra
+    const {camera, botao} = descanso; descanso = null; baixo = null; parar(); document.body.classList.remove('filme'); V3.ponte.filme(false); marcarVista(botao); ctl.enabled = false; V3.vistas.voltar(camera, VOLTA_EM).then(() => { ctl.enabled = !pe; });
   }, true);
 
   // ===================== partida: a planta como no desenho, que ganha profundidade =====================

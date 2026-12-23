@@ -34,10 +34,10 @@ Se alguma parte já está pronta na sua cópia, **não refaça**: compare com es
 | `galpao/js/gaiolas.js` | `desenhar(g)` com `mexeu`, `sujar`, `soltarSombra` e `parar`. Nada de `needsUpdate = true` em todas as peças a cada quadro |
 | `galpao/js/imagem.js` | A versão do `frente-b` inteira. `I.desligar` não existe mais |
 | `galpao/js/pessoas.js` | `V3.vivo`, `desviarPe`, `livreAFrente` e a sua linha de `V3.figurante`. `asa` (o cotovelo levantado) saiu, aqui e em `galpao/cenas/poses.js` e `saida.js` |
-| `galpao/js/app.js` | O passeio e o descanso (`ROTEIRO`, `noPasseio`, `DESCANSO`), `V3.fluidez.aoPerder` e `comCena` |
-| `galpao/js/camera.js` | `mexeu = false` em `V3.filmar`, e `V3.livre()` com a tela inteira durante o passeio |
-| `galpao/js/ponte.js` | Sem o `caiu('placa')` na hora em que a placa solta: quem chama é o `fluidez.js`, só se ela não voltar em 2 segundos |
-| `js/painel/mapa4d.js` | `VOLTAS` com quatro tempos, `dormiu`, `voltar`, `filme(on)` e a primeira linha de `livre()` |
+| `galpao/js/app.js` | O passeio (`ROTA`, `naRota`), o modo standby (`STANDBY`), `V3.fluidez.aoPerder` e `comCena` |
+| `galpao/js/camera.js` | `mexeu = false` em `V3.filmar`, `V3.vistas.guardar` e `voltar`, e `V3.livre()` com a tela inteira durante o standby |
+| `galpao/js/ponte.js` | `ocioso`. Sem o `caiu('placa')` na hora em que a placa solta: quem chama é o `fluidez.js`, só se ela não voltar em 2 segundos |
+| `js/painel/mapa4d.js` | `VOLTAS` com quatro tempos, `dormiu`, `voltar`, `ocioso()`, `filme(on)` e a primeira linha de `livre()` |
 | `css/painel.css` | As duas linhas de `.m4d-filme` |
 | `galpao/cenas/motor.js` | As suas mudanças, mais `V3.cenas.ocupado` |
 | `galpao/index.html` | `js/fluidez.js` logo depois de `js/nucleo.js` |
@@ -56,7 +56,8 @@ Se alguma parte já está pronta na sua cópia, **não refaça**: compare com es
 | Os pedestres | `galpao/cenas/pedestres.js` | Rodam sozinhos | Param para a gaiola passar |
 | A câmera | `galpao/js/camera.js` | `V3.vistas.ir(v)` | Bip de outra pessoa **nunca** move a câmera do gestor. A vista cabe na parte que o painel deixa livre |
 | A ficha da rua | Modelo em `galpao/replica/abrir.js` (o CSS que esconde o resto) e `galpao/replica/planilha.js` (`acende`) | É a própria ficha de `js/painel/lateral.js`. Leve o mesmo corte para o painel: placa, quadradinhos com as rotas, sombra da rua | O quadradinho que mudou dá um pulo e acende em amarelo assim que o bip chega. O painel não espera o gesto |
-| O passeio e o descanso | `galpao/js/app.js` (`ROTEIRO`, `noPasseio`, `DESCANSO`). Quando `galpao/cenas/passeio.js` estiver pronto, é ele que toca | Começa sozinho com 10 minutos sem toque, no painel ou no galpão. Avisa com `V3.ponte.filme(true)` e, no fim, `false`: é aí que o painel esconde e devolve as barras dele | Meia-volta de quase 180 graus no galpão inteiro em 9 s, depois cada lugar em 4 s, a câmera sempre girando a uns 20 graus por segundo. Qualquer toque acaba com ele e volta para onde a pessoa estava, sem abrir nada |
+| O passeio | `galpao/js/app.js` (`ROTA`, `naRota`). Quando `galpao/cenas/passeio.js` estiver pronto, é ele que toca | Botão Passeio e modo standby | Um voo baixo e sem parar, por dentro do galpão. A câmera **entra em cada setor e gira lá dentro**: recebimento, Flow, esteira, Lado B, PS, veículos, BIG, tintas e pneus, reatribuição, XPT e Lado A. Nunca de cima, como planta, e nunca em volta por fora. A volta inteira leva 84 s |
+| O modo standby | `galpao/js/app.js` (`STANDBY`), `V3.vistas.guardar` e `voltar` em `galpao/js/camera.js`, `MAPA4D.ocioso` e `MAPA4D.filme` em `js/painel/mapa4d.js` | Começa sozinho com 10 minutos parado **no mapa, sem nada aberto nem acontecendo**. Com Ver tudo, Expedição, Vagas ou qualquer janela aberta, não começa | "Modo standby" aparece no canto de cima, à esquerda, e as barras somem. Mexeu o mouse, tocou ou digitou: para na hora e volta ao ponto exato onde a pessoa estava. Esse primeiro toque só acorda |
 | A placa de vídeo que solta a página | `galpao/js/fluidez.js` (`F.cuidar`, `F.conferir`) | Funciona sozinha: tudo se refaz no lugar, com a cena no mesmo ponto. Só chama a planta se em 2 segundos a placa não voltar | Trocar de aplicativo e voltar não muda nada na tela |
 | O motor das cenas | `galpao/cenas/motor.js` | O guia está no começo do arquivo | Toda cena para em qualquer ponto e devolve tudo |
 | A fluidez | `galpao/js/fluidez.js` | Funciona sozinha. Parte 5 | `Shift + M` mostra LISO |
@@ -71,7 +72,7 @@ Os tempos de verdade, medidos: da presença ao bip do stage, 0,5 s sem voo de c�
 |---|---|
 | A rua do bip é a que está **aberta** no painel (ou a rota aberta é a daquela gaiola) | Anima, na hora, o stage ou a saída |
 | Qualquer outra rua | O mapa se atualiza sem animação. Só de vez em quando, por sorteio, um desses bips aparece animado: 1 em cada 12, e nunca dois em menos de 3 minutos |
-| Ninguém toca em nada há **10 minutos** | O passeio começa sozinho, com a operação de agora. Ele vem antes de tudo: durante o passeio vale o sorteio da linha de cima |
+| Ninguém toca em nada há **10 minutos**, só com o mapa na tela | Modo standby: o passeio começa sozinho, com a operação de agora. Ele vem antes de tudo: durante o passeio vale o sorteio da linha de cima |
 
 O sorteio é sempre em cima de um **bip de verdade**. Sem bip, nenhuma gaiola se mexe.
 
@@ -143,7 +144,7 @@ Cuidados que a receita já toma: a abertura e o passeio são cenas com câmera e
 3. Diretor, até a lista dar OK em tudo.
 4. Ficha da direita (A5) com o corte da parte 3.
 5. A rua, a gaiola ou a rota escolhida no painel fica **destacada no 4D** (A3 e A4). Hoje a câmera vai até lá, mas nada acende. Em `galpao/js/app.js` já existem o contorno amarelo da gaiola e o tapete da rua (`caixaSel`, `anelSel`, `ruaSel`): são da página do galpão e podem servir ao painel.
-6. O passeio no painel já começa sozinho e já esconde as barras (`MAPA4D.filme`). Se você tem um passeio seu (`galpao/cenas/passeio.js`), ele entra no lugar deste sozinho: use as velocidades da parte 3 e deixe o descanso de 10 minutos como está.
+6. O modo standby já funciona no painel. Se você tem um passeio seu (`galpao/cenas/passeio.js`), ele entra no lugar deste sozinho: só pode ficar se também entrar em cada setor e girar lá dentro, sem vista de cima e sem volta por fora. O standby fica como está.
 7. Abertura e o que mais já estiver na sua cópia, passando pelas regras da parte 5.
 8. Conferir em quatro tamanhos de tela, com o painel da direita aberto e fechado.
 9. Coletor e celular: rodar os testes deles. Nada muda neles.

@@ -87,7 +87,8 @@ h1{margin:0;font:800 28px/1.05 var(--cond)}
 .carga.erro p{color:var(--yel);opacity:1}.carga.erro .bar{display:none}
 .falhas{position:fixed;left:16px;bottom:170px;margin:0;padding:8px 12px;border-radius:10px;background:#B3261E;color:#fff;font-size:14px;max-width:calc(100% - 32px)}
 .topo,.baixo{transition:opacity .45s,visibility .45s}
-.filme .topo,.filme .baixo,.filme .aviso{opacity:0;visibility:hidden;pointer-events:none}
+.filme .topo,.filme .baixo,.filme .aviso,.filme .info{opacity:0;visibility:hidden;pointer-events:none}
+.standby{display:none;margin:0;position:fixed;left:18px;top:18px;font-size:22px;padding:10px 15px 14px;pointer-events:none}.filme .standby{display:inline-flex}
 .filme .legenda{bottom:28px}
 .comtela .topo,.comtela .baixo,.comtela .aviso{opacity:0;visibility:hidden;pointer-events:none}
 .fechar{display:none;position:fixed;left:16px;top:16px;min-height:48px;padding:0 22px;border:0;border-radius:14px;background:#fff;color:var(--navy);font:800 20px/1 var(--cond);box-shadow:0 10px 30px rgba(5,7,30,.35);cursor:pointer}

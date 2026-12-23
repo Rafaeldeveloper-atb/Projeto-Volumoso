@@ -21,6 +21,7 @@ V3.ponte = (() => {
     /** Para onde olhar: uma vista de V3.vistas ou {tipo: 'gaiolas', ids}. */
     ver(v, o) { const p = v.tipo === 'gaiolas' && V3.dia.onde(v.ids); return V3.vistas.ir(!p ? v : p.length ? {tipo: 'pontos', pontos: p} : {tipo: 'geral'}, o); },
     livre: () => (painel ? painel.livre() : null),                     // a parte da tela que o painel não cobre
+    ocioso: () => !(painel && painel.ocioso) || painel.ocioso(),       // só o mapa na tela, sem nenhuma janela aberta: o modo standby pode começar
   };
 })();
 if (V3.cfg.painel) V3.modulo('ponte', V3 => {

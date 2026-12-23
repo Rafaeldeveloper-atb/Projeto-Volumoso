@@ -99,6 +99,9 @@ V3.modulo('vistas', V3 => {
     parar() { const abre = V3.cenas.tocando('abertura'); V3.pararPasseio(); soltar(); if (abre) { V3.cenas.parar('abertura'); V3.vistas.ir({tipo: 'geral'}, {ja: true}); } },
     atual: () => atual,
     lugar,
+    /** O ponto exato onde a câmera está agora, e a volta para ele. */
+    guardar: () => ({p: cam.position.toArray(), a: ctl.target.toArray(), fov: V3.lente, vista: atual, naMao: mexeu}),
+    voltar(g, ms) { chegar(false); atual = g.vista; mexeu = g.naMao; voar(g.p, g.a, ms, g.fov); return new Promise(ok => { pedido = ok; if (!voo) chegar(true); }); },
   };
   /** A câmera de uma cena. false: quem está olhando anda por dentro e fica com a dele. */
   V3.filmar = (p, a, seg, fov) => { if (V3.andandoPorDentro()) return false; chegar(false); atual = {tipo: 'cena'}; mexeu = false; const l = lugar({p, a}); voar(l.p, l.a, seg * 1000, fov); return true; };
