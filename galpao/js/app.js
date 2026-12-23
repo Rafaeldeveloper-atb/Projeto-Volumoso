@@ -93,27 +93,28 @@ function tela(V3) {
   const comCena = () => V3.cenas.tocando('stage') || V3.cenas.tocando('saida');
   const emCena = nome => { const fim = !pe && !passeio && V3.cenas.tocar(nome, {fica: true}); if (!fim) return false; V3.replica.cena(true); fecharInfo(); marcarVista(null); fim.then(() => { V3.replica.cena(comCena()); if (V3.vistas.atual().tipo === 'cena' && !V3.naMao() && !comCena()) irPara('geral'); }); return true; };      // acabou: volta para a visão geral, se ninguém pegou a câmera
   const fecharCena = () => { V3.cenas.parar('stage'); V3.cenas.parar('saida'); }; $('#bFechar').addEventListener('click', fecharCena);
-  // passeio: o vídeo do processo (cenas/passeio.js) ou, enquanto ele não está pronto, um voo baixo e sem parar por dentro do galpão. A câmera entra
-  // em cada setor e gira lá dentro, sempre pouco acima das gaiolas. Nada de vista de cima nem de volta por fora.
+  // passeio: o vídeo do processo (cenas/passeio.js) ou, enquanto ele não está pronto, um voo baixo por dentro do galpão, numa volta só e rápida. A câmera
+  // entra em cada setor, gira devagar lá dentro e dispara para o próximo: pico de velocidade no meio do caminho, freada na chegada. Nada de vista de
+  // cima nem de volta por fora. Começa pelas ruas; pelo recebimento, PS, veículos e reatribuição ela só passa, no embalo.
   // Cada linha: setor, segundos até a linha seguinte, para onde ela olha (x e z), a distância, a inclinação e de que lado ela está, em graus
-  // (0 = da frente do galpão, 90 = da direita, -90 = da esquerda). A última linha emenda na primeira.
-  const ROTA = [
-    ['recebimento', 3.2, 41.5, -34, 14, 32, -62], ['recebimento', 2.4, 42, -35, 10, 30, 5],
-    ['flow', 2.2, 30, -35.5, 12, 30, 35], ['flow', 2.6, 16, -33.5, 10.5, 30, 48], ['flow', 2.4, 13.5, -33, 9, 29, -20],
-    ['esteira', 2.6, 14.4, -22, 10, 29, -80], ['esteira', 2.6, 14.4, -4, 10, 28, -125], ['esteira', 2.6, 14.4, 14, 10, 28, -105], ['esteira', 2.8, 14.4, 31, 11, 30, -45], ['esteira', 2.2, 13, 34, 9.5, 30, 25],
-    ['xptB', 2.4, -2, 33, 11, 31, 40], ['B', 2.6, -7, 20, 11.5, 30, 28], ['B', 2.6, 2, 7, 10, 28, -22], ['B', 2.6, -4, -7, 10, 28, -68], ['B', 2.6, -3, -21, 11, 30, -25],
-    ['ps', 2.4, -18.5, -35, 10.5, 31, -6], ['ps', 2.6, -21, -35.5, 10, 31, 46], ['veiculos', 2.8, -36, -35, 15, 31, 62],
-    ['big', 3, -36, -21, 11, 30, 118], ['big', 3, -39, -8, 9.5, 28, 80], ['big', 2.8, -37, 3, 10, 29, 130],
-    ['tintas', 2.8, -37, 14, 10, 29, 95], ['tintas', 2.6, -39, 23, 9, 28, 40],
-    ['reatribuicao', 2.6, -38, 34, 10, 30, -15], ['reatribuicao', 2.4, -28, 35, 9.5, 30, 28],
-    ['xptB', 2.8, -4, 34.5, 10.5, 30, 20], ['goleiro', 2.6, 16, 34.5, 10.5, 30, 0], ['xptA', 2.6, 31, 34, 11, 30, -35],
-    ['A', 2.6, 36, 20, 11.5, 30, -28], ['A', 2.6, 27, 7, 10, 28, 22], ['A', 2.6, 33, -7, 10, 28, 68], ['A', 2.8, 32, -21, 11, 30, 20]];
-  const NR = ROTA.length, HORA = [0]; for (const l of ROTA) HORA.push(HORA[HORA.length - 1] + l[1]); const VOLTA = HORA[NR], CHEGA = 2200;      // CHEGA: milissegundos do voo até a primeira linha
-  /** Onde a câmera está, e para onde olha, t segundos depois de começar: uma curva só, que passa por todas as linhas sem parar em nenhuma. */
+  // (0 = da frente do galpão, 90 = da direita, -90 = da esquerda). CALMA: ela passa devagar até a linha seguinte. A última linha emenda na primeira.
+  const CALMA = 1.6, ROTA = [
+    ['B', CALMA, 2, 19, 11.5, 30, -30], ['B', 0.9, -1, 13.5, 10.5, 29, -8], ['B', CALMA, -3, -8, 10, 28, 14], ['B', 0.9, -4, -13.5, 10, 28, 36],
+    ['ps', 0.75, -25, -34.5, 13.5, 31, 52],                            // PS e entrada de veículos: só de passagem
+    ['big', CALMA, -36, -20, 11, 30, 78], ['big', 0.9, -38.5, -13, 9.8, 28, 100], ['tintas', CALMA, -37, 13, 10.5, 29, 88], ['tintas', 0.75, -38.5, 19, 9.5, 28, 62],
+    ['reatribuicao', 0.95, -31, 32.5, 10.5, 30, 36],                   // só de passagem
+    ['xpt', CALMA, 4, 32.5, 11, 30, 14], ['xpt', 0.9, 12.5, 32.5, 10.3, 30, -10], ['A', CALMA, 29, 17, 11.5, 30, -34], ['A', 0.9, 31, 12, 10.5, 29, -56], ['A', CALMA, 33, -9, 10, 28, -30], ['A', 0.8, 32, -14.5, 10, 28, -8],
+    ['recebimento', 0.75, 37, -32, 14, 34, 2],                         // só de passagem, por cima
+    ['flow', CALMA, 17, -33, 11.5, 31, -12], ['flow', 0.9, 14, -32, 10, 30, -34], ['esteira', CALMA, 14.4, -11, 10.5, 28, -60], ['esteira', 1.1, 14.4, -3, 10, 28, -84]];
+  const NR = ROTA.length, HORA = [0]; for (const l of ROTA) HORA.push(HORA[HORA.length - 1] + l[1]); const VOLTA = HORA[NR], CHEGA = 1500, linha = i => ROTA[(i + NR) % NR];      // CHEGA: milissegundos do voo até a primeira linha
+  /** A velocidade ao passar por uma linha: a da parte calma encostada nela; nas de passagem, a do embalo. */
+  function pressa(i, k) { const a = linha(i - 1), b = linha(i), c = linha(i + 1); return a[1] === CALMA ? (b[k] - a[k]) / CALMA : b[1] === CALMA ? (c[k] - b[k]) / CALMA : (c[k] - a[k]) / (a[1] + b[1]) * 1.6; }
+  /** Onde a câmera está, e para onde olha, t segundos depois de começar. Nas partes calmas ela desliza; entre elas acelera, chega ao pico e freia, sem tranco. */
   function naRota(t) {
-    t = ((t % VOLTA) + VOLTA) % VOLTA; let i = 0; while (HORA[i + 1] <= t) i++; const w = ROTA[i][1], u = calmo ? 0 : (t - HORA[i]) / w, l = n => ROTA[(i + n + NR) % NR], a = l(-1), b = l(0), c = l(1), d = l(2), u2 = u * u, u3 = u2 * u;
-    const [x, z, longe, el, giro] = [2, 3, 4, 5, 6].map(k => { const m0 = (c[k] - a[k]) / (a[1] + w) * w, m1 = (d[k] - b[k]) / (w + c[1]) * w; return (2 * u3 - 3 * u2 + 1) * b[k] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * c[k] + (u3 - u2) * m1; });
-    const e = el * Math.PI / 180, g = giro * Math.PI / 180; return [[x + longe * Math.cos(e) * Math.sin(g), 1.2 + longe * Math.sin(e), z + longe * Math.cos(e) * Math.cos(g)], [x, 1.2, z], b[0]];
+    if (calmo) { const l = HORA.slice(0, NR).filter((_, i) => ROTA[i][1] === CALMA); t = l[Math.floor(Math.max(0, t) / 5) % l.length]; }      // quem pede pouco movimento no aparelho: uma vista parada de cada setor, 5 segundos em cada
+    t = ((t % VOLTA) + VOLTA) % VOLTA; let i = 0; while (HORA[i + 1] <= t) i++; const b = linha(i), c = linha(i + 1), w = b[1], u = (t - HORA[i]) / w, solta = u => u * (1 - u * u * (6 - 8 * u + 3 * u * u)), e = u * u * u * (10 - 15 * u + 6 * u * u);
+    const [x, z, longe, el, giro] = [2, 3, 4, 5, 6].map(k => (w === CALMA ? b[k] + (c[k] - b[k]) * u : b[k] + (c[k] - b[k]) * e + pressa(i, k) * w * solta(u) - pressa(i + 1, k) * w * solta(1 - u)));
+    const q = el * Math.PI / 180, g = giro * Math.PI / 180; return [[x + longe * Math.cos(q) * Math.sin(g), 1.2 + longe * Math.sin(q), z + longe * Math.cos(q) * Math.cos(g)], [x, 1.2, z], b[0]];
   }
   /** Para os testes: o passeio inteiro, sem precisar esperar por ele. */
   V3.rotaDoPasseio = {volta: VOLTA, onde: naRota};
@@ -124,7 +125,7 @@ function tela(V3) {
   function parar() { V3.cenas.parar('passeio'); V3.cenas.soltarCamera(); if (passeio) { passeio = null; ctl.autoRotate = false; } }
   V3.pararPasseio = parar;
   function passoPasseio(agora) {
-    if (!passeio || V3.voando()) return; const t = Math.max(0, (agora - passeio.t) / 1000), [p, a] = naRota(t + 0.6 * (Math.exp(-t / 0.6) - 1)); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);      // sai parada e pega velocidade em menos de um segundo
+    if (!passeio || V3.voando()) return; const t = Math.max(0, (agora - passeio.t) / 1000), [p, a] = naRota(t + 0.3 * (Math.exp(-t / 0.3) - 1)); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);      // sai parada e pega velocidade em menos de um segundo
   }
 
   // ===================== por dentro: andar no galpão a pé =====================

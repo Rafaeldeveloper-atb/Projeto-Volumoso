@@ -10,13 +10,13 @@
 - No `main`: o mesmo.
 - Para ver: `galpao/`, botões **Simular stage** e **Simular saída**. O medidor abre com `Shift + M` ou com `?medidor` no fim do endereço.
 
-## O dono pediu em 23/12/2026, das 18h50 às 19h50
+## O dono pediu em 23/12/2026, das 18h50 às 20h05
 
 | Pedido | Situação |
 |---|---|
 | **Erro grave: o galpão voltou preto**, sem o chão, as caixas e as placas, depois de trocar de aplicativo | Corrigido. A placa de vídeo soltava a página e devolvia vazia. Agora tudo se refaz no lugar, com a cena no mesmo ponto (`galpao/js/fluidez.js`, `F.cuidar`), e as pinturas ficam na memória do computador (`V3.pincel`). Se nem isso der, a página se abre de novo no mesmo lugar |
 | **Cotovelo para baixo** em quem leva a gaiola | Corrigido (`galpao/cenas/poses.js`, `galpao/cenas/saida.js`, `galpao/js/pessoas.js`). O passo também ficou mais curto: antes o corpo afundava |
-| **Passeio por dentro, entrando e girando em cada setor**, 10 vezes mais rápido. Nada de volta por cima, como planta | Pronto (`galpao/js/app.js`, `ROTA`). Um voo baixo, sem parar, por todos os setores: recebimento, Flow, esteira, Lado B, PS, veículos, BIG, tintas e pneus, reatribuição, XPT e Lado A. Leva 84 s e emenda. A câmera nunca passa a menos de 50 cm de nada |
+| **Passeio por dentro, entrando e girando em cada setor.** Nada de volta por cima, como planta. Às 20h, mais três ajustes: não começar rodeando a pessoa da paleteira, ser uma volta só e rápida, e ter pico de velocidade e freada, um depois do outro | Pronto (`galpao/js/app.js`, `ROTA`). Uma volta de 25 s, que se repete. Devagar dentro do Lado B, BIG, tintas, XPT, Lado A, Flow e esteira; disparada entre um e outro; recebimento, PS, veículos e reatribuição só de passagem. A câmera nunca passa a menos de 50 cm de nada |
 | **Modo standby**, escrito no canto de cima, à esquerda, com 10 minutos parado **no mapa**. Com Ver tudo, Expedição, Vagas ou outra janela aberta, não começa. Mexeu o mouse, para na hora e volta ao ponto exato | Pronto na página do galpão e no 4D do painel (`galpao/js/app.js`, `STANDBY`; `js/painel/mapa4d.js`, `ocioso` e `filme`) |
 | **Stage e saída só animam na rua que está aberta.** Nas outras, muito de vez em quando, por sorteio. O passeio vem antes de tudo | É do diretor. A regra, a receita e a conferência estão em `equipe/LEVAR-PARA-O-PAINEL.md`, parte 4, e em `testes/telas/encaixe.js` |
 
@@ -88,7 +88,7 @@ O dono pediu para deixar o galpão mais leve, com capricho, e de uma vez só. A 
 13. **Fluidez antes de tudo:** abrir rápido, sem engasgo, em qualquer computador. Movimento mais rápido e mais solto. Nada entra em nada. **Vale para as duas frentes.**
 14. **Quando animar:** stage e saída só se animam quando a rua do bip é a que está aberta no painel, na hora. Nas outras ruas o mapa se atualiza sem animação e, de vez em quando, por sorteio, um bip aparece animado.
 15. **Modo standby:** com 10 minutos parado no mapa, sem nada aberto nem acontecendo, o passeio começa sozinho e mostra a operação de agora, com "Modo standby" no canto de cima, à esquerda. Ele vem antes das outras animações. Mexeu o mouse, para na hora e volta ao ponto exato. Com Ver tudo, Expedição, Vagas ou outra janela aberta, não começa.
-16. **Passeio:** entra em cada setor e gira lá dentro. Nada de vista de cima, como planta, nem de volta por fora. 10 vezes mais rápido do que era.
+16. **Passeio:** uma volta só e rápida pela operação inteira, 25 s. Entra em cada setor, gira devagar lá dentro e dispara para o próximo: pico de velocidade, freada, pico, freada. Nada de vista de cima, como planta, nem de volta por fora, nem de começar rodeando uma pessoa.
 17. **Quem leva a gaiola** fica com o cotovelo para baixo.
 
 Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também estão em `galpao/LEIA-ME.md` (parte 2).
@@ -152,5 +152,5 @@ O dono pediu fluidez e consertos na hora, com a outra sessão fechada: `nucleo.j
 ## Testes
 
 - `ritmo.test.js` (novo): 25 verificações, menos de 1 segundo. O ritmo e os níveis em telas de 30 a 144 vezes por segundo.
-- `telas/galpao.test.js`: 76 verificações, cerca de 3 minutos. Entraram o corpo inteiro nas duas cenas, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
+- `telas/galpao.test.js`: 77 verificações, cerca de 3 minutos. Entraram o corpo inteiro nas duas cenas, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
 - Fora do teste, uma vez: 616 saídas, uma de cada lugar, e turmas de 40 gaiolas saindo juntas, com alguém bipando em cada rua. Nenhuma encostou em nada.
