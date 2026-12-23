@@ -66,8 +66,8 @@ const PARTES = {
   async camera({outro, aCaminho, daGaiola, abrir, COLETOR}) {
     for (const n of [10, 11]) aCaminho(n, 'VF1', RUA6B);
     outro('chegada', {gaiola: QRG(10), vaga: 45});
-    const cel = await abrir('celular', 'celular', COLETOR, {permissions: ['camera']});
-    await conectado(cel); await cel.click('[data-mode=chegada]');
+    const cel = await abrir('celular', 'celular', COLETOR, {permissions: ['camera'], antes: {f: () => localStorage.setItem('vol-modo', '"foto"')}});
+    await conectado(cel); await cel.click('[data-mode=chegada]'); await cel.click('#body [data-modo=camera]');      // a câmera só liga aqui, com tudo pronto: a gaiola já está na frente dela
     chk('a câmera leu a gaiola: verde sozinha na vaga da rota', await naTela(cel, 'ok', 'VF1', 15000) && (await tela(cel)).dest === 'Na vaga 45 · expedida', await tela(cel));
     await tocar(cel, '#body [data-act=desfazer]'); await cel.waitForTimeout(2500);
     chk('Desfazer com a gaiola ainda na frente da câmera: ela não entra de novo sozinha', (await tela(cel)).view === 'scan' && await filaVazia(cel) && daGaiola(11).st === 'cam', [await tela(cel), daGaiola(11).st]);
@@ -197,7 +197,7 @@ async function rodar(nome, video) {
 
 (async () => {
   const quais = process.argv.slice(2).filter(x => PARTES[x]);
-  const video = criarVideo([['', 0.5], [QRG(11), 12]]);                                                // o celular filma a mesma gaiola, parada
+  const video = criarVideo([[QRG(11), 2]], 5);                                                          // o celular filma a mesma gaiola, parada, sem nunca sair da frente
   await Promise.all((quais.length ? quais : Object.keys(PARTES)).map(n => rodar(n, video)));
   chk('console sem erros nem avisos', sujeira.length === 0, sujeira.join('\n  '));
   fs.rmSync(path.dirname(video), {recursive: true, force: true});

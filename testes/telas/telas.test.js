@@ -643,8 +643,9 @@ const PARTES = {
     chk('a câmera leu o QR da gaiola', await txt(cel, '#rotaG .tag') === nomeG(500), await txt(cel, '#rotaG'));
     await digitarRota(cel, 'VT1');
     m = await medir(cel, pn, 'VT1 → Rua 3', async () => {
-      await cel.waitForFunction(() => { const e = document.querySelector('#body .res .rt'); return e && e.textContent === 'VT1'; }, null, {timeout: 30000, polling: 100});
-      return lerColetor(cel);
+      // tudo lido no mesmo instante: o vídeo recomeça, e a gaiola 500 na frente da câmera de novo troca a tela
+      const lido = await cel.waitForFunction(() => { const t = s => { const e = document.querySelector('#body .res ' + s); return e ? e.innerText.trim() : ''; }; return t('.rt') === 'VT1' && {rt: t('.rt'), dest: t('.dest')}; }, null, {timeout: 30000, polling: 100});
+      return lido.jsonValue();
     });
     chk('a câmera leu a rua', m.r.rt === 'VT1' && m.r.dest === '→ Rua 3 · Lado B', m.r);
     await print(cel, 'g10_camera');
@@ -908,7 +909,7 @@ async function rodar(nome, midia) {
   const quais = process.argv.slice(2).filter(x => PARTES[x]);                       // node telas.test.js expedicao: só uma parte
   fs.mkdirSync(PRINTS, {recursive: true});
   if (!quais.length) for (const f of fs.readdirSync(PRINTS)) if (f.endsWith('.png')) fs.unlinkSync(path.join(PRINTS, f));
-  const video = criarVideo([[QRG(500), 2], ['', 0.5], [RUA3B, 2.5]]), pasta = path.dirname(video);            // o celular filma a gaiola 500 e a rua 3
+  const video = criarVideo([[QRG(500), 2], ['', 0.5], [RUA3B, 2.5], ['', 3]], 5), pasta = path.dirname(video);      // o celular filma a gaiola 500, a rua 3 e, por 3 segundos, mais nada
   const midia = {video, fotoSemQR: criarFoto('', path.join(pasta, 'sem-qr.bmp')), fotoGaiola: criarFoto(QRG(501), path.join(pasta, 'gaiola.bmp'))};
   await Promise.all((quais.length ? quais : Object.keys(PARTES)).map(n => rodar(n, midia)));
   chk('console sem erros nem avisos em todas as telas', sujeira.length === 0, sujeira.join('\n  '));

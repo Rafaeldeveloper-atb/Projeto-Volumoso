@@ -47,6 +47,16 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2. Onde o guia discord
 | 23/12/2026 | Os documentos da divisão ficam nesta pasta, `equipe/`. |
 | 23/12/2026 | O lugar da gaiola que saiu fica **vazio até o novo dia**. |
 | 23/12/2026 | O mapa de hoje continua no código, escondido, como **reserva**. Chave: `?mapa=4d` ou `?mapa=2d`. Sem nada, vale o padrão, que é `2d` até o dono aprovar o 4D. |
+| 23/12/2026 | **Simples de entender, regra fixa das duas frentes:** quem trabalha no volumoso bate o olho e entende, sem treinamento e sem lógica para decorar. |
+| 23/12/2026 | **Fluidez antes de tudo:** abrir rápido, sem engasgo, em qualquer computador. Nada entra em nada. |
+| 23/12/2026 | **Nada se mexe sozinho nas gaiolas:** gaiola só entra ou sai com um bip ou, na página do galpão, quando alguém aperta Simular stage ou Simular saída. |
+| 23/12/2026 | **Stage e saída:** quem bipou aparece **parado em frente à rua**, com a prancheta numa mão e o coletor na outra. Uma pessoa só, que faz o gesto no lugar, não anda até a gaiola e não some: fica ali. Na saída, a gaiola sai do lugar dela, empurrada por outra pessoa até a expedição, só com a rota. |
+| 23/12/2026 | **Chegada na vaga:** sem animação. Só se atualiza no sistema. A cena `chegada` saiu do projeto. |
+| 23/12/2026 | **Painel da direita (A5):** ele inteiro é a ficha da rua: a placa com o número, cada rota no seu quadradinho e, embaixo, a sombra da rua. Mostra o que falta, o que está na sombra, o que já foi expedido e o que falta expedir da sombra. Sem mapinha, sem barra de cima, sem botões de zoom e sem aviso amarelo dentro dele. |
+| 23/12/2026 | **Área BIG e Tintas e Pneus (A9):** só um movimento simples, em volta sem fim. **Bancada e Flow:** ficam como estão. |
+| 23/12/2026 | **Coletor e celular:** perfeitos como estão. Nada muda neles, em nenhuma das duas frentes. |
+| 23/12/2026 | **Capricho no lugar certo:** nas gaiolas do Lado A e do Lado B, muito bem elaborado. Nas áreas que ainda não são usadas, simples e bem-feito. |
+| 23/12/2026 | Se sobrar espaço na sessão, a Frente A pode fazer o que falta da Frente B, e registra no seu `ESTADO` cada arquivo em que mexeu. |
 
 Combinado com o dono, na mesma data:
 
@@ -79,7 +89,7 @@ Combinado com o dono, na mesma data:
 | B4 | Abertura | 4 |
 | B5 | Stage | 4 |
 | B6 | Saída | 8 |
-| B7 | Passeio, recebimento para e chegada | 8 |
+| B7 | Passeio e recebimento para | 8 |
 | B8 | A parte de cima | 4 |
 | B9 | Testes e guia do galpão | 4 |
 
@@ -97,7 +107,7 @@ Um arquivo tem um dono só. Precisa de algo num arquivo do outro? Escreva em "Pr
 **Frente B**
 - `galpao/index.html`, `galpao/css/galpao.css`, `galpao/LEIA-ME.md`, `galpao/replica/*`
 - `galpao/js/`: `app`, `tempo`, `pessoas`, `esteira`, `areas-topo`, `camera`, `diretor`
-- `galpao/cenas/`: `motor`, `poses`, `replica`, `pedestres`, `stage`, `saida`, `parada`, `chegada`, `bancada`, `passeio`, `abertura`, `topo`
+- `galpao/cenas/`: `motor`, `poses`, `replica`, `pedestres`, `stage`, `saida`, `parada`, `bancada`, `passeio`, `abertura`, `topo`
 - `testes/foto-galpao.js`, `testes/telas/galpao.js`, `testes/telas/galpao.test.js`
 - `equipe/PLANO-B.md`, `equipe/ESTADO-B.md`
 
@@ -191,7 +201,7 @@ A animação começa em até 1 segundo depois que o painel recebe o bip. Como o 
 - Com a carretilha (lugares 5 a 8, fixa em todas as ruas, encostada na fileira de cima, em `r.trilho`), sobram 1,86.
 - Atrás da Rua 1: 1,86 livres até as gaiolas da bancada.
 - Corredores: Lado B em x −15; Lado A em x 43,6. Corredor da expedição: z de 40,7 a 41,3.
-- Sombras: Lado B em x −21,5 e −19; Lado A em x 47,2, com recuo de 0,15 da parede. Fundo do galpão: z −40,3. Frente: z 45,9.
+- Sombras: Lado B em x −21,5 e −19; Lado A em x 47,1, com recuo de 0,28 da parede. No XPT, as duas fileiras de baixo ficam 0,07 mais longe uma da outra do que no desenho. Fundo do galpão: z −40,3. Frente: z 45,9.
 
 ## 8. Testes
 
@@ -235,12 +245,14 @@ No começo da sessão, cada uma revisa a última entrega da outra no que toca os
 | Entrega | Frente | Onde ver |
 |---|---|---|
 | Fundação: os arquivos novos das duas frentes, os contratos no mínimo, o galpão dentro dos testes | A | `galpao/` |
+| Stage e saída com cenas de demonstração, o corpo e as mãos, as vistas da câmera, a ficha da rua ao lado (B1, B3, B5 e B6) | B | `galpao/`, botões Simular stage e Simular saída |
+| A ponte com o painel, o mapa de reserva e as gaiolas de verdade, cada uma no seu lugar (A1 e A2) | A | painel com `?mapa=4d` no fim do endereço |
 
 ## 12. Pendências de integração
 
 - **Diretor (B2) com os bips (A2):** até o diretor ficar pronto, `bipouSaida` devolve `false` e a gaiola some na hora.
-- **Vistas (B3) com o painel (A4):** até as vistas ficarem prontas, `V3.vistas.ir` voa com a câmera das cenas, sem respeitar a área livre.
-- **Guia do galpão (B9):** `galpao/LEIA-ME.md` ainda diz que Área PS, quem abastece e recebimento ficam em `cenas/areas.js`. Agora ficam em `cenas/topo.js`.
+- **Vistas (B3) com o painel (A4):** as vistas estão prontas. Falta conferir a câmera dentro do painel, com o painel da direita abrindo e fechando.
+- **Guia do galpão (B9):** a parte 7 de `galpao/LEIA-ME.md` ainda diz que Área PS, quem abastece e recebimento ficam em `cenas/areas.js`. Ficam em `cenas/topo.js`.
 
 ## 13. Quando está pronto
 

@@ -30,11 +30,11 @@ function criarFoto(texto, arq) {
   return arq;
 }
 
-/** Cria o vídeo: [texto, segundos] em sequência. Devolve o caminho do arquivo. */
-function criarVideo(cenas) {
+/** Cria o vídeo: [texto, segundos] em sequência, com fps imagens por segundo. Devolve o caminho do arquivo. */
+function criarVideo(cenas, fps = FPS) {
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'volumoso-camera-')), arq = path.join(pasta, 'camera.y4m');
-  const partes = [Buffer.from(`YUV4MPEG2 W${L} H${A} F${FPS}:1 Ip A1:1 C420jpeg\n`)];
-  for (const [texto, s] of cenas) { const f = quadro(texto); for (let i = 0; i < Math.round(s * FPS); i++) partes.push(f); }
+  const partes = [Buffer.from(`YUV4MPEG2 W${L} H${A} F${fps}:1 Ip A1:1 C420jpeg\n`)];
+  for (const [texto, s] of cenas) { const f = quadro(texto); for (let i = 0; i < Math.round(s * fps); i++) partes.push(f); }
   fs.writeFileSync(arq, Buffer.concat(partes));
   return arq;
 }
