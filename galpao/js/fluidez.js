@@ -24,11 +24,12 @@ const F = V3.fluidez = {NIVEIS, nivel: 3, nitidez: 1, placa: '', forca: 0, gpu: 
 const guardado = fixo < 0 ? ler(() => JSON.parse(localStorage.getItem(CHAVE))) : null, toque = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
 let lembrado = guardado && guardado.prova === PROVA && guardado.nivel >= 0 && guardado.nivel <= 3 ? guardado : null;
 const nomeDaPlaca = gl => { const e = gl.getExtension('WEBGL_debug_renderer_info'); return String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || ''); };
+const comum = placa => /intel|swiftshader|llvmpipe|basic render|mesa|radeon\(tm\) (r\d|vega \d |graphics)/i.test(placa) && !/arc/i.test(placa);      // sem placa de vídeo dedicada
 // fraco: peças mais simples e texturas menores, decidido antes de montar. Celular, e computador sem placa de vídeo dedicada; já medido, vale a medida
 F.gl2 = true; V3.fraco = toque;
 if (!V3.cfg.passo) {
-  if (lembrado) V3.fraco = toque || lembrado.nivel < 2;
-  else try { const g = document.createElement('canvas').getContext('webgl2'), placa = g ? nomeDaPlaca(g) : ''; F.gl2 = !!g; V3.fraco = toque || !g || (/intel|swiftshader|llvmpipe|basic render|mesa|radeon\(tm\) (r\d|vega \d |graphics)/i.test(placa) && !/arc/i.test(placa)); if (g && g.getExtension('WEBGL_lose_context')) g.getExtension('WEBGL_lose_context').loseContext(); } catch (e) { V3.fraco = true; }
+  if (lembrado) V3.fraco = toque || lembrado.nivel < (comum(lembrado.placa) ? 3 : 2);
+  else try { const g = document.createElement('canvas').getContext('webgl2'), placa = g ? nomeDaPlaca(g) : ''; F.gl2 = !!g; V3.fraco = toque || !g || comum(placa); if (g && g.getExtension('WEBGL_lose_context')) g.getExtension('WEBGL_lose_context').loseContext(); } catch (e) { V3.fraco = true; }
 }
 
 /** A prova: quantos bilhões de leituras por segundo a placa faz num desenho parecido com o da sombra. Leva uns dois décimos de segundo, só na primeira vez. */
@@ -55,9 +56,14 @@ V3.vivo = f => { vivos.push(f); };
 V3.viva = (o, raio) => { o.traverse(m => m.layers.set(1)); vivos.push(marca => { let v = o; while (v && v !== V3.cena && v.visible) v = v.parent; if (v === V3.cena) { luz.setFromMatrixPosition(o.matrixWorld); marca(luz.x, luz.y, luz.z, raio); } }); return o; };
 
 F.sombra = (ren, silhuetas) => {
-  const sm = ren.shadowMap, fazer = sm.render, gl = ren.getContext(), st = ren.state, quadroDe = rt => ren.properties.get(rt).__webglFramebuffer, p = new THREE.Vector4();
-  const copiar = (de, para, blocos) => {                               // blocos: [x0, y0, x1, y1] em pontos do mapa
-    st.setScissorTest(false); st.bindFramebuffer(gl.READ_FRAMEBUFFER, quadroDe(de)); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, quadroDe(para)); for (const [a, b, c, d] of blocos) gl.blitFramebuffer(a, b, c, d, a, b, c, d, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); st.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  const sm = ren.shadowMap, fazer = sm.render, p = new THREE.Vector4();
+  // O remendo: retângulos que devolvem ao mapa a cor e a profundidade guardadas. É um desenho só, que qualquer placa de vídeo faz depressa.
+  const pos = new THREE.BufferAttribute(new Float32Array(GRADE * GRADE * 9), 3), geo = new THREE.BufferGeometry(), cola = new THREE.Scene(), olho = new THREE.Camera(); pos.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', pos);
+  const mat = new THREE.ShaderMaterial({uniforms: {t: {value: null}}, blending: THREE.NoBlending, depthFunc: THREE.AlwaysDepth, toneMapped: false, vertexShader: 'varying vec2 u; void main() { u = position.xy; gl_Position = vec4( position.xy * 2.0 - 1.0, 0.0, 1.0 ); }',
+    fragmentShader: '#include <packing>\nuniform sampler2D t; varying vec2 u; void main() { gl_FragColor = texture2D( t, u ); gl_FragDepthEXT = unpackRGBAToDepth( gl_FragColor ); }'}), folha = new THREE.Mesh(geo, mat); folha.frustumCulled = false; cola.add(folha);
+  const copiar = (de, para, blocos) => {                               // blocos: [x0, y0, x1, y1], de 0 a 1
+    const v = pos.array, antes = ren.getRenderTarget(), limpa = ren.autoClear; let n = 0; for (const [a, b, c, d] of blocos) for (const [x, y] of [[a, b], [c, b], [c, d], [a, b], [c, d], [a, d]]) { v[n++] = x; v[n++] = y; v[n++] = 0; }
+    pos.updateRange.count = n; pos.needsUpdate = true; geo.setDrawRange(0, n / 3); mat.uniforms.t.value = de.texture; ren.autoClear = false; ren.setRenderTarget(para); ren.render(cola, olho); ren.setRenderTarget(antes); ren.autoClear = limpa;
   };
   const marcar = (s, x, y, z, r) => {
     p.set(x, y, z, 1).applyMatrix4(s.matrix); const c = s.camera, a = r / (c.right - c.left), b = r / (c.top - c.bottom), i1 = Math.min(GRADE - 1, Math.floor((p.x + a) * GRADE)), k1 = Math.min(GRADE - 1, Math.floor((p.y + b) * GRADE));
@@ -68,10 +74,10 @@ F.sombra = (ren, silhuetas) => {
     const camadas = cam.layers.mask, s = luzes[0].shadow, desenha = () => { sm.needsUpdate = true; fazer.call(sm, luzes, cena, cam); }; for (const o of silhuetas) o.visible = true;
     if (!ren.capabilities.isWebGL2) { cam.layers.mask = 3; desenha(); }
     else {
-      const T = s.mapSize.x, tudo = [[0, 0, T, T]], b = T / GRADE;
+      const T = s.mapSize.x, tudo = [[0, 0, 1, 1]], b = 1 / GRADE;
       if (refazer || !guarda) {
         const faixas = V3.regioes.map(r => { const f = r.o.geometry.drawRange.count; r.o.geometry.setDrawRange(0, Infinity); return f; });      // a sombra guardada tem tudo, até o que de longe não se desenha
-        cam.layers.mask = 1; desenha(); V3.regioes.forEach((r, i) => r.o.geometry.setDrawRange(0, faixas[i])); if (!guarda) { guarda = new THREE.WebGLRenderTarget(T, T, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter}); const antes = ren.getRenderTarget(); ren.setRenderTarget(guarda); ren.setRenderTarget(antes); } copiar(s.map, guarda, tudo); refazer = false; F.refez.fixa++;
+        cam.layers.mask = 1; desenha(); V3.regioes.forEach((r, i) => r.o.geometry.setDrawRange(0, faixas[i])); guarda = guarda || new THREE.WebGLRenderTarget(T, T, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false}); copiar(s.map, guarda, tudo); refazer = false; F.refez.fixa++;
       } else if (performance.now() - limpou > 9000) { limpou = performance.now(); copiar(guarda, s.map, tudo); }      // de tempos em tempos, tudo de novo: nenhum risco de sombra esquecida
       else { const l = []; for (let k = 0; k < GRADE; k++) for (let i = 0; i < GRADE; i++) if (usados[k * GRADE + i]) { const a = i; while (i < GRADE && usados[k * GRADE + i]) i++; l.push([a * b, k * b, i * b, (k + 1) * b]); } if (l.length) copiar(guarda, s.map, l); }
       usados.fill(0); for (const f of vivos) f((x, y, z, r) => marcar(s, x, y, z, r));
@@ -152,7 +158,7 @@ F.iniciar = ren => {
   if (lembrado && lembrado.placa !== F.placa) lembrado = null;                   // outra placa de vídeo: mede de novo
   if (fixo >= 0) F.nivel = fixo;
   else if (lembrado) { F.nivel = lembrado.nivel; F.forca = lembrado.forca; for (const k of ['mexendo', 'parado']) escala[k] = Math.min(1, Math.max(PISO[F.nivel], lembrado[k] || 1)); }
-  else if (ren.capabilities.isWebGL2) { F.forca = provar(ren); const f = F.forca / pedido(); F.nivel = FORTE.filter(v => f >= v).length; if (V3.fraco) F.nivel = Math.min(2, F.nivel); if (toque) F.nivel = Math.min(1, F.nivel); if (F.nivel < 2) escala.mexendo = Math.max(PISO[F.nivel], Math.min(1, Math.sqrt(f / FORTE[0]) * (F.nivel ? 0.6 : 0.9))); }
+  else if (ren.capabilities.isWebGL2) { F.forca = provar(ren); const f = F.forca / pedido(); F.nivel = FORTE.filter(v => f >= v).length; if (V3.fraco) F.nivel = Math.min(2, F.nivel); if (toque) F.nivel = Math.min(1, F.nivel); if (F.nivel < 2) { V3.fraco = true; escala.mexendo = Math.max(PISO[F.nivel], Math.min(1, Math.sqrt(f / FORTE[0]) * (F.nivel ? 0.6 : 0.9))); } }
   else F.nivel = 1;
   for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) addEventListener(e, tocou, {passive: true, capture: true}); tocou();
   if (q.has('medidor') || (V3.cfg.painel && ler(() => new URLSearchParams(parent.location.search).has('medidor')))) F.medidor(true);
@@ -165,7 +171,10 @@ F.montado = () => { aplicar(); if (V3.imagem && V3.imagem.ligada) V3.imagem.prep
 F.aquecer = async (ren, cena, cam, alvo) => {
   const g = ren.getContext(), e = g.getExtension('KHR_parallel_shader_compile'); if (V3.cfg.passo || !e) return; const antes = ren.getRenderTarget(), DEPOIS = {}, ver = g.getProgramParameter;
   // o three.js pergunta pelas variáveis de cada programa assim que manda fazer, e a resposta só vem com ele pronto: aqui a pergunta fica para depois
-  g.getProgramParameter = (p, n) => { if (n === g.ACTIVE_UNIFORMS) throw DEPOIS; return ver.call(g, p, n); }; cena.traverse = f => THREE.Object3D.prototype.traverse.call(cena, o => { try { f(o); } catch (x) { if (x !== DEPOIS) throw x; } });
+  g.getProgramParameter = (p, n) => { if (n === g.ACTIVE_UNIFORMS) throw DEPOIS; return ver.call(g, p, n); }; cena.traverse = f => THREE.Object3D.prototype.traverse.call(cena, o => {
+    const m = o.material, dois = !!m && m.transparent === true && m.side === THREE.DoubleSide;      // transparente dos dois lados: são dois programas, o do avesso e o do direito
+    try { for (const lado of dois ? [THREE.BackSide, THREE.FrontSide] : [0]) { if (dois) m.side = lado; try { f(o); } catch (x) { if (x !== DEPOIS) throw x; } } } finally { if (dois) m.side = THREE.DoubleSide; }
+  });
   try { ren.setRenderTarget(alvo || null); ren.compile(cena, cam); } catch (x) { /* fica para o primeiro quadro, como sempre foi */ } finally { delete g.getProgramParameter; delete cena.traverse; ren.setRenderTarget(antes); }
   const ate = performance.now() + 9000; for (;;) { if (ren.info.programs.every(p => !p.program || g.getProgramParameter(p.program, e.COMPLETION_STATUS_KHR)) || performance.now() > ate) return; await new Promise(ok => setTimeout(ok, 16)); }
 };

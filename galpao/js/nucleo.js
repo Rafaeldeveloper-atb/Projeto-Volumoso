@@ -490,8 +490,8 @@ window.V3 = (() => {
     cena.add(sol, sol.target, contra);
 
     const lista = modulos.sort((a, b) => a.ordem - b.ordem).filter(m => !V3.cfg.modulos || V3.cfg.modulos.includes(m.nome));
-    for (let i = 0; i < lista.length; i++) {                                      // um módulo por vez, para a tela de carregamento andar
-      V3.andamento = i / lista.length; aoAndar(V3.andamento); await new Promise(r => setTimeout(r, 0));
+    for (let i = 0, t = 0; i < lista.length; i++) {                               // a cada pouco, um respiro para a tela de carregamento andar
+      V3.andamento = i / lista.length; aoAndar(V3.andamento); if (performance.now() - t > 40) { await new Promise(r => setTimeout(r, 0)); t = performance.now(); }
       try { lista[i].fn(V3); } catch (e) { V3.erros.push(`${lista[i].nome}: ${e.message}`); }
     }
     fecharTudo(); F.montado(); await F.aquecer(ren, cena, cam, V3.imagem && V3.imagem.ligada ? V3.imagem.alvo() : null); V3.andamento = 1; aoAndar(1);
@@ -500,7 +500,7 @@ window.V3 = (() => {
     const relogio = new THREE.Clock();
     // O relógio das animações: o da página ou, com ?passo na barra de endereço, só o que V3.adiantar(segundos) mandar passar. É assim que
     // as fotos e os testes chegam a qualquer momento de uma cena, sempre do mesmo jeito e sem esperar.
-    let vez = -1e9, passou = 0, adiante = 0; V3.agora = () => (V3.cfg.passo ? 0 : performance.now()) + adiante;
+    let passou = 0, adiante = 0; V3.agora = () => (V3.cfg.passo ? 0 : performance.now()) + adiante;
     // Uma animação que falha três vezes seguidas sai da fila, e o resto do galpão continua: enfeite não derruba o mapa. Uma vital derruba, e o
     // painel mostra a planta de reserva.
     const rodar = (a, dt, agora) => {
@@ -516,7 +516,7 @@ window.V3 = (() => {
       F.passar(agora, bruto, () => { for (let t = Math.min(0.25, bruto), k = Math.max(1, Math.ceil(t / 0.05)), i = 0; i < k; i++) andar(t / k); }, desenhar);      // aparelho lento: mais passos por quadro, para ninguém andar em câmera lenta
     };
     const desenhar = () => {
-      const agora = V3.agora(); if (V3.cfg.passo || agora - vez > 60) { vez = agora; nivelar(); } F.horaDaSombra(agora);
+      const agora = V3.agora(); nivelar(); F.horaDaSombra(agora);
       const longe = cam.position.distanceTo(ctl.target), perto = Math.min(14, Math.max(0.22, longe * 0.035)); if (Math.abs(perto - cam.near) > cam.near * 0.12) { cam.near = perto; cam.updateProjectionMatrix(); }
       cena.fog.near = 90 + longe * 1.35; cena.fog.far = 260 + longe * 2.6; cena.fog.color.copy(V3.FUNDO); if (V3.imagem && V3.imagem.ligada) cena.fog.color.convertLinearToSRGB();      // no quadro à parte a névoa entra com a cor já pronta
       if (V3.imagem && V3.imagem.ligada) V3.imagem.desenhar(); else { ren.render(cena, cam); F.contar(); }

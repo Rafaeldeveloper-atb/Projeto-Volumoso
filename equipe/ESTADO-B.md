@@ -1,12 +1,49 @@
 # Estado da Frente B
 
-**Sessão 1 pronta.** 23/12/2026. Começou no commit `d48d9cb` e já tem a fundação da Frente A (`75ad4e9`).
+**Sessão 1 pronta, e a fluidez também.** 23/12/2026. A sessão 1 está no `main`. A fluidez está no `frente-b`, em cima do `8c7a5d6`, que já tem a A1 e a A2.
+
+**Para levar tudo isto ao painel principal, leia `equipe/LEVAR-PARA-O-PAINEL.md`.**
 
 ## Onde está
 
 - Ramo: `frente-b`.
-- No `main`: tudo o que está descrito aqui.
-- Para ver: `galpao/`, botões **Simular stage** e **Simular saída**.
+- No `main`: a sessão 1. **Só no `frente-b`:** a parte "Fluidez", logo abaixo.
+- Para ver: `galpao/`, botões **Simular stage** e **Simular saída**. O medidor abre com `Shift + M` ou com `?medidor` no fim do endereço.
+
+## Fluidez (23/12/2026, tarde)
+
+O dono pediu para deixar o galpão mais leve, com capricho, e de uma vez só. A imagem é a mesma: nas fotos de perto, antes e depois, nem um ponto muda.
+
+| O que mudou | Antes | Agora |
+|---|---|---|
+| Triângulos na visão geral, em 1280 x 720 | 1,03 milhão | 0,62 milhão |
+| Tempo de cada quadro nesta máquina, sem placa de vídeo | 2,4 s | 1,5 s |
+| Abrir nesta máquina | 11 a 12 s | 7,6 a 8,5 s |
+| Sombra, com gente andando | o galpão inteiro, até 22 vezes por segundo | só quem anda. A do que está parado fica guardada |
+| Sombra, numa saída de 12 s | o galpão inteiro, sempre | 5 vezes |
+| Ninguém mexendo | 60 quadros por segundo | 30; depois de 5 minutos, 20; com uma janela por cima, 5 |
+
+**Arquivo novo: `galpao/js/fluidez.js`.** Mede a placa de vídeo na primeira vez, escolhe um de quatro níveis, lembra do aparelho, baixa a nitidez só enquanto algo se mexe e tem o medidor. Trocar de nível não refaz nenhum programa da placa.
+
+**O que mudou em cada arquivo:**
+
+| Arquivo | O que mudou |
+|---|---|
+| `galpao/js/nucleo.js` (da Frente A) | `medirRitmo`, `V3.sombra` e a escolha de `V3.fraco` foram para `fluidez.js`. A sombra macia lê o nível no próprio raio. `V3.obra` se divide por região e esconde de longe as miudezas. `V3.lote` só manda desenhar o que a câmera vê e aceita `matLonge` e `ermo`. Novos: `V3.naVista`, `V3.porLonge`, `V3.nivelar`, `V3.regioes` |
+| `galpao/js/imagem.js` (da Frente A) | Desenha numa parte do quadro (`I.esc`) e amplia com realce. Com ou sem o sombreado dos cantos (`I.fino`). `I.desligar` saiu |
+| `galpao/js/gaiolas.js` (da Frente A) | Uma terceira versão da gaiola, para a visão geral. A que anda, e as vizinhas dela, fazem a sombra à parte. Só vai para a placa de vídeo o pedaço que mudou |
+| `galpao/js/caixas.js` (da Frente A) | Versões de longe para caixa, tambor, lata, pneu e rolo |
+| `galpao/js/pessoas.js` | A sombra de quem anda se refaz sozinha, também em computador fraco. Quem leva uma gaiola não pisa mais debaixo dela nem da vizinha, na volta apertada (`desviarPe`) |
+| `galpao/js/esteira.js`, `galpao/js/areas-topo.js` | A sombra dos pacotes à parte; peças mais leves de longe |
+| `galpao/js/app.js` | Se a placa de vídeo soltar a página, ela se recarrega sozinha (no painel, quem cuida é o `mapa4d.js`) |
+| `galpao/cenas/motor.js` | `V3.cenas.ocupado()` |
+| `galpao/css/galpao.css`, `galpao/index.html` | A caixa do medidor e o arquivo novo na lista |
+| `testes/telas/galpao.js`, `testes/telas/galpao.test.js` | A trava de peso, a sombra remendada comparada com uma feita do zero e o ritmo |
+| `testes/telas/encaixe.js` (novo) | A lista de conferência do encaixe no painel, que se confere sozinha |
+
+**Da A6, já está pronto:** a sombra em ritmo menor, 30 quadros por segundo quando nada muda, o piso de nitidez, a pausa atrás das janelas cheias e o aparelho lembrado. O turno simulado (1.200 bips e 24 cenas) não deixou crescer geometria, textura, objeto nem memória. **Falta da A6:** ver doze horas de verdade no computador da operação.
+
+**O que não deu para ver daqui:** a fluidez numa placa de vídeo de verdade. Os números acima são de uma máquina sem placa. O dono abre o medidor no computador da operação e manda a foto.
 
 ## O dono mudou o escopo em 23/12/2026
 
@@ -39,6 +76,7 @@ Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também est
 | B7 · Passeio e recebimento para | Sessão 3 |
 | B8 · A parte de cima | Sessão 3 |
 | B9 · Testes e guia do galpão | Sessão 3 |
+| Fluidez · pedida pelo dono | Pronta no `frente-b` |
 
 ## O que esta frente criou ou mudou: leia por aqui
 
@@ -55,23 +93,18 @@ Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também est
 | `galpao/js/tempo.js`, `galpao/js/app.js`, `galpao/index.html`, `galpao/css/galpao.css` | O turno parado, a página limpa durante a cena e a abertura atrás da tela de carregamento |
 | `testes/telas/galpao.js` e `testes/telas/galpao.test.js` | As medidas e as verificações |
 
-## Mexi num arquivo da Frente A: `galpao/js/nucleo.js`
+## Mexi em arquivos da Frente A
 
-O dono pediu fluidez na hora, com a outra sessão fechada. São cinco trechos, e juntam com o `frente-a` sem conflito:
-
-1. **`V3.fraco`** também vale para computador sem placa de vídeo dedicada.
-2. **`medirRitmo`** reage em menos de meio segundo: baixa a nitidez, tira o sombreado fino e baixa mais, nessa ordem. Sobrando folga, volta.
-3. **`quadro`** divide um quadro demorado em passos de até 0,05 s. Antes, em aparelho lento, todo mundo andava em câmera lenta.
-4. **`desenhar`** refaz a sombra no máximo a cada 45 ms (90 ou 170 ms em aparelho lento). Antes era em todo quadro, e o galpão era desenhado duas vezes.
-5. **`checkShaderErrors`** só liga nos testes: abre mais rápido.
-
-Isso já é uma parte da A6. O arquivo continua sendo da Frente A.
+O dono pediu fluidez na hora, com a outra sessão fechada: `nucleo.js`, `imagem.js`, `gaiolas.js` e `caixas.js`. A lista está na parte "Fluidez", e o que tem de sobrar em cada um, se houver conflito, está em `equipe/LEVAR-PARA-O-PAINEL.md`, parte 2. Os arquivos continuam sendo da Frente A.
 
 ## Para a Frente A: o que já dá para usar
 
 - `V3.vistas.ir`, `aproximar`, `parar` e `atual`, com o que o contrato pede. A câmera usa `V3.areaLivre()` e se encaixa de novo sozinha quando o painel da direita abre ou fecha.
 - `V3.saida.levar(g, pessoa)`: tira qualquer gaiola do lugar e leva até a expedição, sem encostar em nada.
 - `V3.frenteDaRua(rua)`: onde fica quem bipou. Não ponha rótulo nem aviso em cima desse ponto.
+- `V3.viva(objeto, raio)` e `V3.sombraViva()`: a sombra do que anda, sem refazer a do resto. Serve para os veículos.
+- `V3.fluidez.acordar(segundos)`: garante 60 quadros por segundo quando algo vai se mexer.
+- `V3.lote(…, {longe, matLonge, ermo})`: três versões da mesma peça, trocadas pela distância.
 
 ## Preciso do A
 
@@ -88,5 +121,5 @@ Isso já é uma parte da A6. O arquivo continua sendo da Frente A.
 
 ## Testes
 
-- `telas/galpao.test.js`: 55 verificações, cerca de 1 minuto. Entraram o corpo inteiro nas duas cenas, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
+- `telas/galpao.test.js`: 63 verificações, cerca de 2 minutos. Entraram o corpo inteiro nas duas cenas, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
 - Fora do teste, uma vez: 616 saídas, uma de cada lugar, e turmas de 40 gaiolas saindo juntas, com alguém bipando em cada rua. Nenhuma encostou em nada.
