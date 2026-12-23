@@ -6,7 +6,7 @@ V3.ponte = (() => {
   let painel = null; if (V3.cfg.painel) try { painel = parent !== window && parent.MAPA4D || null; } catch (e) { painel = null; }      // dentro de outro site: sem painel
   const avisar = f => o => { if (painel && painel[f]) painel[f](o); };
   return {
-    versao: 1,                                                         // o painel confere: muda quando a conversa muda
+    versao: 2,                                                         // o painel confere: muda quando a conversa muda
     // ---------- daqui para o painel ----------
     tocou: avisar('tocou'),                                            // {tipo: 'gaiola', id} | {tipo: 'rua', lado, rua} | {tipo: 'xpt', lado} | {tipo: 'area', nome: 'big' | 'tint'} | {tipo: 'nada'}
     tecla: avisar('tecla'),                                            // 'Escape': o painel decide o que fechar
@@ -20,6 +20,10 @@ V3.ponte = (() => {
     cobrir(on) { if (V3.dia.cobrir) V3.dia.cobrir(on); },              // uma janela cheia do painel abriu ou fechou por cima
     /** Para onde olhar: uma vista de V3.vistas ou {tipo: 'gaiolas', ids}. */
     ver(v, o) { const p = v.tipo === 'gaiolas' && V3.dia.onde(v.ids); return V3.vistas.ir(!p ? v : p.length ? {tipo: 'pontos', pontos: p} : {tipo: 'geral'}, o); },
+    /** O que se lê em cima do mapa, e o que fica em foco: ver o começo de js/rotulos.js. */
+    mostrar(o) { V3.rotulos.mostrar(o); },
+    /** O painel aponta uma rua ({lado, rua}), uma gaiola ({id}) ou nada (null). */
+    acender(o) { V3.rotulos.acender(o); },
     livre: () => (painel ? painel.livre() : null),                     // a parte da tela que o painel não cobre
   };
 })();

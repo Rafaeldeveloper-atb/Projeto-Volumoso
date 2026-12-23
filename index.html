@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="js/aparelho.js?v=3b2cefa1"></script>
 <link rel="stylesheet" href="css/fontes.css?v=2ea1d714">
-<link rel="stylesheet" href="css/painel.css?v=8e1c76a2">
+<link rel="stylesheet" href="css/painel.css?v=e80d0646">
 </head>
 <body>
 <div id="boot" role="status"><span class="plate">Volumoso</span><div class="bbar"><i id="bootp"></i></div><p id="boott">Carregando a planta…</p></div>
@@ -18,9 +18,11 @@
     <div id="cg"></div>
     <svg class="svgl" id="lines" aria-hidden="true"></svg>
     <svg class="svgl" id="fog" aria-hidden="true"><defs><mask id="fm" maskUnits="userSpaceOnUse"><rect id="fmr" fill="#fff"/><g id="holes"></g></mask></defs><rect id="fogr" mask="url(#fm)"/></svg>
+    <div id="uso" aria-hidden="true"></div>
     <svg class="svgl" id="path" aria-hidden="true"></svg>
     <svg class="svgl" id="fly" aria-hidden="true"></svg>
     <div id="ov"></div>
+    <div id="rot" aria-hidden="true"><div class="luz"></div><div class="gs"></div></div>
     <div id="fx"></div>
   </div>
 </div>
@@ -35,10 +37,13 @@
   <button type="button" class="haz" id="bScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M3 12h18"/></svg><span>Conectar coletor</span></button>
 </header>
 <div class="zoom"><button type="button" id="zIn" aria-label="Aproximar">+</button><button type="button" id="zOut" aria-label="Afastar">−</button><button type="button" id="zFit" aria-label="Enquadrar">⤢</button></div>
+<section id="falta" aria-label="Gaiolas que faltam expedir" hidden><p id="faltaT" role="status"></p>
+  <div role="group" aria-label="Aproximar um lado"><button type="button" data-lado="B" aria-pressed="false">Lado B <b>0</b></button><button type="button" data-lado="A" aria-pressed="false">Lado A <b>0</b></button></div>
+  <button type="button" class="xb" aria-label="Fechar o mapa do que falta expedir">×</button></section>
 <aside class="panel" id="panel" aria-live="polite"></aside>
 <div class="search" id="search">
   <div class="sug" id="sug" hidden></div>
-  <label class="sbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="q" type="search" placeholder="Buscar rota — ex.: VS13" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Buscar rota"></label>
+  <label class="sbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="q" type="search" placeholder="Buscar rota — ex.: VS13" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Buscar rota"><button type="button" class="vrot" id="bRotas" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.4 12S6 5.6 12 5.6 21.6 12 21.6 12 18 18.4 12 18.4 2.4 12 2.4 12z"/><circle cx="12" cy="12" r="2.9"/><path class="risco" d="M4 4l16 16"/></svg><span class="v">Ver rotas<i> no mapa</i></span><span class="e">Esconder rotas</span></button></label>
 </div>
 <div class="sheet" id="tudo" hidden role="dialog" aria-modal="true" aria-label="Ver tudo"><div class="sbody" id="tudoB"></div></div>
 <div class="dlg" id="cons" hidden role="dialog" aria-modal="true" aria-labelledby="consT"><div class="dbox"><div class="dtape"></div><div class="din">
@@ -62,20 +67,22 @@
 <script src="planta/geo.js?v=6072d64d"></script>
 <script src="js/painel/base.js?v=3568825e"></script>
 <script src="js/painel/estado.js?v=22dba5c8"></script>
-<script src="js/painel/camera.js?v=100145d2"></script>
-<script src="js/painel/gaiolas.js?v=cbd7d421"></script>
-<script src="js/painel/navegacao.js?v=d4a7d80b"></script>
-<script src="js/painel/mapa.js?v=749345ef"></script>
-<script src="js/painel/lateral.js?v=5f4317fb"></script>
-<script src="js/painel/acoes.js?v=7696a00c"></script>
-<script src="js/painel/vertudo.js?v=f9beed7a"></script>
-<script src="js/painel/expedicao.js?v=a112ca56"></script>
+<script src="js/painel/camera.js?v=a8ef3cb7"></script>
+<script src="js/painel/gaiolas.js?v=4b5d86fc"></script>
+<script src="js/painel/navegacao.js?v=f49403d6"></script>
+<script src="js/painel/mapa.js?v=881b4270"></script>
+<script src="js/painel/rotulos.js?v=d23d156b"></script>
+<script src="js/painel/lateral.js?v=53c7a929"></script>
+<script src="js/painel/acoes.js?v=d8be79b1"></script>
+<script src="js/painel/vertudo.js?v=8559847d"></script>
+<script src="js/painel/expedicao.js?v=d51007ee"></script>
 <script src="js/painel/vagas.js?v=6cc97f8a"></script>
+<script src="js/painel/foradeuso.js?v=17f0c8ef"></script>
 <script src="js/painel/planilha.js?v=9f9bc7bb"></script>
 <script src="js/painel/conectar.js?v=3ccedf89"></script>
-<script src="js/painel/aovivo.js?v=4ee729d5"></script>
-<script src="js/painel/busca.js?v=4bd0c112"></script>
-<script src="js/painel/mapa4d.js?v=510da2c6"></script>
+<script src="js/painel/aovivo.js?v=b1a1cddb"></script>
+<script src="js/painel/busca.js?v=759e112f"></script>
+<script src="js/painel/mapa4d.js?v=70c6914e"></script>
 <script src="js/painel/inicio.js?v=56c17686"></script>
 </body>
 </html>

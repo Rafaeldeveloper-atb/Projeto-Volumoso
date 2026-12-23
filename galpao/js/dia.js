@@ -9,8 +9,9 @@
 'use strict';
 V3.dia = {
   fase: () => 'inicio',                                                // 'inicio' | 'stage' | 'expedicao' | 'fim'
-  ruas: () => [],                                                      // [{lado, rua, letras: ['VF'], gaiolas: 12}]
+  ruas: () => [],                                                      // [{lado, rua, letras: ['VF'], fora: [], gaiolas: 12}]
   faltam: () => [],                                                    // [{rota: 'VF4', n: 3, pontos: [[x, z], …]}]
+  cenario() {},                                                        // (false) tira do mapa as gaiolas sem rota: fica só o que está no stage
   ultimo: () => null,                                                  // o último bip: {tipo: 'stage' | 'saida', lado, rua, x, z, ha: segundos}
   agora: () => Date.now(),                                             // a hora certa, em milissegundos
   aoMudar() {},                                                        // chama a função quando algo muda
@@ -37,8 +38,11 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
     if (c) { const a = l.c; if (!l.g && l.desenhado) l.g = nova(l); if (l.g && !(a && a.id === c.id && a.rota === c.rota && a.fora === c.fora)) GA.rotular(l.g, {id: c.id, rota: c.rota, rotas: c.r, fora: c.fora}); }
     else if (l.cenario && !saiu) { if (!l.g) l.g = nova(l); else if (l.c) GA.rotular(l.g); }
     else if (l.g) { GA.apagar(l.g); l.g = null; }
-    l.c = c;
+    l.c = c; vestir(l);
   }
+  let comCenario = true;
+  /** Com o cenário fora, a gaiola sem rota não aparece; o lugar dela continua guardado. */
+  function vestir(l) { const s = comCenario || l.c ? 1 : 0; if (l.g && l.g.s !== s) { l.g.s = s; GA.desenhar(l.g); V3.sombra(); } }
 
   // ===================== o que chega da planilha =====================
   const letra = r => r.replace(/\d+$/, ''), nome = r => (r.length > 1 && r.every(x => letra(x) === letra(r[0])) ? letra(r[0]) + r.map(x => x.slice(letra(r[0]).length)).join('·') : r.join('·'));      // gaiola mista: VX6·7·8, como no painel
@@ -76,7 +80,7 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
     for (const v of bips) for (const id of v.ids) { if (v.tipo === 'desfazer') diretor('desfez', id); else if (daMao(v) && (v.tipo === 'saida' || v.tipo === 'chegada')) sair(porId.get(id), v.dev); }
     for (const c of noStage.values()) lugarDe(c);
     for (const [k, l] of lugares) { arrumar(l, noStage.get(k) || null, sairam.has(k)); if (!l.desenhado && !l.c) lugares.delete(k); }
-    for (const v of bips) if (v.tipo === 'stage' && daMao(v)) for (const id of v.ids) { const c = porId.get(id), l = c && lugares.get(chave(c)); if (l && l.g && l.c === c) diretor('bipouStage', l.g, {dev: v.dev}); }
+    for (const v of bips) if (v.tipo === 'stage') for (const id of v.ids) { const c = porId.get(id), l = c && lugares.get(chave(c)); if (!l || !l.g || l.c !== c) continue; l.g.novo = V3.agora(); if (daMao(v)) diretor('bipouStage', l.g, {dev: v.dev}); }      // novo: a rota dela aparece por uns segundos (js/rotulos.js)
     visto = e.ev.reduce((m, v) => Math.max(m, v.seq), primeira ? 0 : visto); antes = e; conhecidas = porId; if (primeira) assistir();
     for (const f of ouvintes) proteger('aoMudar', f);
   }
@@ -90,7 +94,10 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
   Object.assign(V3.dia, {
     receber, agora,
     fase() { const s = antes ? antes.cages : [], ha = s.some(c => c.st === 'arm'), foi = s.some(c => c.st !== 'arm'); return ha ? (foi ? 'expedicao' : 'stage') : foi ? 'fim' : 'inicio'; },
-    ruas() { const m = new Map(); for (const {c} of cheios()) { const k = c.side + c.rua, r = m.get(k) || m.set(k, {lado: c.side, rua: c.rua, letras: [], gaiolas: 0}).get(k); r.gaiolas++; for (const x of c.r.map(letra)) if (!r.letras.includes(x)) r.letras.push(x); } return [...m.values()].map(r => { r.letras.sort(); return r; }); },
+    ruas() {
+      const m = new Map(); for (const {c} of cheios()) { const k = c.side + c.rua, r = m.get(k) || m.set(k, {lado: c.side, rua: c.rua, letras: [], fora: [], gaiolas: 0}).get(k); r.gaiolas++; for (const x of c.r.map(letra)) { const l = c.fora ? r.fora : r.letras; if (!l.includes(x)) l.push(x); } }
+      return [...m.values()].map(r => { r.letras.sort(); r.fora = r.fora.filter(x => !r.letras.includes(x)).sort(); return r; });      // fora: as letras que só estão ali por gaiola fora do lugar
+    },
     faltam() {                                                         // só a rota que já teve gaiola expedida e ainda tem no stage
       const m = new Map(); for (const c of antes ? antes.cages : []) for (const rota of c.r) { const q = m.get(rota) || m.set(rota, {rota, n: 0, foi: 0, pontos: []}).get(rota); if (c.st === 'arm') { q.n++; q.pontos.push(ponto(c)); } else q.foi++; }
       return [...m.values()].filter(q => q.n && q.foi).map(({rota, n, pontos}) => ({rota, n, pontos}));
@@ -100,6 +107,7 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
       const c = conhecidas.get(v.ids[0]), [x, z] = ponto(c); return {tipo: v.tipo, lado: c.side, rua: c.rua, x, z, ha: Math.max(0, Math.round((agora() - v.t) / 1000))};
     },
     aoMudar(f) { ouvintes.push(f); },
+    cenario(on) { if (!!on === comCenario) return; comCenario = !!on; for (const l of lugares.values()) vestir(l); },
     onde: ids => ids.map(id => conhecidas.get(id)).filter(Boolean).map(ponto),      // onde estão essas gaiolas: [[x, z], …]
     cobrir(on) { if (!!on !== coberto) { coberto = !!on; assistir(); } },      // uma janela cheia do painel abriu (true) ou fechou (false) por cima
     /** O que está na tela, gaiola por gaiola. As da sombra além do desenho entram na conta, sem figura (desenhada: false). */

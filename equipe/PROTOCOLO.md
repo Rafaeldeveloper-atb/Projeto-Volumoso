@@ -30,8 +30,8 @@ O trabalho está dividido em duas frentes, que andam ao mesmo tempo, em cópias 
 | R8 | O stage e a saída são animados com bip de verdade, do coletor ou do celular, na mesma hora. Sem bip, não há animação. | A e B |
 | R9 | O mapa nunca abre vazio: gaiolas com produtos em todas as fileiras, sombras e XPT, sem rota, até o stage dizer qual é. Na ilhota, só com stage. | A |
 | R10 | Ao clicar na rua, o painel dela continua, no canto direito, como uma janela animada. | A |
-| R11 | Cada gaiola do stage mostra a rota no próprio mapa, sem clicar e sem uma cobrir a outra. | A |
-| R12 | Rota com parte já expedida pisca amarelo "faltam N", em tempo real, e some quando zera. | A |
+| R11 | O mapa abre **limpo**. O botão "Ver rotas no mapa" mostra, sem uma cobrir a outra, as letras de cada rua (no início) ou a rota de cada gaiola (num lado, numa rua). O mesmo botão vira "Esconder rotas". | A |
+| R12 | "Ver no mapa", no Ver tudo e na Expedição: piscam em amarelo só as gaiolas que faltam expedir, dos dois lados, em tempo real. Cada uma some quando sai. | A |
 | R13 | Na saída, a gaiola some do lugar e sai do ponto exato onde estava, direto para a expedição. | B |
 | R14 | Um personagem empurra a gaiola, com a rota escrita num campo próprio. | B |
 | R15 | Não refazer a lógica do sistema. Sem sobrecarga e sem travar. | A e B |
@@ -56,6 +56,10 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2. Onde o guia discord
 | 23/12/2026 | **Área BIG e Tintas e Pneus (A9):** só um movimento simples, em volta sem fim. **Bancada e Flow:** ficam como estão. |
 | 23/12/2026 | **Coletor e celular:** perfeitos como estão. Nada muda neles, em nenhuma das duas frentes. |
 | 23/12/2026 | **Capricho no lugar certo:** nas gaiolas do Lado A e do Lado B, muito bem elaborado. Nas áreas que ainda não são usadas, simples e bem-feito. |
+| 23/12/2026 | **Mapa limpo:** ao abrir, nenhuma letra em cima das ruas. As rotas só aparecem quando alguém aperta "Ver rotas no mapa", e somem no mesmo botão. Nada de bloco amarelo grande: tem que estar bonito para uma apresentação. |
+| 23/12/2026 | **Rua com mais de uma letra** (VP e VQ, H e L…): aparecem todas, numa faixa fina por rua, sem poluir. A busca de rota continua ativa em qualquer tela. |
+| 23/12/2026 | **Rua fora de uso:** só um sombreado em cima da rua, para avisar. Não tira gaiola, placa nem conta. |
+| 23/12/2026 | **A Frente A integra no painel tudo o que a Frente B fez:** o bip de verdade com as pessoas e as gaiolas, a abertura, o Passeio e a câmera. As animações se aproveitam como estão. |
 | 23/12/2026 | Se sobrar espaço na sessão, a Frente A pode fazer o que falta da Frente B, e registra no seu `ESTADO` cada arquivo em que mexeu. |
 
 Combinado com o dono, na mesma data:

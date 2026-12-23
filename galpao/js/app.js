@@ -152,6 +152,7 @@ function tela(V3) {
     baixo = null;
   });
   cv.addEventListener('pointercancel', () => { baixo = null; });
+  if (V3.cfg.painel) cv.addEventListener('pointerleave', () => { mouseMudou = false; V3.rotulos.sobre(null); });
   cv.addEventListener('wheel', () => { if (pe || V3.cfg.painel) return; parar(); V3.mexeram(); marcarVista(null); }, {passive: true});
 
   // ===================== quadro a quadro =====================
@@ -166,7 +167,7 @@ function tela(V3) {
     const g = V3.cfg.painel ? null : sobre || (sel && sel.rota ? sel : null); etiquetar(g && GA && GA.lista[g.i] === g ? g : null);
     if (dica) { const d = dicaDe, h = M3.clamp(cam.position.distanceTo(d) * 0.026, 0.62, 3.2); dica.position.set(d.x, d.y + GA.CH + 0.4 + h / 2, d.z); dica.scale.set(h * dica.userData.r, h, 1); }
     if (sel && sel.rota && caixaSel.visible) { const q = 1 + 0.035 * Math.sin(agora / 230); caixaSel.position.set(sel.x, sel.y + GA.CH / 2 + 0.06, sel.z); caixaSel.rotation.y = sel.ry; caixaSel.scale.set(V3.GAIOLA.w * 1.09 * q, GA.CH * 1.03, V3.GAIOLA.d * 1.13 * q); anelSel.position.set(sel.x, 0.045, sel.z); anelSel.scale.setScalar(q); }
-    if (mouseMudou && !baixo && !voando) { mouseMudou = false; const o = alvo(); sobre = o && o.rota ? o : null; cv.style.cursor = o ? 'pointer' : pe ? 'crosshair' : ''; }
+    if (mouseMudou && !baixo && !voando) { mouseMudou = false; const o = alvo(); sobre = o && o.rota ? o : null; if (V3.cfg.painel) V3.rotulos.sobre(o); cv.style.cursor = o ? 'pointer' : pe ? 'crosshair' : ''; }
   });
 
   // ===================== partida: a planta como no desenho, que ganha profundidade =====================

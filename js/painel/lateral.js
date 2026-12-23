@@ -43,15 +43,15 @@ function tileHTML(cs, i, kind, I, RMp, extra = '') {
   return `<button type="button" class="tl${kind === 's' ? ' sm' : ''}${c.conf === 'prov' ? ' pv' : ''}${FORA.has(c.id) ? ' fora' : ''}${sz}${extra}" data-code="${esc(c.r[0])}" data-k="${keyOf(c)}" style="--c:${I.color[c.r[0]]};--d:${90 + i * 10}ms" aria-label="${esc(lbl(c))}"><b>${esc(lbl(c))}</b>${sub}</button>`;
 }
 function renderPanel() {
-  if (st.v === 'home') { setPanel(''); return; }
+  if (st.v === 'home' || st.v === 'falta' || (st.v === 'side' && verRotas && estreita())) { setPanel(''); return; }
   const RMp = routes(); FORA = foraDoLugar();
   if (st.v === 'side') {
     const t = sideStats(st.side); let li = '';
     for (let r = 1; r <= 7; r++) { const I = ruaInfo(st.side, r);
-      li += `<li><button type="button" class="rr" data-r="${r}" style="--d:${50 + r * 25}ms" aria-label="Rua ${r}"><span class="rn">${r}</span>${miniHTML(I, st.side)}<span class="cnt"><b>${I.all.length}</b><small>${I.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`; }
+      li += `<li><button type="button" class="rr${ruaParada(st.side, r) ? ' pf' : ''}" data-r="${r}" style="--d:${50 + r * 25}ms" aria-label="Rua ${r}"><span class="rn">${r}</span>${miniHTML(I, st.side)}<span class="cnt"><b>${I.all.length}</b><small>${I.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`; }
     const X = xptInfo(st.side);
     li += `<li><button type="button" class="rr" data-x="1" style="--d:${50 + 8 * 25}ms" aria-label="XPT do ${SIDE[st.side]}"><span class="rn x">XPT</span>${miniX(X, st.side)}<span class="cnt"><b>${X.all.length}</b><small>${X.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`;
-    setPanel(`<div class="stg"><div><span class="plate" style="font-size:30px">${SIDE[st.side]}</span></div>
+    setPanel(`<div class="stg"><div class="ltop"><span class="plate" style="font-size:30px">${SIDE[st.side]}</span><button type="button" class="vrot" data-rotas>${OLHO}<span>Ver rotas no mapa</span></button></div>
       <div class="kp"><div><b data-n="${t.arm}">0</b><span>${t.arm === 1 ? 'gaiola' : 'gaiolas'}</span></div><div><b data-n="${t.som}">0</b><span>na sombra</span></div><div><b data-n="${t.free}">0</b><span>vagas livres</span></div></div></div>
       <ol class="rl">${li}</ol>`);
     return;
@@ -94,7 +94,7 @@ function renderPanel() {
       <div class="slbl">Sombra da rua ${st.r}<span>${I.g.sslots.length ? `${I.som.length} de ${I.g.sslots.length}` : I.som.length ? `${I.som.length}` : ''}</span></div>
       ${I.som.length ? `<div class="sgr">${sombra}</div>` : `<p class="none">${I.g.sslots.length ? 'Sombra vazia.' : 'Esta rua não tem área de sombra desenhada.'}</p>`}
       ${dg ? `<div class="dg"><h4>Diagnóstico da rua</h4>${dg}</div>` : ''}
-      <button type="button" class="add" data-stage="r">${PLUS}Stagear nesta rua</button></div>`);
+      <button type="button" class="add" data-stage="r">${PLUS}Stagear nesta rua</button>${chaveDeUso(st.side, st.r)}</div>`);
     return;
   }
   const R = RMp.get(st.code), list = R.N ? viewList(R) : [];
@@ -123,6 +123,8 @@ function renderPanel() {
 }
 panel.addEventListener('click', e => {
   const rr = e.target.closest('.rr'); if (rr) { if (rr.dataset.x) go({v: 'xpt', side: st.side}); else go({v: 'rua', side: st.side, r: +rr.dataset.r}); return; }
+  if (e.target.closest('[data-rotas]')) { trocarRotas(); return; }
+  if (e.target.closest('[data-uso]')) { trocarUso(st.side, st.r); return; }
   const ad = e.target.closest('[data-add],[data-stage]'); if (ad) { if (st.v === 'xpt') { openCons('xpt'); return; } openStage(st.v === 'xpt' ? {side: st.side, rua: 0} : {side: st.side, rua: st.r}); return; }
   const tl = e.target.closest('.tl[data-code]'); if (tl) { const c = cageByKey(tl.dataset.k, tl.dataset.code); selId = c ? c.id : 0; go({v: 'route', code: tl.dataset.code}); return; }
   const ck = e.target.closest('.ck'); if (ck) { selId = +ck.dataset.id; const c = S.cages.find(x => x.id === selId), R = routes().get(st.code);
@@ -138,6 +140,6 @@ panel.addEventListener('pointerover', e => {
   if (e.pointerType !== 'mouse') return;
   const rr = e.target.closest('.rr'); if (rr) setLit(st.side, rr.dataset.x ? 0 : +rr.dataset.r); else if (st.v === 'side') setLit();
   for (const x of cg.querySelectorAll('.peek')) x.classList.remove('peek');
-  const tl = e.target.closest('.tl[data-k]'); if (tl) { const sp = SPR.get(tl.dataset.k); if (sp) sp.classList.add('peek'); }
+  const tl = e.target.closest('.tl[data-k]'), c = tl && cageByKey(tl.dataset.k, tl.dataset.code); if (tl) { const sp = SPR.get(tl.dataset.k); if (sp) sp.classList.add('peek'); } if (!rr) MAPA4D.acender(c ? {id: c.id} : null);
 });
-panel.addEventListener('pointerleave', () => { setLit(); for (const x of cg.querySelectorAll('.peek')) x.classList.remove('peek'); });
+panel.addEventListener('pointerleave', () => { setLit(); MAPA4D.acender(null); for (const x of cg.querySelectorAll('.peek')) x.classList.remove('peek'); });

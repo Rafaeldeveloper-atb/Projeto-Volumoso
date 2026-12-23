@@ -82,7 +82,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b), noStage = d => 
   // ---------- o que se pergunta sobre o dia ----------
   chk('com gaiola fora e gaiola no stage, é a expedição', await dia() === 'expedicao', await dia());
   let x = comeco(); x.ini += 2; const vf4 = [8, 7, 6, 5].map(k => stagear(x, 'B', 1, 'r', k, 'VF4')); stagear(x, 'A', 3, 's', 0, 'VK2'); await mandar(x);
-  chk('só com stage: a fase, as ruas e o último bip', await dia() === 'stage' && igual(await dia('ruas'), [{lado: 'B', rua: 1, letras: ['VF'], gaiolas: 4}, {lado: 'A', rua: 3, letras: ['VK'], gaiolas: 1}]) && (await dia('ultimo')).tipo === 'stage' && (await dia('ultimo')).rua === 3, [await dia('ruas'), await dia('ultimo')]);
+  chk('só com stage: a fase, as ruas e o último bip', await dia() === 'stage' && igual(await dia('ruas'), [{lado: 'B', rua: 1, letras: ['VF'], fora: [], gaiolas: 4}, {lado: 'A', rua: 3, letras: ['VK'], fora: [], gaiolas: 1}]) && (await dia('ultimo')).tipo === 'stage' && (await dia('ultimo')).rua === 3, [await dia('ruas'), await dia('ultimo')]);
   chk('rota que ainda não começou a sair não falta', igual(await dia('faltam'), []), null);
   sair(x, vf4[0]); await mandar(x); let falta = await dia('faltam');
   chk('uma VF4 saiu: faltam 3, cada uma com o lugar dela', falta.length === 1 && falta[0].rota === 'VF4' && falta[0].n === 3 && falta[0].pontos.length === 3 && falta[0].pontos.every(p => p.length === 2 && p.every(Number.isFinite)), falta);

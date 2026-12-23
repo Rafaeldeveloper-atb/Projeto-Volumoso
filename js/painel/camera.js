@@ -5,6 +5,7 @@ const map = $('#map'), stage = $('#stage'), cg = $('#cg'), ov = $('#ov'), fx = $
 const VB = [1000, 1000 / G.aspect];
 for (const id of ['lines', 'fog', 'path', 'fly']) { const e = $('#' + id); e.setAttribute('viewBox', `0 0 ${VB[0]} ${VB[1]}`); e.setAttribute('preserveAspectRatio', 'none'); }
 for (const id of ['fm', 'fmr', 'fogr']) { const e = $('#' + id); e.setAttribute('x', 0); e.setAttribute('y', 0); e.setAttribute('width', VB[0]); e.setAttribute('height', VB[1]); }
+const PASSO_DA_GAIOLA = G.B[0].slots[1][0] - G.B[0].slots[0][0];            // de uma gaiola à vizinha; com menos de 17 pontos na tela, as rotas de uma rua se juntam (rotulos.js)
 let fitW = 1, fitH = 1, s = 1, tx = 0, ty = 0, abertura = 0;          // abertura: quando a planta começou a aparecer (performance.now)
 function layout() {
   const cw = map.clientWidth, ch = map.clientHeight;
@@ -14,9 +15,12 @@ function layout() {
 }
 function clamp() { const cw = map.clientWidth, ch = map.clientHeight, w = fitW * s, h = fitH * s;
   tx = Math.min(cw * .55, Math.max(cw * .45 - w, tx)); ty = Math.min(ch * .55, Math.max(ch * .45 - h, ty)); }
-function apply(fly, kind = 'fly') { stage.classList.remove('fly', 'glide', 'abre'); if (fly && !RM) stage.classList.add(kind); stage.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; stage.style.setProperty('--inv', (1 / s).toFixed(5)); }
-function insets() { const wide = innerWidth >= 900, on = panel.classList.contains('on');
-  return {t: 84, r: wide && on ? 432 : 20, b: !wide && on ? panel.offsetHeight + 12 : 94, l: wide ? 76 : 16}; }
+function apply(fly, kind = 'fly') { stage.classList.remove('fly', 'glide', 'abre'); if (fly && !RM) stage.classList.add(kind); stage.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; stage.style.setProperty('--inv', (1 / s).toFixed(5)); stage.classList.toggle('junto', PASSO_DA_GAIOLA * fitW * s < 17); }
+/** O que cobre o mapa em cada borda: o cabeçalho, a faixa do que falta expedir, o painel e a busca. */
+function insets() {
+  const wide = innerWidth >= 900, on = panel.classList.contains('on'), falta = st.v === 'falta';
+  return {t: falta ? $('#falta').getBoundingClientRect().bottom + 8 : 84, r: wide && on ? 432 : 20, b: !wide && on ? panel.offsetHeight + 12 : 94, l: wide ? 76 : 16};
+}
 /** Roda f quando a câmera termina de chegar: o fim de um movimento do .stage que começou depois desta chamada (o fim
  *  da etapa anterior, que pode chegar atrasado, não conta). Se ela não se mexer, depois de ms. */
 function aposCamera(f, ms) {

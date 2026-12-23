@@ -94,7 +94,7 @@ function feixe(areas, rx, quais) {
   }
 }
 let litKey = '';
-function setLit(side, r) { const k = side ? `${side}-${r}-` : ''; if (k === litKey) return; litKey = k;
+function setLit(side, r) { const k = side ? `${side}-${r}-` : ''; if (k === litKey) return; litKey = k; MAPA4D.acender(side ? {lado: side, rua: +r} : null);
   for (const [kk, e] of SPR) e.classList.toggle('lit', !!k && kk.startsWith(k));
   for (const h of ov.querySelectorAll('.hs.rua,.hs.xp')) h.classList.toggle('on', !!k && `${h.dataset.side}-${h.dataset.r}-` === k); }
-function peekCage(c) { const e = SPR.get(keyOf(c)); if (!e) return; e.classList.add('peek'); setTimeout(() => e.classList.remove('peek'), 1200); }
+function peekCage(c) { MAPA4D.acender({id: c.id}); setTimeout(() => MAPA4D.acender(null), 1200); const e = SPR.get(keyOf(c)); if (!e) return; e.classList.add('peek'); setTimeout(() => e.classList.remove('peek'), 1200); }

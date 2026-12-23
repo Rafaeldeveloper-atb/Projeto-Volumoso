@@ -145,7 +145,7 @@ V3.modulo('gaiolas', V3 => {
     const g = Object.assign({i: livres.pop(), x: 0, y: 0, z: 0, ry: 0, dx: 0, dz: 0, s: 1, nivel: 0.8}, o), sorte = semente((g.semente || g.i * 7919 + 17) % 2147483646 + 1); sorte(); sorte(); g.q = g.f = -1;
     Object.assign(g, encher(sorte, g.nivel, g.tipo)); g.is = g.sc.map(() => sacosLivres.pop()).filter(k => k !== undefined); g.is.forEach(k => sacosEmUso.add(k)); lista[g.i] = g; vestir(g); if (g.rota) folha(g); if (g.rua) { g.rua.ocup.add(g.area + g.k); g.rua.gaiolas.push(g); } desenhar(g); V3.sombra(); return g;
   }
-  function soltar(g) { if (g.rua && g.rua.gaiolas.includes(g)) { g.rua.ocup.delete(g.area + g.k); g.rua.gaiolas.splice(g.rua.gaiolas.indexOf(g), 1); } }
+  function soltar(g) { g.solta = true; if (g.rua && g.rua.gaiolas.includes(g)) { g.rua.ocup.delete(g.area + g.k); g.rua.gaiolas.splice(g.rua.gaiolas.indexOf(g), 1); } }
   function apagar(g) { if (lista[g.i] !== g) return; soltar(g); g.s = 0; g.cx = []; desenhar(g); afastar(g); semFolha(g); g.is.forEach(k => { sacosEmUso.delete(k); sacosLivres.push(k); }); g.is = []; if (g.eti) { cena.remove(g.eti); g.eti.material.map.dispose(); g.eti.material.dispose(); g.eti = null; } lista[g.i] = null; livres.push(g.i); V3.sombra(); }
   /** Põe a rota numa gaiola, {id, rota: 'VX6·7', rotas: ['VX6', 'VX7'], fora}, com a folha no portão. Sem nada, ela volta a ser cenário. */
   function rotular(g, {id, rota = '', rotas = [], fora = false} = {}) { Object.assign(g, {id, rota, rotas, fora}); if (rota) folha(g); else semFolha(g); desenhar(g); }

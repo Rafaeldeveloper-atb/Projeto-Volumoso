@@ -4,13 +4,13 @@ let hoverZone = '', mapaDe = '', zpT0 = 0, zpDl = [];        // zpT0 e zpDl: qua
 const holeSVG = (b, rx = 6) => `<rect x="${b[0] * VB[0]}" y="${b[1] * VB[1]}" width="${(b[2] - b[0]) * VB[0]}" height="${(b[3] - b[1]) * VB[1]}" rx="${rx}" fill="#000"/>`;
 const zoneRect = k => k === 'B' || k === 'A' ? G.zone[k] : k === 'xB' ? G.xzone.B : G.xzone.A;
 function renderMap() {
-  MAPA4D.mandar(); if (MAPA4D.naTela()) return;                // com o mapa 4D, quem desenha é o galpão
+  MAPA4D.mandar(); MAPA4D.mostrar(); if (MAPA4D.naTela()) return;                // com o mapa 4D, quem desenha é o galpão
   const vk = JSON.stringify([st.v, st.side, st.r, st.code]), mesmo = vk === mapaDe; mapaDe = vk;   // mesmo lugar: sem repetir as entradas
   const holes = [], hot = new Set(); let pins = '', hs = '', path = '', ficam = false;
   hs += `<button type="button" class="zone c" data-cons="big" style="${rect(G.big)}" aria-label="Área Big"></button><button type="button" class="zone c" data-cons="tint" style="${rect(G.tint)}" aria-label="Tintas e pneus"></button>`;
   for (const sd of ['B', 'A']) G[sd].forEach((g, i) => {        // sombra com mais gaiolas do que o desenho: "+N" embaixo dela
-    const n = ruaInfo(sd, i + 1).som.length - g.sslots.length;
-    if (n > 0 && (st.v === 'home' || st.v !== 'side' || st.side === sd)) pins += `<span class="ovf" style="left:${pct(g.sarea[2])};top:${pct(g.sarea[3])}" title="Sombra acima do desenho">+${n}</span>`;
+    const n = alemDoDesenho(sd, i + 1);
+    if (n > 0 && (!(st.v === 'side' || st.v === 'falta') || !st.side || st.side === sd)) pins += `<span class="ovf" style="left:${pct(g.sarea[2])};top:${pct(g.sarea[3])}" title="Sombra acima do desenho">+${n}</span>`;
   });
   if (st.v === 'home') {
     if (hoverZone) holes.push(zoneRect(hoverZone));
@@ -22,15 +22,16 @@ function renderMap() {
     else {
       // As placas entram uma depois da outra (na abertura, enquanto a planta assenta) e depois piscam em amarelo, sem parar.
       zpT0 = performance.now(); zpDl = zpT0 - abertura < 1200 ? [.75, .87, 1.05, 1.15] : [.4, .48, .6, .66];
-      const placa = (k, x, y, nome, i) => `<div class="zp${k.length > 1 ? ' x' : ''}" style="left:${pct(x)};top:${pct(y)};animation-delay:${zpDl[i]}s;--hd:${(zpDl[i] + .85).toFixed(2)}s">`
+      const placa = (k, x, y, nome, i, alto = y) => `<div class="zp${k.length > 1 ? ' x' : ''}" style="left:${pct(x)};top:${pct(y)};--alto:${pct(alto)};animation-delay:${zpDl[i]}s;--hd:${(zpDl[i] + .85).toFixed(2)}s">`
         + `<span class="pw"><i></i><span class="plate">${nome}</span></span><small><b data-n="${conta(k)}" data-k="${k}" data-i="${i}">0</b> <span>gaiolas</span></small></div>`;
       ['B', 'A'].forEach((sd, i) => { const b0 = G[sd][0].block, b6 = G[sd][6].block;
-        hs += `<button type="button" class="zone" data-zone="${sd}" style="${rect(G.zone[sd])}" aria-label="Abrir o ${SIDE[sd]}"></button>` + placa(sd, (b0[0] + b0[2]) / 2, (b0[1] + b6[3]) / 2, SIDE[sd], i); });
+        hs += `<button type="button" class="zone" data-zone="${sd}" style="${rect(G.zone[sd])}" aria-label="Abrir o ${SIDE[sd]}"></button>` + placa(sd, (b0[0] + b0[2]) / 2, (b0[1] + b6[3]) / 2, SIDE[sd], i, b0[1]); });
       ['B', 'A'].forEach((sd, i) => { const b = G.xpt[sd].block;
         hs += `<button type="button" class="zone" data-zone="x${sd}" style="${rect(G.xzone[sd])}" aria-label="Abrir o XPT do ${SIDE[sd]}"></button>` + placa('x' + sd, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, `XPT ${sd}`, i + 2); });
     }
   } else {
     if (st.v === 'side') holes.push(G.zone[st.side]);
+    if (st.v === 'falta' && st.side) holes.push(G.zone[st.side], G.xzone[st.side]);
     for (const sd of ['B', 'A']) {
       G[sd].forEach((g, i) => {
         hs += `<button type="button" class="hs rua" data-side="${sd}" data-r="${i + 1}" style="${rect(union([g.head, g.block]))}" aria-label="Rua ${i + 1}, ${SIDE[sd]}"></button>`;
@@ -72,8 +73,8 @@ function renderMap() {
   for (const c of S.cages) { const f = fora.get(c.id); if (!f) continue;
     const ve = st.v === 'home' || (st.v === 'side' && c.side === st.side) || (st.v === 'rua' && c.side === st.side && c.rua === st.r) || ((st.v === 'route' || st.v === 'som') && c.r.includes(st.code));
     if (ve) pins += `<span class="anel" style="${rect(pad(slotOf(c), .002))}" title="${esc(lbl(c) + ' fora do lugar: ' + f.texto)}"></span>`; }
-  $('#holes').innerHTML = holes.map(b => holeSVG(b, st.v === 'home' || st.v === 'side' ? 12 : 6)).join('');
-  $('#fog').classList.toggle('on', holes.length > 0);
+  $('#holes').innerHTML = holes.map(b => holeSVG(b, st.v === 'home' || st.v === 'side' || st.v === 'falta' ? 12 : 6)).join('');
+  $('#fog').classList.toggle('on', holes.length > 0); sombrearRuas();
   for (const [k, e] of SPR) e.classList.toggle('hot', hot.has(k));
   $('#path').innerHTML = path;
   const pp = $('#path path'); if (pp) pp.style.setProperty('--len', Math.ceil(pp.getTotalLength()) + 2);
@@ -117,8 +118,8 @@ ov.addEventListener('click', e => {
   const cz = e.target.closest('[data-cons]'); if (cz) { openCons(cz.dataset.cons); return; }
   const z = e.target.closest('.zone[data-zone]'); if (z) { hoverZone = ''; const k = z.dataset.zone; go(k.length === 1 ? {v: 'side', side: k} : {v: 'xpt', side: k.slice(1)}); return; }
   const c = e.target.closest('.hs.cage'); if (c) { if (st.v === 'route' && c.dataset.id) { selId = +c.dataset.id; renderPanel(); } else go({v: 'route', code: c.dataset.code}); return; }
-  const x = e.target.closest('.hs.xp'); if (x) { go({v: 'xpt', side: x.dataset.side}); return; }
-  const r = e.target.closest('.hs.rua'); if (r) go({v: 'rua', side: r.dataset.side, r: +r.dataset.r});
+  const x = e.target.closest('.hs.xp'); if (x) { abrirDoMapa({v: 'xpt', side: x.dataset.side}); return; }
+  const r = e.target.closest('.hs.rua'); if (r) abrirDoMapa({v: 'rua', side: r.dataset.side, r: +r.dataset.r});
 });
 ov.addEventListener('pointerover', e => {
   if (e.pointerType !== 'mouse') return;

@@ -102,7 +102,7 @@ function recomecarDia(estado) {
   for (const j of ['#tudo', '#exped', '#vagas', '#con', '#cons']) $(j).hidden = true;
   conPasso = ''; apsAberto = false; apRen = apDesl = '';
   expTab = 'and'; expOrd = expVolta = 'rota'; menuOrd = false; sortBy = 'B'; vagCorr = -1; selId = 0;
-  q.value = ''; q.blur(); sug.hidden = true;
+  q.value = ''; q.blur(); sug.hidden = true; verRotas = false; novas.clear();
   esquecerCorredor();
   go({v: 'home'}); syncSprites('anim'); redesenharFolhas();
   toast('Novo dia: mapa limpo');
@@ -112,6 +112,7 @@ function aoMudar(d) {
   if (mudouDia(d)) { recomecarDia(d); return; }
   aplicarEstado(d);
   if (primeira) { render(); syncSprites('anim'); redesenharFolhas(); return; }      // o painel abriu sem rede: o dia chega inteiro, sem avisar bips antigos
+  for (const e of novos) if (e.tipo === 'stage' && !e.desfeito && e.ids.length) mostrarNova(e.ids[0]);
   render();
   const outros = novos.filter(e => e.dev !== PANEL_ID);
   const voos = outros.filter(e => e.tipo === 'stage' && e.prev && e.cage && e.cage.side);

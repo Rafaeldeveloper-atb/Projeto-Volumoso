@@ -21,7 +21,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 #boot p{margin:0;font-weight:600;opacity:.75}
 .map{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:radial-gradient(ellipse at 50% 48%,var(--glow),var(--ground) 72%)}
 .map iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}
-.m4d .map iframe{visibility:visible}
+/* .9999: com o mapa opaco, o Chrome deixa de desenhá-lo em volta do painel branco que rola em cima dele (um bloco escuro no celular, uma faixa no computador) */
+.m4d .map iframe{visibility:visible;opacity:.9999}
 .m4d .stage{display:none}
 .stage{position:absolute;left:0;top:0;transform-origin:0 0;--inv:1;--u:1}
 .stage.fly{transition:transform .7s cubic-bezier(.5,0,.2,1)}
@@ -473,6 +474,90 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 .vn{grid-column:1/-1;margin:0;font:800 15px/1.25 var(--cond);letter-spacing:.01em}
 .vn.ok{font:700 14px/1.3 Barlow,sans-serif;color:var(--ok)}
 .sum .sf{color:#8A5A00}
+/* As rotas em cima do mapa (js/painel/rotulos.js). "Ver rotas no mapa" mora ao lado da busca e vira "Esconder rotas". */
+.vrot{flex:none;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 17px 0 14px;border:0;border-radius:22px;background:var(--navy);color:#fff;font:700 18px/1 var(--cond);letter-spacing:.01em;white-space:nowrap;transition:background .25s,color .25s,transform .15s}
+.vrot:hover{background:#3A4094}
+.vrot:active{transform:scale(.97)}
+.sbox .vrot svg,.vrot svg{width:21px;height:21px;color:inherit}
+.vrot i{font-style:normal}
+.vrot .e,.vrot .risco{display:none}
+.vrot[aria-pressed=true]{background:var(--yel);color:var(--blk)}
+.vrot[aria-pressed=true]:hover{background:#FFEE57}
+.vrot[aria-pressed=true] .v{display:none}
+.vrot[aria-pressed=true] .e,.vrot[aria-pressed=true] .risco{display:inline}
+.sbox input{min-width:0}
+.ltop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ltop .vrot{display:none}
+@media(max-width:899px){.ltop .vrot{display:inline-flex}}
+@media(max-width:480px){.sbox .vrot{padding:0 13px 0 11px;font-size:17px}.sbox .vrot .v i{display:none}}
+/* "Ver no mapa": a faixa com quantas faltam expedir, e o mapa livre embaixo dela */
+#falta{position:fixed;z-index:7;top:78px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:5px 5px 5px 16px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 14px 40px rgba(0,0,0,.42);font:700 19px/1.1 var(--cond);white-space:nowrap;animation:crin .45s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes crfa{from{opacity:0;transform:translate(-50%,-14px)}}
+#falta{animation-name:crfa}
+#falta p{margin:0 8px 0 0;display:flex;align-items:center;gap:7px}
+#falta p b{font:800 24px/1 var(--cond);padding:4px 9px 5px;border-radius:8px;font-variant-numeric:tabular-nums}
+#falta p svg{width:22px;height:22px;color:var(--ok)}
+#falta div{display:flex;gap:6px}
+#falta div button{border:0;background:var(--soft);color:var(--ink);font:700 18px/1 var(--cond);height:44px;padding:0 13px;border-radius:9px;display:inline-flex;align-items:center;gap:7px}
+#falta div button b{font:800 18px/1 var(--cond);background:var(--paper);padding:4px 7px 5px;border-radius:6px;font-variant-numeric:tabular-nums}
+#falta div button[aria-pressed=true]{background:var(--navy);color:#fff}
+#falta div button[aria-pressed=true] b{background:var(--yel);color:var(--blk)}
+#falta .xb{width:44px;height:44px;border-radius:9px}
+@media(max-width:899px){#falta{left:12px;right:12px;transform:none;flex-wrap:wrap;padding:8px;justify-content:space-between}@keyframes crfa{from{opacity:0;transform:translateY(-14px)}}#falta p{order:0;margin-left:6px}#falta .xb{order:1}#falta div{order:2;flex:1 0 100%}#falta div button{flex:1;justify-content:center}.faltando .zoom{top:206px}}
+.shd .csv.nm{background:var(--yel);color:var(--blk);font-weight:800}
+.shd .csv.nm:hover{background:#FFEE57;color:var(--blk)}
+/* na planta: as faixas de vidro, na medida das gaiolas (--u e --inv: ver camera.js); com a gaiola pequena demais na tela, um rótulo por rua (.junto) */
+#rot{--vidro:#13163E;transition:opacity .18s}
+#rot,#rot>div{position:absolute;inset:0;pointer-events:none}
+#rot.sai{opacity:0}
+#rot .gr,#rot .gj,#rot .luz i{position:absolute}
+#rot .gr{--f:calc(min(11.4px/var(--u),20px*var(--inv))*var(--k));--l:calc(min(24.6px/var(--u),46px*var(--inv)));width:calc(var(--l) + .4px);transform:translate(-50%,-50%);pointer-events:auto;border:0;padding:0;background:var(--vidro);color:#fff;font:800 var(--f)/1.3 var(--cond);text-align:center;box-shadow:inset 1px 0 rgba(255,255,255,.13),0 .1em .2em rgba(5,7,30,.45);white-space:nowrap}
+#rot .gr.p{border-radius:.32em 0 0 .32em;box-shadow:0 .1em .2em rgba(5,7,30,.45)}
+#rot .gr.u{border-radius:0 .32em .32em 0}
+#rot .gr.p.u{border-radius:.32em}
+#rot .gr:hover{background:#3A4094}
+#rot .gr.fo{background:#FF8A1F;color:var(--blk)}
+#rot .gr.nv{background:var(--yel);color:var(--blk)}
+#rot.falta .gr,#rot.falta .gj{color:var(--yel)}
+#rot .gj{display:none;transform:translate(-50%,-50%) scale(var(--inv));background:var(--vidro);color:#fff;font:800 14px/1.2 var(--cond);padding:2px 8px 3px;border-radius:6px;box-shadow:0 3px 10px rgba(5,7,30,.45);white-space:nowrap}
+.junto #rot .gr{display:none}
+.junto #rot .gj{display:block}
+/* no início, com "Ver rotas no mapa": a lista das ruas em cima de cada lado, e a placa do lado vira o título dela */
+#rot .lst{position:absolute;transform:translateX(-50%);display:grid;grid-template-rows:repeat(7,1fr);align-items:center;justify-items:start}
+#rot .gl{--f:clamp(11px,1.45vw,23px);display:flex;align-items:center;height:1.55em;padding:0 .5em 0 0;border-radius:.42em;background:rgba(15,18,56,.9);color:#fff;font:800 var(--f)/1 var(--cond);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 .12em .4em rgba(5,7,30,.4)}
+#rot .gl em{width:1.5em;margin-right:.32em;text-align:center;font-style:normal;color:var(--yel);box-shadow:inset -1px 0 rgba(255,255,255,.17)}
+#rot .gl span{width:1.5em}
+#rot .gl.z span{color:rgba(255,255,255,.4)}
+#rot .gl .f{color:#FF9A3D}
+#rot .gl{pointer-events:auto;cursor:pointer}
+#rot .gl:hover{background:#2D3277}
+@keyframes entraLinha{from{opacity:0;transform:translateY(.7em)}}
+#rot:not(.quieto) .gl{animation:entraLinha .36s calc(.09s + var(--i)*.045s) cubic-bezier(.2,.8,.2,1) backwards}
+#rot:not(.quieto) .gr{animation:entraFaixa .3s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes entraFaixa{from{opacity:0}}
+#ov .zp:not(.x){transition:top .5s cubic-bezier(.5,0,.2,1)}
+#ov .zp:not(.x) .pw,#ov .zp:not(.x) small{transition:transform .5s cubic-bezier(.5,0,.2,1),opacity .25s}
+.lista #ov .zp:not(.x){top:var(--alto)!important}
+.lista #ov .zp:not(.x) .pw{transform:translateY(6%) scale(.54)}
+.lista #ov .zp:not(.x) small{opacity:0}
+#rot .luz i{border-radius:calc(4px/var(--u));background:rgba(255,230,0,.34);box-shadow:inset 0 0 0 calc(1.8px/var(--u)) var(--yel)}
+@keyframes luzFalta{50%{opacity:.18}}
+@media (prefers-reduced-motion:no-preference){#rot.falta .luz{animation:luzFalta 1.2s ease-in-out infinite}}
+/* Rua fora de uso (js/painel/foradeuso.js): o mesmo escurecido de quando se olha outra rua, só em cima dela */
+#uso,#uso i{position:absolute;pointer-events:none}
+#uso{inset:0}
+#uso i{border-radius:calc(8px*var(--inv));background:rgba(8,10,36,.64);transition:opacity .35s;animation:usoEntra .35s backwards}
+#uso.leve i{opacity:.55}
+#uso i.sai{opacity:0}
+#uso i[hidden]{display:none}
+@keyframes usoEntra{from{opacity:0}}
+.rr.pf,#rot .gl.pf{opacity:.5}
+.uso{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;margin-top:6px;padding:0 4px;border:0;background:transparent;color:var(--mute);font-weight:600;font-size:16px}
+.uso i{flex:none;position:relative;width:46px;height:27px;border-radius:14px;background:#C3C9D8;transition:background .2s}
+.uso i::after{content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(5,7,30,.35);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.uso[aria-checked=true]{color:var(--ink)}
+.uso[aria-checked=true] i{background:var(--navy)}
+.uso[aria-checked=true] i::after{transform:translateX(19px)}
 /* Gaiola fora do lugar (stage confirmado no alerta): contorno laranja no mapa e no painel */
 #ov>.anel{position:absolute;pointer-events:none;border:calc(3px*var(--inv)) solid #FF7A00;border-radius:calc(7px*var(--inv));box-shadow:0 0 calc(12px*var(--inv)) rgba(255,122,0,.85),inset 0 0 calc(8px*var(--inv)) rgba(255,122,0,.45)}
 @keyframes foraPulsa{50%{box-shadow:0 0 calc(22px*var(--inv)) rgb(255,122,0),inset 0 0 calc(10px*var(--inv)) rgba(255,122,0,.7)}}

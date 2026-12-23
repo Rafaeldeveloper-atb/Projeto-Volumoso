@@ -11,7 +11,7 @@
 
   const coletor = new URLSearchParams(location.search).get('tela') === 'coletor', raiz = new URL('../../', location.href).href, casa = raiz + (coletor ? 'coletor/' : '');
   // Do painel, só a ficha: o quadro inteiro é a folha da rua (ou da rota). O mapinha, a barra de cima, os avisos e os botões não aparecem.
-  const FICHA = '<style>.map,.bar,.zoom,.search,#toast{visibility:hidden!important}.panel,.panel.on{inset:0;width:auto;height:auto;padding:0;border-radius:0;box-shadow:none;transform:none;overflow:hidden}.panel::before,.panel .add,.panel .dg{display:none}</style>';
+  const FICHA = '<style>.map,.bar,.zoom,.search,#toast{visibility:hidden!important}.panel,.panel.on{inset:0;width:auto;height:auto;padding:0;border-radius:0;box-shadow:none;transform:none;overflow:hidden}.panel::before,.panel .add,.panel .uso,.panel .dg{display:none}</style>';
   const script = (nome, fim) => new RegExp(`<script src="(?:\\.\\./)?js/${nome}\\.js[^>]*></script>${fim || ''}`);
   fetch(casa + 'index.html').then(r => { if (!r.ok) throw new Error('a página do sistema não abriu'); return r.text(); }).then(html => {
     const pagina = html.replace('<head>', `<head>\n<base href="${casa}">`).replace('</head>', (coletor ? '' : FICHA) + '</head>').replace(script('aparelho', '\\s*'), '').replace(script('config', '\\s*'), '').replace(script('api'), `<script src="${raiz}galpao/replica/planilha.js?v=eea768c3"></script>`);

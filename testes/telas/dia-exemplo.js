@@ -1,9 +1,10 @@
 // Dias prontos, no formato da resposta da planilha ("estado" em servidor/Codigo.gs), para mandar ao Galpão 4D pela ponte: V3.ponte.estado(dia).
-//   const {comeco, stage, expedicao, cheio} = require('./dia-exemplo');
+//   const {comeco, stage, expedicao, cheio, varias} = require('./dia-exemplo');
 //   comeco()      nada bipado ainda
 //   stage()       o meio do stage: ruas pela metade, uma ilhota, sombras e uma gaiola fora do lugar
 //   expedicao()   ruas cheias e uma parte já fora: a caminho, e nas vagas
 //   cheio()       um lugar de cada: todas as fileiras, ilhotas e sombras, e duas sombras além do desenho
+//   varias()      ruas com mais de uma letra (de uma a seis), e a rua 6 do Lado A vazia
 // Cada chamada devolve um dia novo, que o teste pode mexer. stagear(dia, …), sair(dia, …), chegar(dia, …) e desfazer(dia, …) são bips.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -32,4 +33,6 @@ function cheio() {
   const d = ruasCheias(); for (const side of LADOS) for (const rua of RUAS) { for (let k = 0; k < 5; k++) stagear(d, side, rua, 'i', k, rotaDe(side, rua, k)); for (let k = 0; k < cheias(side); k++) stagear(d, side, rua, 's', k, rotaDe(side, rua, k)); }
   stagear(d, 'B', 3, 's', 4, 'VS1'); stagear(d, 'A', 1, 's', 5, 'VC1'); return d;
 }
-module.exports = {G, LETRA, comeco, stage, expedicao, cheio, stagear, sair, chegar, desfazer};
+const JUNTAS = {B: [['VF'], ['VG', 'VH'], ['VP', 'VQ', 'VS'], ['H', 'L'], ['VW'], ['H', 'L', 'VD', 'VX'], ['VT']], A: [['VC'], ['H', 'L', 'VJ'], ['VK'], ['VL', 'VM'], ['H', 'L', 'VB', 'VR', 'VY', 'VZ'], [], ['VP', 'VQ', 'VU']]};
+function varias() { const d = comeco(); for (const side of LADOS) JUNTAS[side].forEach((l, i) => { if (l.length) for (let k = 0; k < 18; k++) stagear(d, side, i + 1, 'r', k, l[k % l.length] + (k % 9 + 1)); }); return d; }
+module.exports = {G, LETRA, JUNTAS, comeco, stage, expedicao, cheio, varias, stagear, sair, chegar, desfazer};

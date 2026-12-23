@@ -31,13 +31,14 @@ function drawTudo() {
   const tile = R => `<button type="button" class="tile${R.N ? '' : ' gone'}" data-code="${esc(R.code)}" style="--d:${Math.min(d++, 24) * 22}ms"><span class="tc">${esc(R.code)}</span>${R.rua ? miniHTML(ruaInfo(R.side, R.rua), R.side, R.code) : miniX(xptInfo(R.side), R.side, R.code)}<span class="tw">${R.rua ? 'Rua ' + R.rua : 'XPT'} · ${SIDE[R.side]}${R.vagas.length ? ` <b>→ ${eVagas(R)}</b>` : ''}</span><span class="tags">${etiquetas(R)}</span>${falta(R)}</button>`;
   const body = groups.filter(g => g[1].length).map(([t, l]) => `<h3 class="grp">${esc(t)} · ${l.length}</h3><div class="tiles">${l.map(tile).join('')}</div>`).join('')
     || `<div class="empty">${sortBy === 'exp' ? 'Nenhuma gaiola saiu ainda. Quando você der baixa, ela aparece aqui.' : 'Nenhuma gaiola no stage agora.'}<button type="button" class="haz" data-scan>${QR}Abrir o coletor</button></div>`;
-  $('#tudoB').innerHTML = `<div class="shd"><span class="plate">Ver tudo</span><span class="sum">${live.length} ${live.length === 1 ? 'rota' : 'rotas'} · ${arm} ${arm === 1 ? 'gaiola' : 'gaiolas'} no stage · ao vivo · dia ${fmtDia(S.dia)}</span><button type="button" class="csv" data-planilha>${BAIXAR}<span>Baixar planilha</span></button><button type="button" class="xb" aria-label="Fechar">×</button></div>
+  $('#tudoB').innerHTML = `<div class="shd"><span class="plate">Ver tudo</span><span class="sum">${live.length} ${live.length === 1 ? 'rota' : 'rotas'} · ${arm} ${arm === 1 ? 'gaiola' : 'gaiolas'} no stage · ao vivo · dia ${fmtDia(S.dia)}</span><button type="button" class="csv nm" data-mapa>${NO_MAPA}<span>Ver no mapa</span></button><button type="button" class="csv" data-planilha>${BAIXAR}<span>Baixar planilha</span></button><button type="button" class="xb" aria-label="Fechar">×</button></div>
     <div class="tabs" role="group" aria-label="Ordenar">${[['A', 'Lado A'], ['B', 'Lado B'], ['pend', 'A expedir'], ['exp', 'Expedidas']].map(([k, t]) => `<button type="button" data-sort="${k}" aria-pressed="${sortBy === k}">${t}</button>`).join('')}</div>${body}`;
 }
 $('#tudo').addEventListener('click', e => {
   if (e.target === $('#tudo') || e.target.closest('.xb')) { closeTudo(); return; }
   const sb = e.target.closest('[data-sort]'); if (sb) { sortBy = sb.dataset.sort; drawTudo(); return; }
   if (e.target.closest('[data-scan]')) { closeTudo(); abrirConectar(); return; }
+  if (e.target.closest('[data-mapa]')) { verNoMapa('tudo'); return; }
   if (e.target.closest('[data-planilha]')) { baixarPlanilha(); return; }
   const t = e.target.closest('.tile'); if (t) { closeTudo(); selId = 0; go({v: 'route', code: t.dataset.code}); }
 });

@@ -18,4 +18,4 @@ q.addEventListener('keydown', e => {
 sug.addEventListener('pointerdown', e => e.preventDefault());
 sug.addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) pick(b.dataset.code); });
 q.addEventListener('blur', () => setTimeout(() => { sug.hidden = true; }, 120));
-function pick(code) { sug.hidden = true; q.value = ''; q.blur(); if (!$('#tudo').hidden) closeTudo(); selId = 0; go({v: 'route', code}); }
+function pick(code) { sug.hidden = true; q.value = ''; q.blur(); if (!$('#tudo').hidden) closeTudo(); selId = 0; go(Object.assign({v: 'route', code}, st.v === 'falta' ? {volta: st} : {})); }

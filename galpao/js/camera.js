@@ -1,7 +1,7 @@
 // Galpão 4D do volumoso · VISTAS: de onde se vê o galpão. É por aqui que o painel, os botões e as cenas pedem a câmera:
 //   await V3.vistas.ir({tipo: 'rua', lado: 'B', rua: 3})      true quando a câmera chegou, false se foi interrompida; {ja: true}: sem voo
 //   V3.vistas.aproximar(1 ou -1)   V3.vistas.parar()   V3.vistas.atual()   await V3.vistas.abertura()
-// Vistas: {tipo: 'geral' | 'planta' | 'dentro' | 'passeio'} | {tipo: 'lado' | 'xpt', lado: 'A'} | {tipo: 'rua', lado: 'B', rua: 3} | {tipo: 'pontos', pontos: [[x, z], …]}
+// Vistas: {tipo: 'geral' | 'planta' | 'ruas' | 'dentro' | 'passeio'} | {tipo: 'lado' | 'xpt', lado: 'A'} | {tipo: 'rua', lado: 'B', rua: 3} | {tipo: 'pontos', pontos: [[x, z], …]}
 // Toda vista cabe inteira na parte livre da tela: a que o painel, os botões e a réplica do sistema não cobrem. Se essa parte muda, ou a janela
 // muda de tamanho, a vista se encaixa de novo sozinha, menos quando a pessoa já mexeu na câmera.
 'use strict';
@@ -35,6 +35,7 @@ V3.modulo('vistas', V3 => {
   /** A caixa que cobre estes lugares de gaiola, com a gaiola inteira e um respiro. menor: o tamanho mínimo, para um lugar só não ficar colado na câmera. */
   function envolver(l, ar = 0.9, menor = 0) { const x = l.map(p => p[0]), z = l.map(p => p[1]), cx = (Math.min(...x) + Math.max(...x)) / 2, cz = (Math.min(...z) + Math.max(...z)) / 2, dx = Math.max(menor, Math.max(...x) - cx + GW + ar), dz = Math.max(menor * 0.6, Math.max(...z) - cz + GD + ar); return caixa(cx - dx, cz - dz, cx + dx, cz + dz, 3.9); }
   const lugares = r => ['r', 'i', 's'].flatMap(a => V3.gaiolas.lugares(r, a).map((_, k) => V3.gaiolas.lugar(r, a, k))).map(c => [c.x, c.z]);
+  const doXpt = lado => V3.gaiolas.lugares({lado, n: 0}, 'x').map((v, k) => v && V3.gaiolas.lugar({lado, n: 0}, 'x', k)).filter(Boolean).map(c => [c.x, c.z]);
   /** Uma fileira comprida, de frente; em tela estreita e alta, ao longo dela, vista do corredor: assim as gaiolas ficam maiores. */
   function comprida(pontos, s) { const de = encaixar(pontos, 50 * RAD, s * 0.1, 32), ao = encaixar(pontos, 46 * RAD, s * 1.36, 32); return ao.longe < de.longe * 0.72 ? ao : de; }
 
@@ -55,8 +56,9 @@ V3.modulo('vistas', V3 => {
     if (V.p) { const A = aspecto(), f = A >= 1.45 ? 1 : A >= 1 ? 1.14 : A >= 0.7 ? 1.3 : 1.5; return {p: V.p.map((q, i) => V.a[i] + (q - V.a[i]) * f), a: V.a, fov: V.fov}; }
     const s = V.lado === 'A' ? 1 : -1, r = V.tipo === 'rua' && V3.RUAS.find(r => r.lado === V.lado && r.n === V.rua);
     if (r) return comprida(envolver(lugares(r), 0.7), s);
-    if (V.tipo === 'xpt') return comprida(envolver(V3.gaiolas.lugares({lado: V.lado, n: 0}, 'x').map((v, k) => v && V3.gaiolas.lugar({lado: V.lado, n: 0}, 'x', k)).filter(Boolean).map(c => [c.x, c.z]), 0.7), s);
-    if (V.tipo === 'lado') return encaixar(envolver(V3.RUAS.filter(r => r.lado === V.lado).flatMap(lugares), 0.8), 50 * RAD, s * 0.12, 32);
+    if (V.tipo === 'xpt') return comprida(envolver(doXpt(V.lado), 0.7), s);
+    if (V.tipo === 'lado') return encaixar(envolver([...V3.RUAS.filter(r => r.lado === V.lado).flatMap(lugares), ...(V.xpt ? doXpt(V.lado) : [])], 0.8), 50 * RAD, s * 0.12, 32);
+    if (V.tipo === 'ruas') return encaixar(envolver([...V3.RUAS.flatMap(lugares), ...(V.xpt ? ['B', 'A'].flatMap(doXpt) : [])], 0.6), (40 + 22 * M3.clamp((1.5 - aspecto()) / 0.9, 0, 1)) * RAD, 0, 10, 0.015);      // só as ruas e as sombras dos dois lados (e o XPT, se xpt: true), o maior possível
     if (V.tipo === 'pontos' && V.pontos.length) return encaixar(envolver(V.pontos, 1.6, 7), 50 * RAD, 0.12, 32);
     return lugar('geral');
   }

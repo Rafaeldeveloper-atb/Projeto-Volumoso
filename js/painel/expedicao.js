@@ -60,7 +60,7 @@ function drawExped() {
       : comecou ? `${p.faltam === 1 ? 'Falta 1 gaiola' : `Faltam ${p.faltam} gaiolas`}: ${partes}` : partes;
     return `${titulo(R.code, i && lista[i - 1].code)}<button type="button" class="xr${feita ? ' feita' : ''}" data-code="${esc(R.code)}" style="--d:${Math.min(i, 12) * 14}ms"><span class="xc${pi.c}${feita ? ' ok' : ''}" style="${pi.s}">${feita ? CHECK : ''}${esc(R.code)}</span><span class="xw">${R.rua ? 'Rua ' + R.rua : 'XPT'} · ${SIDE[R.side] || ''}${R.vagas.length ? ` · <b>→ ${destino(R)}</b>` : ''}</span><span class="xn"><b>${R.exp}</b>de ${p.total}</span>${barra(R, p.total)}<span class="xf${feita ? ' ok' : comecou && p.faltam ? ' falta' : ''}">${esc(texto)}</span></button>`;
   };
-  let h = `<div class="shd"><span class="plate">Expedição</span><span class="sum">${todasCam.length} a caminho · ${andam.length} ${andam.length === 1 ? 'rota' : 'rotas'} em andamento · dia ${fmtDia(S.dia)}</span><button type="button" class="csv" data-vagas>${VAGAS_IC}<span>Vagas</span></button><button type="button" class="csv" data-planilha>${BAIXAR}<span>Baixar planilha</span></button><button type="button" class="xb" aria-label="Fechar">×</button></div>`;
+  let h = `<div class="shd"><span class="plate">Expedição</span><span class="sum">${todasCam.length} a caminho · ${andam.length} ${andam.length === 1 ? 'rota' : 'rotas'} em andamento · dia ${fmtDia(S.dia)}</span><button type="button" class="csv nm" data-mapa>${NO_MAPA}<span>Ver no mapa</span></button><button type="button" class="csv" data-vagas>${VAGAS_IC}<span>Vagas</span></button><button type="button" class="csv" data-planilha>${BAIXAR}<span>Baixar planilha</span></button><button type="button" class="xb" aria-label="Fechar">×</button></div>`;
   h += `<div class="xtop"><h3 class="grp">${L ? esc(L) + ' a' : 'A'} caminho da vaga · ${cam.length}</h3>${fams.length ? menu : ''}</div>`;
   h += cam.map(linha).join('') || `<p class="empty">Nenhuma gaiola ${L ? esc(L) + ' ' : ''}a caminho agora. Quando o expedidor bipar a saída, ela aparece aqui.</p>`;
   h += `<div class="tabs" role="group" aria-label="Rotas">${[['and', 'Em andamento'], ['todas', 'Todas as rotas']].map(([k, t]) => `<button type="button" data-xtab="${k}" aria-pressed="${expTab === k}">${t}</button>`).join('')}</div>`;
@@ -79,6 +79,7 @@ $('#exped').addEventListener('click', e => {
   if (menuOrd && !e.target.closest('.om')) { menuOrd = false; drawExped(); }               // tocou fora: o menu fecha
   if (e.target.closest('[data-planilha]')) { baixarPlanilha(); return; }
   if (e.target.closest('[data-vagas]')) { abrirVagas(); return; }
+  if (e.target.closest('[data-mapa]')) { verNoMapa('exped'); return; }
   const tb = e.target.closest('[data-xtab]'); if (tb) { expTab = tb.dataset.xtab; drawExped(); focar('#expB', `[data-xtab="${expTab}"]`); return; }
   const ch = e.target.closest('[data-chegou]'); if (ch) { if (e.detail > 1) return;      // duplo clique: não abre duas vezes
     const c = camPorId(+ch.dataset.chegou); if (c) abrirChegada(c); return; }
@@ -88,7 +89,7 @@ $('#exped').addEventListener('keydown', e => { if (e.key === 'Escape' && menuOrd
 $('#bExp').onclick = abrirExped;
 // Expedição, Vagas, Ver tudo e a escolha da vaga, quando abertos, acompanham os bips e as ações sem repetir as animações de entrada.
 function redesenharFolhas() {
-  const f = document.activeElement, raiz = f && f.closest && f.closest('#expB, #vagB'), k = raiz && ['data-ord', 'data-menu', 'data-xtab', 'data-chegou', 'data-code', 'data-corr', 'data-vagas', 'data-planilha'].find(a => f.hasAttribute(a));
+  const f = document.activeElement, raiz = f && f.closest && f.closest('#expB, #vagB, #tudoB'), k = raiz && ['data-mapa', 'data-ord', 'data-menu', 'data-xtab', 'data-chegou', 'data-code', 'data-corr', 'data-vagas', 'data-planilha'].find(a => f.hasAttribute(a));
   const sel = k && `#${raiz.id} [${k}${f.getAttribute(k) ? `="${f.getAttribute(k)}"` : ''}]`;
   if (!$('#exped').hidden) { $('#expB').classList.add('quieto'); drawExped(); }
   if (!$('#vagas').hidden) { $('#vagB').classList.add('quieto'); drawVagas(); }

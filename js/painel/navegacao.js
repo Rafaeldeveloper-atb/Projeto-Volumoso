@@ -1,11 +1,13 @@
-// Painel · navegação: onde o gestor está (início, lado, rua, XPT, rota, sombra), a câmera de cada lugar, o caminho no topo e o endereço (#lado-b...).
+// Painel · navegação: onde o gestor está (início, lado, rua, XPT, rota, sombra, falta expedir), a câmera de cada lugar, o caminho no topo e o endereço (#lado-b...).
 'use strict';
 // ================= navegação =================
 let st = {v: 'home'}, camT = 0, nav = 0;                    // nav: conta as mudanças de lugar (um efeito atrasado não toca no lugar errado)
 const curSide = () => st.side || (st.code && (routes().get(st.code) || {}).side) || '';
 const viewList = R => st.v === 'som' ? R.som : (R.inRua.length ? R.inRua : R.som);
+const temNoXpt = sd => S.cages.some(c => c.st === 'arm' && !c.rua && (!sd || c.side === sd));
 function camRect() {
   if (st.v === 'side') return [G.focus[st.side], 6];
+  if (st.v === 'falta') { if (st.side) return [union([G.focus[st.side], ...(temNoXpt(st.side) ? [G.xpt[st.side].area] : [])]), 6]; const [x0, y0, x1, y1] = G.ruas; return [[x0, y0, x1, temNoXpt() ? y1 : G.zone.B[3]], 8]; }
   if (st.v === 'rua') { const g = G[st.side][st.r - 1]; return [union([g.head, g.block, g.sarea]), 4.2]; }
   if (st.v === 'route' || st.v === 'som') {
     const R = routes().get(st.code); if (!R) return null;
@@ -18,8 +20,8 @@ function camRect() {
   return null;
 }
 function camera() {
-  clearTimeout(camT);
-  if (MAPA4D.naTela()) { MAPA4D.ver(); return; }
+  clearTimeout(camT); const ja = !!st.ja; st.ja = false;                        // ja: sem o voo da câmera (o mapa abre por baixo de uma janela que fecha)
+  if (MAPA4D.naTela()) { MAPA4D.ver(ja); return; }
   if (st.v === 'xpt') {                // animação própria: abre a faixa de baixo inteira, isola o XPT do lado e passa o feixe de luz
     const own = pad(G.xpt[st.side].area, .004), n = nav;
     if (st.intro && !RM) { st.intro = false; enquadrar(union([G.xpt.B.area, G.xpt.A.area]), 3, .04, 'glide');
@@ -27,10 +29,10 @@ function camera() {
     else enquadrar(own, 3.2, .05);
     return;
   }
-  const c = camRect(); if (c) { enquadrar(c[0], c[1]); return; }
+  const c = camRect(); if (c) { enquadrar(c[0], c[1], st.v === 'falta' ? .012 : undefined); return; }
   if (map.clientWidth / map.clientHeight < 1.15) enquadrar(G.ruas, 8, .02); else enquadrar([0, 0, 1, 1], 8, .015);
 }
-const hashOf = () => !$('#tudo').hidden ? 'ver-tudo' : st.v === 'home' ? '' : st.v === 'xpt' || (st.code && (routes().get(st.code) || {}).rua === 0) ? (curSide() === 'A' ? 'xpt-a' : 'xpt-b') : curSide() === 'A' ? 'lado-a' : 'lado-b';
+const hashOf = () => !$('#tudo').hidden ? 'ver-tudo' : st.v === 'home' ? '' : st.v === 'falta' ? 'falta-expedir' : st.v === 'xpt' || (st.code && (routes().get(st.code) || {}).rua === 0) ? (curSide() === 'A' ? 'xpt-a' : 'xpt-b') : curSide() === 'A' ? 'lado-a' : 'lado-b';
 function syncHash() { const want = hashOf(); if (location.hash.slice(1) !== want) history.replaceState(null, '', want ? '#' + want : location.pathname + location.search); }
 function go(ns) {
   if ((ns.v === 'route' || ns.v === 'som') && !routes().get(ns.code)) return;
@@ -63,20 +65,27 @@ function abrirMapa() {
   const n = nav;
   aposCamera(() => { stage.classList.remove('intro'); if (n === nav && st.v === 'side') feixe([G.zone[st.side]], 12, gaiolasDoLado(st.side)); }, 2200);
 }
+/** Abre o que foi tocado no mapa. De dentro do "Ver no mapa", o Voltar traz de volta para ele; na tela estreita, o primeiro toque aproxima o lado. */
+function abrirDoMapa(ns) {
+  if (st.v !== 'falta') { go(ns); return; }
+  if (!st.side && estreita()) go({v: 'falta', side: ns.side || routes().get(ns.code).side, de: st.de}); else go(Object.assign(ns, {volta: st}));
+}
 function back() {
-  if (st.v === 'som') go({v: 'route', code: st.code});
+  if (st.v === 'falta') voltarDaFalta(); else if (st.volta) go(st.volta);
+  else if (st.v === 'som') go({v: 'route', code: st.code});
   else if (st.v === 'route') { const R = routes().get(st.code); go(!R ? {v: 'home'} : R.rua === 0 ? {v: 'xpt', side: R.side} : {v: 'rua', side: R.side, r: R.rua}); }
   else if (st.v === 'rua') go({v: 'side', side: st.side}); else go({v: 'home'});
 }
 function render() {
   const R = (st.v === 'route' || st.v === 'som') && routes().get(st.code);
-  if ((st.v === 'route' || st.v === 'som') && !R) st = {v: 'home'};
+  if ((st.v === 'route' || st.v === 'som') && !R) st = st.volta || {v: 'home'};
   else if (st.v === 'som' && !R.som.length) st = {v: 'route', code: st.code};     // a última gaiola da sombra saiu: volta para a rota
-  renderCrumbs(); renderPanel(); renderMap();
+  renderCrumbs(); renderPanel(); renderMap(); renderRotulos();
 }
 function renderCrumbs() {
   const c = [], side = curSide(), R = st.code && routes().get(st.code), isX = st.v === 'xpt' || (R && R.rua === 0);
   if (isX) c.push([`XPT · ${SIDE[side]}`, {v: 'xpt', side}]);
+  else if (st.v === 'falta') { c.push(['Falta expedir', {v: 'falta', side: '', de: st.de}]); if (side) c.push([SIDE[side], {v: 'falta', side, de: st.de}]); }
   else if (st.v !== 'home') c.push([SIDE[side], {v: 'side', side}]);
   if (!isX && (st.v === 'rua' || st.v === 'route' || st.v === 'som')) { const r = st.r || R.rua; c.push(['Rua ' + r, {v: 'rua', side, r}]); }
   if (st.v === 'route' || st.v === 'som') c.push([st.code, {v: 'route', code: st.code}]);
@@ -87,7 +96,7 @@ function renderCrumbs() {
 }
 $('#bHome').onclick = () => go({v: 'home'});
 $('#bBack').onclick = back;
-function fromHash(h) { return h === 'lado-b' ? {v: 'side', side: 'B'} : h === 'lado-a' ? {v: 'side', side: 'A'} : h === 'xpt-b' ? {v: 'xpt', side: 'B'} : h === 'xpt-a' ? {v: 'xpt', side: 'A'} : null; }
+function fromHash(h) { return h === 'lado-b' ? {v: 'side', side: 'B'} : h === 'lado-a' ? {v: 'side', side: 'A'} : h === 'xpt-b' ? {v: 'xpt', side: 'B'} : h === 'xpt-a' ? {v: 'xpt', side: 'A'} : h === 'falta-expedir' ? {v: 'falta', side: '', de: ''} : null; }
 addEventListener('hashchange', () => { const h = location.hash.slice(1);
   if (h === 'ver-tudo') { if ($('#tudo').hidden) openTudo(); return; }
   const n = fromHash(h); if (!$('#tudo').hidden) closeTudo();
