@@ -65,9 +65,19 @@ V3.modulo('pessoas', V3 => {
   V3.queSome(mat);
   const matSombra = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking}); matSombra.onBeforeCompile = s => { s.uniforms.ossos = uOssos; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + juntasGL).replace('#include <begin_vertex>', 'vec3 transformed = ( corpo() * vec4( position, 1.0 ) ).xyz;'); };
 
+  // A camisa por baixo do colete não acompanha o braço: só a manga vai com ele. Sem isto, com o cotovelo aberto a camisa sai por fora do colete.
+  function soltarCamisa(m) {
+    const P = m.attributes.position, Q = m.attributes.peca, I = m.attributes.skinIndex.clone(), W = m.attributes.skinWeight.clone(), a = J.bracoD, b = J.antebracoD, c = J.maoD, perto = (x, y, z, a, b) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], k = Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])); return Math.hypot(x - a[0] - d[0] * k, y - a[1] - d[1] * k, z - a[2] - d[2] * k); };
+    for (let i = 0; i < P.count; i++) {
+      if (Math.round(Q.getX(i))) continue; const x = Math.abs(P.getX(i)), y = P.getY(i), z = P.getZ(i), fica = Math.max(0, Math.min(1, (0.25 - Math.min(perto(x, y, z, a, b), perto(x, y, z, b, c))) / 0.07)); if (fica === 1) continue;
+      const w = [0, 1, 2, 3].map(k => W.array[i * 4 + k]), q = [0, 1, 2, 3].map(k => I.array[i * 4 + k]); let tira = 0; for (let k = 0; k < 4; k++) if (q[k] >= 5 && q[k] <= 10) { tira += w[k] * (1 - fica); w[k] *= fica; } if (!tira) continue;
+      let k = q.indexOf(y > 2.8 ? 2 : 1); if (k < 0) { k = w.indexOf(Math.min(...w)); tira += w[k]; w[k] = 0; q[k] = y > 2.8 ? 2 : 1; } w[k] += tira; W.setXYZW(i, ...w); I.setXYZW(i, ...q);
+    }
+    return {skinIndex: I, skinWeight: W};
+  }
   // Três níveis da mesma pessoa; cada um desenha só quem está na distância dele
   const NIVEIS = (fraco ? ['pessoaLeve', 'pessoaMini', 'pessoaMini'] : ['pessoa', 'pessoaLeve', 'pessoaMini']).map(nome => {
-    const m = V3.modelo(nome), g = new THREE.InstancedBufferGeometry(); g.setIndex(m.index); for (const k of ['position', 'normal', 'ao', 'peca', 'skinIndex', 'skinWeight']) g.setAttribute(k, m.attributes[k]);
+    const m = V3.modelo(nome), g = new THREE.InstancedBufferGeometry(), at = Object.assign({}, m.attributes, soltarCamisa(m)); g.setIndex(m.index); for (const k of ['position', 'normal', 'ao', 'peca', 'skinIndex', 'skinWeight']) g.setAttribute(k, at[k]);
     g.setAttribute('quem', new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4)); g.setAttribute('corPele', new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4)); g.instanceCount = 0; return g;
   });
   const vistos = NIVEIS.slice(0, 3).map(g => { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.name = 'pessoas'; V3.cena.add(m); return m; });
@@ -78,7 +88,8 @@ V3.modulo('pessoas', V3 => {
 
   // ===================== poses: t = tronco, k = cabeça, c = [coxa, joelho] em graus; pega = o que as mãos seguram =====================
   // pega.D (a mão do lado do crachá) e pega.E: p = ponto que a mão segura, no espaço da pessoa (x para o lado D, y altura, z para a
-  // frente), f = para onde apontam os dedos, n = para onde a palma olha, r = meia espessura do objeto, fecha = dedos de 0 a 1.
+  // frente), f = para onde apontam os dedos, n = para onde a palma olha, r = meia espessura do objeto, fecha = dedos de 0 a 1,
+  // abre = quanto o cotovelo se afasta do corpo (0.5 se não disser).
   const caixaNaMao = l => ({p: [l * 0.43, 2.44, 0.9], f: [-l * 0.12, -0.25, 1], n: [-l, 0.12, 0], fecha: 0.12});
   const naBarra = l => ({p: [l * 0.5, V3.GAIOLA.h - 0.042, 1.95 - V3.GAIOLA.d / 2 + 0.062], f: [-l * 0.08, 0.36, 0.93], n: [0, -0.93, 0.36], r: 0.042, fecha: 0.95});
   const POSES = {
@@ -88,9 +99,9 @@ V3.modulo('pessoas', V3 => {
     tela: {cE: [3, 4], cD: [-3, 5], t: 6, k: 9},
     puxar: {luva: true, cE: [18, 16], cD: [-16, 9], t: 8, k: 3},
     empurrar: {luva: true, cE: [0, 0], cD: [0, 0], t: 10, k: -7, pega: {D: naBarra(1), E: naBarra(-1)}},
-    coletor: {segura: ['coletor'], cE: [2, 3], cD: [-3, 5], t: 3, k: 27, pesa: 0.5, pega: {E: {p: [-0.13, 2.856, 0.75], f: [0.72, 0.42, 0.55], n: [0.05, 0.79, -0.62], r: 0.045, fecha: 0.85}, D: {p: [0.16, 2.92, 0.86], f: [-0.62, -0.1, 0.75], n: [-0.35, -0.9, -0.15], r: 0.03, fecha: 0.5, treme: 0.022}}},
-    bipar: {segura: ['coletor'], cE: [9, 9], cD: [-8, 6], t: 7, k: 12, pega: {E: {p: [-0.29, 2.91, 1.11], f: [0.72, -0.12, 0.68], n: [0.05, 0.98, 0.18], r: 0.045, fecha: 0.85}}},
-    prancheta: {segura: ['prancheta', 'caneta'], cE: [3, 4], cD: [-3, 3], t: 2, k: 24, pesa: 0.5, pega: {D: {p: [0.36, 2.74, 0.72], f: [-0.5, 0.34, 0.8], n: [-0.1, 0.8, -0.6], r: 0.03, fecha: 0.3}, E: {p: [-0.16, 3.035, 0.715], f: [0.55, -0.2, 0.8], n: [0.5, -0.86, 0.1], r: 0.02, fecha: 0.72, treme: 0.012}}},
+    coletor: {segura: ['coletor'], cE: [2, 3], cD: [-3, 5], t: 3, k: 27, pesa: 0.5, pega: {E: {p: [-0.006, 2.889, 0.879], f: [0.866, 0.306, 0.395], n: [0, 0.79, -0.613], r: 0.045, fecha: 0.6}, D: {p: [0.16, 2.92, 0.86], f: [-0.62, -0.1, 0.75], n: [-0.35, -0.9, -0.15], r: 0.03, fecha: 0.5, treme: 0.022}}},
+    bipar: {segura: ['coletor'], cE: [9, 9], cD: [-8, 6], t: 7, k: 12, pega: {E: {p: [-0.165, 2.838, 1.221], f: [0.867, -0.08, 0.493], n: [-0.01, 0.984, 0.176], r: 0.045, fecha: 0.6}}},
+    prancheta: {segura: ['prancheta', 'caneta'], cE: [3, 4], cD: [-3, 3], t: 2, k: 24, pesa: 0.5, pega: {D: {p: [0.36, 2.74, 0.72], f: [-0.5, 0.34, 0.8], n: [-0.1, 0.8, -0.6], r: 0.052, fecha: -0.25}, E: {p: [-0.16, 3.035, 0.715], f: [0.55, -0.2, 0.8], n: [0.5, -0.86, 0.1], r: 0.02, fecha: 0.72, treme: 0.012}}},
   };
   const PELES = ['#d9a987', '#c88f6a', '#b17a54', '#8a5a3c', '#d9a681', '#6b4632', '#c48a63'].map(c => new THREE.Color(c)), pessoas = [], r = semente(88);
   const S = Array.from({length: NO}, () => new M4()), A = new M4(), B = new M4(), E = new THREE.Euler(), v = new THREE.Vector3();
@@ -103,9 +114,9 @@ V3.modulo('pessoas', V3 => {
   const vet = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), eixoC = vet(), base = (a, b, o = new M4()) => o.makeBasis(a, b, eixoC.crossVectors(a, b)), reto = (a, b) => b.addScaledVector(a, -b.dot(a)).normalize(), REPOUSO = {};
   for (const l of [1, -1]) {                                           // o braço da malha parada: comprimentos e eixos de cada osso
     const [jb, je, jm] = [J.bracoD, J.antebracoD, J.maoD].map(j => vet(...esp(j, l))), u = je.clone().sub(jb), w = jm.clone().sub(je), L1 = u.length(), L2 = w.length(), f = vet(l * Math.sin(AB), -Math.cos(AB)), n = vet(-l * Math.cos(AB), -Math.sin(AB));
-    u.normalize(); w.normalize(); REPOUSO[l] = {jb, je, jm, L1, L2, R1: base(u, reto(u, vet(0, 0, 1))).transpose(), R2: base(w, reto(w, vet(0, 0, 1))).transpose(), R3: base(f, n).transpose()};
+    u.normalize(); w.normalize(); REPOUSO[l] = {jb, je, jm, L1, L2, u, manga: reto(u, vet(0, 0, 1)).clone(), R1: base(u, reto(u, vet(0, 0, 1))).transpose(), R2: base(w, reto(w, vet(0, 0, 1))).transpose(), R3: base(f, n).transpose()};
   }
-  const Mi = new M4(), R = new M4(), Bs = new M4(), alvo = vet(), dedos = vet(), palma = vet(), sP = vet(), sF = vet(), sN = vet(), ombro = vet(), coto = vet(), punho = vet(), u1 = vet(), u2 = vet(), dobra = vet(), frente = vet(), fora = vet();
+  const Mi = new M4(), R = new M4(), Bs = new M4(), alvo = vet(), dedos = vet(), palma = vet(), sP = vet(), sF = vet(), sN = vet(), ombro = vet(), coto = vet(), punho = vet(), u1 = vet(), u2 = vet(), dobra = vet(), frente = vet(), fora = vet(), manga = vet(), arcoQ = new THREE.Quaternion();
   const osso = (k, m, lugar, j) => { A.copy(R).setPosition(lugar).multiply(B.makeTranslation(-j.x, -j.y, -j.z)); S[k].multiplyMatrices(m, A); };
   function alcancar(p, l, al, t, vivo, w) {                            // w: quanto a mão já chegou (0 = solta ao lado do corpo, 1 = no alvo); devolve quanto faltou de braço
     const q = REPOUSO[l], b = l < 0 ? 8 : 5, m = S[2], c = Math.cos(p.ry), s = Math.sin(p.ry), mx = (al.treme || 0) * vivo, no = (d, o) => o.set(d[0] * c + d[2] * s, d[1], d[2] * c - d[0] * s);
@@ -117,11 +128,18 @@ V3.modulo('pessoas', V3 => {
     }
     punho.copy(alvo).addScaledVector(dedos, -0.165).addScaledVector(palma, -0.034 - (al.r || 0) * w); ombro.set(q.jb.x - l * 0.012, q.jb.y - 0.026, q.jb.z);
     u1.subVectors(punho, ombro); const d = u1.length(), D = Math.min(d, (q.L1 + q.L2) * 0.998); u1.divideScalar(d); punho.copy(ombro).addScaledVector(u1, D);
-    const a = (q.L1 * q.L1 - q.L2 * q.L2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, q.L1 * q.L1 - a * a)); fora.set(l * 0.5, -0.8, -0.35); reto(u1, fora);      // o cotovelo cai para baixo e para fora
+    const a = (q.L1 * q.L1 - q.L2 * q.L2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, q.L1 * q.L1 - a * a)); fora.set(l * (al.abre || 0.5), -0.8, -0.35); reto(u1, fora);      // o cotovelo cai para baixo e para fora
     coto.copy(ombro).addScaledVector(u1, a).addScaledVector(fora, h); u1.subVectors(coto, ombro).normalize(); u2.subVectors(punho, coto).normalize(); reto(u1, dobra.copy(fora).negate());
-    R.multiplyMatrices(base(u1, dobra, Bs), q.R1); osso(b, m, ombro, q.jb);
+    manga.copy(q.manga).applyQuaternion(arcoQ.setFromUnitVectors(q.u, u1)); manga.applyAxisAngle(u1, Math.atan2(eixoC.crossVectors(manga, dobra).dot(u1), manga.dot(dobra)) * 0.3);      // a manga quase não torce no ombro: quem torce é o cotovelo
+    R.multiplyMatrices(base(u1, reto(u1, manga), Bs), q.R1); osso(b, m, ombro, q.jb);
     frente.copy(dobra).multiplyScalar(u2.dot(u1)).addScaledVector(u1, -u2.dot(dobra)); fora.crossVectors(dedos, palma).multiplyScalar(-l); reto(u2, fora); const giro = Math.atan2(eixoC.crossVectors(frente, fora).dot(u2), frente.dot(fora)); frente.applyAxisAngle(u2, giro * 0.5);
     R.multiplyMatrices(base(u2, frente, Bs), q.R2); osso(b + 1, m, coto, q.je); R.multiplyMatrices(base(dedos, palma, Bs), q.R3); osso(b + 2, m, punho, q.jm); return d - D;
+  }
+
+  /** A mão como um lugar só, no galpão: a palma, com os eixos dos dedos e da palma, sem a largura nem a altura do corpo. */
+  function lugarDaMao(l, o) {
+    const q = REPOUSO[l], m = S[l < 0 ? 10 : 7]; sF.set(l * Math.sin(AB), -Math.cos(AB), 0); sN.set(-l * Math.cos(AB), -Math.sin(AB), 0); sP.copy(q.jm).addScaledVector(sF, 0.165).addScaledVector(sN, 0.034).applyMatrix4(m);
+    sF.transformDirection(m); reto(sF, sN.transformDirection(m)); return base(sF, sN, o).setPosition(sP);
   }
 
   // ---------- a altura do chão: as placas das ruas e os nomes das áreas são chapas; quem passa por cima sobe nelas ----------
@@ -191,7 +209,7 @@ V3.modulo('pessoas', V3 => {
   const girar = (a, b, k, o) => { const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], s = d < -0.5 ? Math.sin(Math.PI * de01(k)) * 0.9 : 0; o[0] = entre(a[0], b[0], k) + s * (a[1] * b[2] - a[2] * b[1] + 0.35 * a[1]); o[1] = entre(a[1], b[1], k) + s * (a[2] * b[0] - a[0] * b[2] - 0.35 * a[0]); o[2] = entre(a[2], b[2], k) + s * (a[0] * b[1] - a[1] * b[0]); return o; };
   function juntarMaos(a, b, k, l, o, arco = 1) {                       // de a para b; uma pode faltar: aí a mão vem do lado do corpo, ou volta para lá
     const u = a || b, v = b || a, q = de01(k), dx = v.p[0] - u.p[0], dy = v.p[1] - u.p[1], dz = v.p[2] - u.p[2], h = Math.hypot(dx, dy, dz) * Math.sin(Math.PI * q) * arco; o.w = entre(a ? peso(a) : 0, b ? peso(b) : 0, q);
-    o.p[0] = u.p[0] + dx * k + l * 0.1 * h; o.p[1] = u.p[1] + dy * k + 0.13 * h; o.p[2] = u.p[2] + dz * k + 0.05 * h; girar(u.f, v.f, q, o.f); girar(u.n, v.n, q, o.n); o.r = entre(u.r || 0, v.r || 0, q); o.fecha = entre(u.fecha || 0, v.fecha || 0, q); o.treme = entre(u.treme || 0, v.treme || 0, q); return o;
+    o.p[0] = u.p[0] + dx * k + l * 0.1 * h; o.p[1] = u.p[1] + dy * k + 0.13 * h; o.p[2] = u.p[2] + dz * k + 0.05 * h; girar(u.f, v.f, q, o.f); girar(u.n, v.n, q, o.n); o.r = entre(u.r || 0, v.r || 0, q); o.fecha = entre(u.fecha || 0, v.fecha || 0, q); o.treme = entre(u.treme || 0, v.treme || 0, q); o.abre = entre(u.abre || 0.5, v.abre || 0.5, q); return o;
   }
   function poseAgora(p) {
     const B = poseDe(p.pose); if (!p.de) return B; const A = poseDe(p.de), k = p.k, o = AGORA, kc = curva(k / 0.64, 0, p.depois * 0.35), kt = curva((k - 0.05) / 0.86, p.antes * 0.6, p.depois * 0.7), kp = suave(de01((k - 0.06) / 0.9));
@@ -199,12 +217,12 @@ V3.modulo('pessoas', V3 => {
     for (const m of ['D', 'E']) { const a = A.pega && A.pega[m], b = B.pega && B.pega[m]; o.pega[m] = a || b ? juntarMaos(a, b, curva((k - (m === 'D' ? 0.19 : 0.13)) / 0.81, p.antes, p.depois), m === 'D' ? 1 : -1, MAO[m]) : null; }
     return o;
   }
-  const guardar = h => ({p: h.p.slice(), f: h.f.slice(), n: h.n.slice(), r: h.r, fecha: h.fecha, treme: h.treme, w: h.w}), copiar = q => { const o = Object.assign({}, q, {cE: q.cE.slice(), cD: q.cD.slice(), pega: {}}); for (const m in q.pega || {}) if (q.pega[m]) o.pega[m] = guardar(q.pega[m]); return o; };
+  const guardar = h => ({p: h.p.slice(), f: h.f.slice(), n: h.n.slice(), r: h.r, fecha: h.fecha, treme: h.treme, abre: h.abre, w: h.w}), copiar = q => { const o = Object.assign({}, q, {cE: q.cE.slice(), cD: q.cD.slice(), pega: {}}); for (const m in q.pega || {}) if (q.pega[m]) o.pega[m] = guardar(q.pega[m]); return o; };
   /** A mão presa num ponto de alguma coisa que pode andar: o ponto dela agora, no espaço da pessoa. */
   function maoPresa(p, m, pose) {
     const h = p.presa[m]; if (!h) return pose; const g = h.coisa, q = h.pega, o = PRESA[m], cg = Math.cos(g.ry || 0), sg = Math.sin(g.ry || 0), c = Math.cos(p.ry), s = Math.sin(p.ry), x = g.x + q.p[0] * cg + q.p[2] * sg - p.x, z = g.z + q.p[2] * cg - q.p[0] * sg - p.z, a = (g.ry || 0) - p.ry, ca = Math.cos(a), sa = Math.sin(a);
     const v = h.vai; v.p[0] = x * c - z * s; v.p[1] = q.p[1] + (g.y || 0) - p.piso - (p.y || 0); v.p[2] = x * s + z * c; for (const e of ['f', 'n']) { v[e][0] = q[e][0] * ca + q[e][2] * sa; v[e][1] = q[e][1]; v[e][2] = q[e][2] * ca - q[e][0] * sa; }
-    v.r = q.r || 0; v.fecha = entre(0.14, q.fecha || 0, suave(de01((h.k - 0.74) / 0.26))); v.treme = 0; v.w = 1; if (h.k >= 1) return v;
+    v.r = q.r || 0; v.fecha = entre(0.14, q.fecha || 0, suave(de01((h.k - 0.74) / 0.26))); v.treme = 0; v.abre = q.abre || 0.5; v.w = 1; if (h.k >= 1) return v;
     return juntarMaos(h.de || pose || null, v, suave(h.k), m === 'D' ? 1 : -1, o, 0.8);
   }
 
@@ -234,7 +252,7 @@ V3.modulo('pessoas', V3 => {
       braco(l > 0 ? 17 : 18, S[b + 2], esp(J.dedosD, l), Q.makeRotationZ(-l * (w ? entre(0.3, al.fecha || 0, w) : 0.3) * 1.25));                                    // os dedos fecham no nó
     }
     p.longe = falta;
-    for (const m in p.mao) { const o = p.mao[m]; o.malha.matrix.makeTranslation(0, sobe, 0).multiply(S[PUNHO[m]]).multiply(o.rel); o.malha.matrixWorldNeedsUpdate = true; }     // o que está na mão vai junto com ela
+    for (const m in p.mao) { const o = p.mao[m]; o.malha.matrix.makeTranslation(0, sobe, 0).multiply(lugarDaMao(m === 'E' ? -1 : 1, Q)).multiply(o.rel); o.malha.matrixWorldNeedsUpdate = true; }     // o que está na mão vai junto com ela
     for (let k = 0; k < NO; k++) { const m = S[k].elements, o = i0 + k * 12; dados[o] = m[0]; dados[o + 1] = m[4]; dados[o + 2] = m[8]; dados[o + 3] = m[12]; dados[o + 4] = m[1]; dados[o + 5] = m[5]; dados[o + 6] = m[9]; dados[o + 7] = m[13] + sobe; dados[o + 8] = m[2]; dados[o + 9] = m[6]; dados[o + 10] = m[10]; dados[o + 11] = m[14]; }
     return chao;
   }
@@ -251,13 +269,13 @@ V3.modulo('pessoas', V3 => {
     NIVEIS.forEach((g, q) => { g.instanceCount = n[q]; vistos[q].visible = n[q] > 0; g.attributes.quem.needsUpdate = g.attributes.corPele.needsUpdate = true; }); geoSo.instanceCount = k; geoSo.attributes.quem.needsUpdate = geoSo.attributes.corPele.needsUpdate = true; imS.count = pessoas.length; imS.instanceMatrix.needsUpdate = true;
   }
   // ===================== o que vai na mão: cada objeto diz em que mão vai e onde fica numa pose; daí em diante ele acompanha a mão =====================
-  const PUNHO = {D: 7, E: 10}, PELE_OBJ = {lustro: V3.queSome(V3.M.lustro.clone()), tinta: V3.queSome(V3.M.tinta.clone())}, OBJETOS = {};
+  const PELE_OBJ = {lustro: V3.queSome(V3.M.lustro.clone()), tinta: V3.queSome(V3.M.tinta.clone())}, OBJETOS = {};
   V3.objeto = (nome, o) => { OBJETOS[nome] = o; };                     // {mao: 'D' | 'E', pose, lugar: matriz no espaço da pessoa, material: 'lustro' | 'tinta', faz: b => peças}
   V3.segurar = (p, nome) => {
     const o = OBJETOS[nome], anda = p.anda; o.geo = o.geo || V3.geoDe(o.faz); if (p.mao[o.mao]) V3.soltar(p, p.mao[o.mao].nome);
     p.anda = 0; const chao = mover(p, poseDe(o.pose), true); p.anda = anda;
-    const rel = new M4().makeTranslation(0, chao + 0.004, 0).multiply(S[PUNHO[o.mao]]).invert().multiply(V3.mtx(p.x, chao, p.z, p.ry)).multiply(o.lugar), malha = new THREE.Mesh(o.geo, PELE_OBJ[o.material]);
-    malha.matrixAutoUpdate = false; malha.castShadow = malha.receiveShadow = true; malha.name = 'na-mao:' + nome; malha.visible = !p.some; V3.cena.add(malha); p.mao[o.mao] = {nome, malha, rel}; p.pronto = false;
+    const rel = new M4().makeTranslation(0, chao + 0.004, 0).multiply(lugarDaMao(o.mao === 'E' ? -1 : 1, Q)).invert().multiply(V3.mtx(p.x, chao, p.z, p.ry)).multiply(o.lugar), malha = new THREE.Mesh(o.geo, PELE_OBJ[o.material]);
+    malha.matrixAutoUpdate = false; malha.castShadow = malha.receiveShadow = true; malha.name = 'na-mao:' + nome; malha.visible = !p.some; V3.cena.add(malha); p.mao[o.mao] = {nome, malha, rel}; p.pronto = false; mover(p, poseAgora(p));      // a pose de medir não aparece
   };
   V3.soltar = (p, nome) => { for (const m in p.mao) if (!nome || p.mao[m].nome === nome) { V3.cena.remove(p.mao[m].malha); delete p.mao[m]; } };      // sem nome: solta tudo
   V3.objeto('coletor', {mao: 'E', pose: 'coletor', material: 'lustro', lugar: V3.mtx(-0.08, 2.87, 0.84, Math.PI, 1, 1, 1, 0.66), faz: b => V3.pecasColetor(b)});
