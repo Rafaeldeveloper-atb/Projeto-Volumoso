@@ -1,0 +1,2 @@
+/* Galpão 4D do volumoso · rótulos: a camada por cima do 3D, no modo painel. Quem põe cada um no lugar é js/rotulos.js. */
+.rotulos{position:fixed;inset:0;overflow:hidden;pointer-events:none}

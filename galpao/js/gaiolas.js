@@ -107,35 +107,50 @@ V3.modulo('gaiolas', V3 => {
   }
 
   // ===================== lista de gaiolas e desenho =====================
-  const lista = [], livres = [], sacosLivres = [], sacosEmUso = new Set(), lugares = []; for (let i = NMAX - 1; i >= 0; i--) livres.push(i); for (let i = NSACO - 1; i >= 0; i--) sacosLivres.push(i); for (let i = NP - 1; i >= 0; i--) lugares.push(i);
+  const lista = [], livres = [], sacosLivres = [], sacosEmUso = new Set(), dePerto = []; for (let i = NMAX - 1; i >= 0; i--) livres.push(i); for (let i = NSACO - 1; i >= 0; i--) sacosLivres.push(i); for (let i = NP - 1; i >= 0; i--) dePerto.push(i);
   const _a = new THREE.Matrix4(); let sujo = true;
   const vestirPerto = g => { g.cx.forEach((c, q) => pelesP.setXYZW(g.q * CXMAX + q, c.pele[0], c.pele[1], peles.getZ(g.i * CXMAX + q), peles.getW(g.i * CXMAX + q))); pelesP.needsUpdate = true; };
   function desenhar(g) {
-    const k = g.s, Mg = k <= 0.001 ? ZERO : mtx(g.x, g.y, g.z, g.ry, k, k, k), i = g.i, p = g.q; g.m = Mg;
+    const k = g.s, x = g.x + g.dx, z = g.z + g.dz, Mg = k <= 0.001 ? ZERO : mtx(x, g.y, z, g.ry, k, k, k), i = g.i, p = g.q; g.m = Mg;
     imE.setMatrixAt(i, p < 0 ? Mg : ZERO); imT.setMatrixAt(i, p < 0 ? Mg : ZERO); if (p >= 0) imEp.setMatrixAt(p, Mg); sE.setMatrixAt(i, Mg); imF.setMatrixAt(i, Mg); imP.setMatrixAt(i, g.rota ? _a.multiplyMatrices(Mg, LF) : ZERO);
     for (let q = 0; q < CXMAX; q++) { const m = q < g.cx.length ? _a.multiplyMatrices(Mg, g.cx[q].m) : ZERO; sC.setMatrixAt(i * CXMAX + q, m); imC.setMatrixAt(i * CXMAX + q, p < 0 ? m : ZERO); if (p >= 0) imCp.setMatrixAt(p * CXMAX + q, m); }
     g.is.forEach((k, q) => { _a.multiplyMatrices(Mg, g.sc[q]); sS.setMatrixAt(k, _a); imS.setMatrixAt(k, p < 0 ? _a : ZERO); }); if (p >= 0) for (let q = 0; q < SCMAX; q++) imSp.setMatrixAt(p * SCMAX + q, q < g.is.length ? _a.multiplyMatrices(Mg, g.sc[q]) : ZERO);
-    const b = Math.max(0, 1 - g.y / 5) * k; imB.setMatrixAt(i, b <= 0.01 ? ZERO : mtx(g.x + 0.05, 0.02, g.z - 0.03, g.ry, b, 1, b));
+    const b = Math.max(0, 1 - g.y / 5) * k; imB.setMatrixAt(i, b <= 0.01 ? ZERO : mtx(x + 0.05, 0.02, z - 0.03, g.ry, b, 1, b));
     imHit.setMatrixAt(i, g.rota ? _a.multiplyMatrices(Mg, LHIT) : ZERO); sujo = true;
   }
-  function afastar(g) { if (g.q < 0) return; const p = g.q; imEp.setMatrixAt(p, ZERO); for (let q = 0; q < CXMAX; q++) imCp.setMatrixAt(p * CXMAX + q, ZERO); for (let q = 0; q < SCMAX; q++) imSp.setMatrixAt(p * SCMAX + q, ZERO); lugares.push(p); g.q = -1; }
+  function afastar(g) { if (g.q < 0) return; const p = g.q; imEp.setMatrixAt(p, ZERO); for (let q = 0; q < CXMAX; q++) imCp.setMatrixAt(p * CXMAX + q, ZERO); for (let q = 0; q < SCMAX; q++) imSp.setMatrixAt(p * SCMAX + q, ZERO); dePerto.push(p); g.q = -1; }
   function vestir(g) { g.cx.forEach((c, q) => peles.setXY(g.i * CXMAX + q, c.pele[0], c.pele[1])); peles.needsUpdate = true; if (g.q >= 0) vestirPerto(g); }
   function nova(o) {
     if (!livres.length) return null;
-    const g = Object.assign({i: livres.pop(), x: 0, y: 0, z: 0, ry: 0, s: 1, nivel: 0.8}, o), sorte = semente((g.semente || g.i * 7919 + 17) % 2147483646 + 1); sorte(); sorte(); g.q = -1;
+    const g = Object.assign({i: livres.pop(), x: 0, y: 0, z: 0, ry: 0, dx: 0, dz: 0, s: 1, nivel: 0.8}, o), sorte = semente((g.semente || g.i * 7919 + 17) % 2147483646 + 1); sorte(); sorte(); g.q = -1;
     Object.assign(g, encher(sorte, g.nivel, g.tipo)); g.is = g.sc.map(() => sacosLivres.pop()).filter(k => k !== undefined); g.is.forEach(k => sacosEmUso.add(k)); lista[g.i] = g; vestir(g); if (g.rota) folha(g); if (g.rua) { g.rua.ocup.add(g.area + g.k); g.rua.gaiolas.push(g); } desenhar(g); V3.sombra(); return g;
   }
   function soltar(g) { if (g.rua && g.rua.gaiolas.includes(g)) { g.rua.ocup.delete(g.area + g.k); g.rua.gaiolas.splice(g.rua.gaiolas.indexOf(g), 1); } }
   function apagar(g) { if (!lista[g.i]) return; soltar(g); g.s = 0; g.cx = []; desenhar(g); afastar(g); g.is.forEach(k => { sacosEmUso.delete(k); sacosLivres.push(k); }); g.is = []; if (g.eti) { cena.remove(g.eti); g.eti.material.map.dispose(); g.eti.material.dispose(); g.eti = null; } lista[g.i] = null; livres.push(g.i); V3.sombra(); }
-  function lugar(r, area, k) { const v = area === 'r' ? r.u.slots[k] : r.u.sslots[k], c = V3.chaoDaVaga(v); return {x: c.x, z: c.z, ry: 0}; }
+  /** Desloca só o desenho de uma gaiola, para outra passar; desviar(g, 0, 0) devolve. O lugar dela (g.x, g.z) não muda. */
+  function desviar(g, dx, dz) { if (g.dx === dx && g.dz === dz) return; g.dx = dx; g.dz = dz; desenhar(g); }
+
+  // ===================== onde cada gaiola mora =====================
+  // Os lugares são os do sistema, na mesma ordem: 'r' fileira, 'i' ilhota e 's' sombra de cada rua, e 'x' XPT. O Lado A saiu do desenho sem
+  // as sombras das ruas 1 e 2 (a parede da doca encosta ali): completa com as de uma rua cheia do mesmo lado, como em js/painel/base.js.
+  const SOMBRAS = {}, RECUO = 0.15; for (const lado of ['B', 'A']) {
+    const cheia = G[lado].reduce((a, u) => (u.sslots.length > a.sslots.length ? u : a)); SOMBRAS[lado] = G[lado].map(u => { const dy = u.block[1] - cheia.block[1]; return u.sslots.length === cheia.sslots.length ? u.sslots : cheia.sslots.map(b => [b[0], b[1] + dy, b[2], b[3] + dy]); });
+  }
+  /** Os lugares desenhados de uma área, na ordem do sistema (no XPT, null onde não há lugar). r: um de V3.RUAS; no XPT, {lado, n: 0}. */
+  const lugares = (r, area) => (!r.n || area === 'x' ? G.xpt[r.lado].slots : area === 'i' ? G[r.lado][r.n - 1].islots : area === 's' ? SOMBRAS[r.lado][r.n - 1] : G[r.lado][r.n - 1].slots);
+  /** Onde fica, no chão, o lugar k. Além do desenho (a sombra não tem limite), o último lugar da área. A ilhota se afasta da fileira de cima e a
+   *  sombra do Lado A se afasta da parede: no desenho elas encostam. */
+  function lugar(r, area, k) {
+    const l = lugares(r, area), c = V3.chaoDaVaga(l[k] || l.reduce((a, v) => v || a)); return {x: c.x - (area === 's' && r.lado === 'A' ? RECUO : 0), z: c.z + (area === 'i' ? RECUO : 0), ry: 0};
+  }
   function vagaLivre(r) {
     const k = FILL_R.find(k => !r.ocup.has('r' + k)); if (k !== undefined) return ['r', k];
-    const s = r.u.sslots.findIndex((v, k) => !r.ocup.has('s' + k)); return s >= 0 ? ['s', s] : null;
+    const s = lugares(r, 's').findIndex((v, k) => !r.ocup.has('s' + k)); return s >= 0 ? ['s', s] : null;
   }
   // quem está perto da câmera usa a peça completa (com folga, para não ficar trocando na divisa)
   function escolher() {
     const l = []; for (const g of lista) if (g && g.s > 0.001) { const d = V3.longeDaCamera(g.x, 1.4, g.z); if (d < LP * (g.q >= 0 ? 1.12 : 1)) l.push([d, g]); else if (g.q >= 0) { afastar(g); desenhar(g); } }
-    l.sort((a, b) => a[0] - b[0]); for (const [, g] of l.slice(NP)) if (g.q >= 0) { afastar(g); desenhar(g); } for (const [, g] of l.slice(0, NP)) if (g.q < 0 && lugares.length) { g.q = lugares.pop(); vestirPerto(g); desenhar(g); }
+    l.sort((a, b) => a[0] - b[0]); for (const [, g] of l.slice(NP)) if (g.q >= 0) { afastar(g); desenhar(g); } for (const [, g] of l.slice(0, NP)) if (g.q < 0 && dePerto.length) { g.q = dePerto.pop(); vestirPerto(g); desenhar(g); }
   }
 
   // ---------- gaiolas que fazem parte do cenário (não têm rota): cada área põe as dela ----------
@@ -178,6 +193,9 @@ V3.modulo('gaiolas', V3 => {
   });
   V3.picaveis.push({objetos: [imHit, ...ruaHits], resolver: h => h.object === imHit ? lista[h.instanceId] || undefined : h.object.userData.rua});
 
-  V3.gaiolas = {CH, lista, nova, apagar, soltar, desenhar, vestir, folha, lugar, vagaLivre, caminho, noCaminho, onda, cair,
+  /** Onde fica, na gaiola, o adesivo do QR dela: é para lá que o coletor aponta. */
+  V3.pontoDoQr = g => ({x: g.x + 0.55, y: 2.5, z: g.z + 0.88});
+
+  V3.gaiolas = {CH, lista, nova, apagar, soltar, desenhar, desviar, vestir, folha, lugares, lugar, vagaLivre, caminho, noCaminho, onda, cair,
     corredor: {B: px(813.5), A: px(2175.5)}, saida: {x: V3.CASA.X0 - 5, z: pz(1496)}};
 }, 40);

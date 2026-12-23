@@ -30,6 +30,7 @@ No endereço principal do site, celular e coletor vão direto para o coletor, le
 | `lib/` | `jsQR.js` lê QR pela câmera e pela foto. `qrcode.js` desenha o QR do "Conectar coletor". As licenças estão junto. |
 | `fontes/` | Barlow e Barlow Condensed, servidas pelo próprio site (licença OFL). |
 | `galpao/` | O Galpão 4D: a maquete em 3D, com dados de exemplo. Não faz parte do sistema: o painel e o coletor não usam nada dela. O guia e o escopo ficam em `galpao/LEIA-ME.md`; as fotos, em `testes/foto-galpao.js`. |
+| `equipe/` | A divisão do trabalho do Galpão 4D em duas frentes: o protocolo, o plano e o estado de cada uma. De quem é cada arquivo está em `equipe/PROTOCOLO.md`. |
 | `testes/` | Os testes (veja no fim). |
 | `testes/versao.js` | Põe a versão do conteúdo no endereço de cada arquivo das páginas (`painel.css?v=…`). Assim, logo depois de publicar, o navegador nunca mistura arquivo novo com velho. **Depois de mudar qualquer arquivo do site, rode `node testes/versao.js`** (o teste `versao.test.js` avisa se esqueceu). |
 
@@ -140,7 +141,7 @@ Para rodar, na pasta `testes`:
 
 1. `npm install` (uma vez).
 2. `npx playwright install chromium` (uma vez).
-3. `npm test` roda todos, vários ao mesmo tempo (uns 2 minutos).
+3. `npm test` roda todos, vários ao mesmo tempo (uns 3 minutos).
 
 Para rodar um teste só, use `node motor.test.js`, `node telas/fluxo.test.js` e assim por diante. O `telas/telas.test.js` tem quatro partes: `node telas/telas.test.js expedicao` roda só uma (`dia`, `expedicao`, `aparelhos` ou `teste`).
 
@@ -153,7 +154,8 @@ Para rodar um teste só, use `node motor.test.js`, `node telas/fluxo.test.js` e 
 | `concorrencia.test.js` | Vários coletores bipando ao mesmo tempo, em execuções separadas. Roda também sem a trava, para provar que o teste pega a perda de bips. |
 | `etiqueta.test.js` | O site lê etiquetas e QR exatamente como o script. |
 | `gaiolas.test.js` | Os 600 QR de gaiola: únicos e lidos igual no site e no script. Nenhum erro de um símbolo vira outra gaiola. Os SVG e as 600 etiquetas do PDF são desenhados em pixels e lidos de volta. Também o fluxo pelo QR no motor: rota digitada, regra da sombra, stage zone que não vira rota, QR da expedição, vaga e Desfazer. |
-| `versao.test.js` | Toda página pede cada arquivo com a versão do conteúdo dele: nenhuma citação ficou para trás. |
+| `versao.test.js` | Toda página, a do Galpão 4D também, pede cada arquivo com a versão do conteúdo dele: nenhuma citação ficou para trás. |
+| `telas/galpao.test.js` | O Galpão 4D: abre no computador e no celular sem erro, os botões levam às vistas, as cenas estão registradas e, no modo do painel (`?painel`), vem sem botões e sem turno de exemplo. Roda sozinho, no fim: o 3D é feito por software. |
 | `compat.test.js` | O coletor e a página de teste rodam no Chrome 55 (es-check, acorn e stylelint). As páginas não puxam nada de fora. Dois scripts da mesma página não usam o mesmo nome no topo (isso trava a página inteira). O código não tem console.log, debugger, TODO nem "a implementar". |
 | `telas/telas.test.js` | Um dia inteiro no navegador, com o Google simulado, em quatro partes que rodam ao mesmo tempo.<br>**dia:** a abertura do mapa, o stage pelo QR da gaiola com a rota digitada, a saída pelo QR da expedição (com o "faltam" no pé do cartão), a chegada com corredor, vaga e tela verde, as mesmas ações pelo painel, a tela de alerta, a gaiola fora do lugar em laranja, os coletores conectados, a planilha do Excel (aberta e conferida) e o novo dia.<br>**expedicao:** a rua cheia, o feixe de luz, o Ordenar por e "só a letra", o Chegou com a vaga (sugerida, aviso de engano, digitada), as Vagas ao vivo, o Ver tudo com a vaga e a sombra do Lado A.<br>**aparelhos:** as quatro entradas do bip (leitor, câmera, foto e digitar), a tela vermelha, os bloqueios, Desfazer, sem internet, resposta perdida, script fora do ar, dois coletores, desconectar, chave inválida e troca de chave.<br>**teste:** o site sem o endereço do script e a página de teste.<br>**Prints:** tira 36 em 3 tamanhos (ficam em `testes/telas/prints`, que não vão para o GitHub).<br>**Confere pelos pixels** que a gaiola aparece de verdade no mapa (não basta estar na página).<br>**Falha** com qualquer erro no console. |
 | `telas/fluxo.test.js` | O ritmo dos bips, com a planilha lenta de propósito (900 ms por resposta). O resultado tem de aparecer em até 150 ms no Stage, na Saída e na Chegada, com cada gaiola gravada uma vez só. Também a vaga que o sistema aprende (no mesmo coletor, em outro e sem internet), "Outra vaga", Desfazer antes e depois de gravar, a recusa e a pergunta que chegam depois, a câmera lendo a próxima gaiola com o resultado na tela, e o novo dia limpando dois computadores e o coletor. |

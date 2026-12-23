@@ -12,9 +12,6 @@ V3.modulo('replica', V3 => {
   V3.codigoDe = p => { p.qr = p.qr || V3.gaiolaDoNumero(n++ % 600 + 1); return p.qr.name; };
   V3.qrDaGaiola = p => { V3.codigoDe(p); return JSON.stringify(p.qr); }; V3.QR_EXPEDICAO = EXPEDICAO;
 
-  /** Onde fica, na gaiola, o adesivo do QR dela: é para lá que o coletor aponta. */
-  V3.pontoDoQr = g => ({x: g.x + 0.55, y: 2.5, z: g.z + 0.88});
-
   // o dia da réplica é o do galpão nesta hora: as que estão nas ruas, as que estão a caminho e as que já chegaram, cada uma na sua vaga
   const abertas = new Set(), T = V3.tempo, hora = t => Date.now() - (T.t - t) * 6e4, onde = p => (p.g ? 'arm' : T.saindo(p) ? 'cam' : p.fim <= T.t ? 'ok' : '');
   const publica = (p, st) => ({r: [p.rota], side: p.rua.lado, rua: p.rua.n, area: p.area, pos: p.k, g: V3.codigoDe(p), st, t: hora(p.ini), ts: st === 'arm' ? 0 : hora(p.fim), tc: st === 'ok' ? hora(p.fim) + 3e5 : 0, vg: st === 'ok' ? p.vaga : 0});

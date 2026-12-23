@@ -5,23 +5,24 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const RAIZ = path.join(__dirname, '..');
-// Quem cita outros arquivos. O inicio.js (pede a planta por fetch) vem antes do index.html, que cita o inicio.js.
-const CITANTES = ['js/painel/inicio.js', 'index.html', 'coletor/index.html', 'teste/index.html'];
-const REF = /(["'])((?:\.\.\/)?(?:js|css|lib|planta)\/[\w/.-]+?\.(?:js|css|webp))(?:\?v=([0-9a-f]{8}))?\1/g;
+// Quem cita outros arquivos, na ordem: quem é citado vem antes de quem cita. O galpão vem primeiro; depois o inicio.js (pede a planta por
+// fetch) e, por último, as páginas.
+const CITANTES = ['galpao/replica/abrir.js', 'galpao/replica/index.html', 'galpao/index.html', 'js/painel/inicio.js', 'index.html', 'coletor/index.html', 'teste/index.html'];
+const REF = /(["'}])((?:\.\.\/)?(?:js|css|lib|planta|cenas|galpao)\/[\w/.-]+?\.(?:js|css|webp|html)|abrir\.js)(?:\?v=([0-9a-f]{8}))?(?=["'&])/g;
 const marca = arq => crypto.createHash('sha1').update(fs.readFileSync(arq)).digest('hex').slice(0, 8);
 
 /** Devolve as citações com versão errada; com gravar, corrige os arquivos. */
 function versionar(gravar) {
   const erradas = [];
   for (const rel of CITANTES) {
-    const arq = path.join(RAIZ, rel), base = rel.endsWith('.html') ? path.dirname(arq) : RAIZ;   // o js roda na página da raiz
+    const arq = path.join(RAIZ, rel), base = rel.endsWith('.html') ? path.dirname(arq) : RAIZ;   // o js cita a partir da raiz
     const antes = fs.readFileSync(arq, 'utf8');
     const depois = antes.replace(REF, (m, q, p, v) => {
       const alvo = path.join(base, p);
       if (!fs.existsSync(alvo)) { erradas.push(`${rel}: ${p} não existe`); return m; }
       const h = marca(alvo);
       if (v !== h) erradas.push(`${rel}: ${p}`);
-      return `${q}${p}?v=${h}${q}`;
+      return `${q}${p}?v=${h}`;
     });
     if (gravar && depois !== antes) fs.writeFileSync(arq, depois);
   }

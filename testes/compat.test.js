@@ -18,7 +18,7 @@ let ok = 0, falhas = 0;
 const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, typeof got === 'string' ? got : JSON.stringify(got).slice(0, 800)); } };
 
 // ---------- páginas e o que elas carregam ----------
-const PAGINAS = ['index.html', 'coletor/index.html', 'teste/index.html'];
+const PAGINAS = ['index.html', 'coletor/index.html', 'teste/index.html', 'galpao/index.html', 'galpao/replica/index.html'];
 const DE_APARELHO = ['coletor/index.html', 'teste/index.html'];          // abrem em coletor Zebra/Honeywell (Chrome 55)
 const CAMPO_LEITOR = {'coletor/index.html': 'wedge', 'teste/index.html': 'leitor'};   // onde o leitor "digita" o bipe
 function citados(pagina) {
@@ -180,7 +180,7 @@ function arquivosDe(pasta, ext) {
   return fs.readdirSync(dir, {withFileTypes: true}).flatMap(e => e.isDirectory() ? arquivosDe(path.join(pasta, e.name), ext)
     : ext.includes(path.extname(e.name)) ? [path.join(pasta, e.name).split(path.sep).join('/')] : []);
 }
-const NOSSOS = [...arquivosDe('js', ['.js']), ...arquivosDe('css', ['.css']), ...arquivosDe('servidor', ['.gs']), ...arquivosDe('planta', ['.js']), ...PAGINAS.filter(p => fs.existsSync(path.join(RAIZ, p)))];
+const NOSSOS = [...arquivosDe('js', ['.js']), ...arquivosDe('css', ['.css']), ...arquivosDe('servidor', ['.gs']), ...arquivosDe('planta', ['.js']), ...['js', 'cenas', 'css', 'replica'].flatMap(p => arquivosDe('galpao/' + p, ['.js', '.css'])), ...PAGINAS.filter(p => fs.existsSync(path.join(RAIZ, p)))];
 const sujeira = [];
 for (const arq of NOSSOS) ler(arq).split('\n').forEach((linha, i) => {
   if (/\bconsole\.(log|debug|info|trace|dir)\b|\bdebugger\b|\bTODO\b|\bFIXME\b|\bXXX\b|a implementar/i.test(linha)) sujeira.push(`${arq}:${i + 1} ${linha.trim().slice(0, 80)}`);
