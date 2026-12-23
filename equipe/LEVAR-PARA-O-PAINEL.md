@@ -107,7 +107,9 @@ Cuidados que a receita já toma: a abertura e o passeio são cenas com câmera e
 4. **Rótulos e avisos.** Uma textura para todos, desenhada só quando o texto muda. Nada de criar `Sprite` nem `canvas` a cada estado da planilha.
 5. **Janela por cima.** `V3.dia.cobrir(true)` já põe o galpão em 5 quadros por segundo. Menos que isso, o painel acha que ele travou.
 6. **Nada criado a cada quadro**, e tudo o que se cria se solta.
-7. `testes/telas/galpao.test.js` tem a trava de peso. Estourou? Veja o que entrou antes de subir o limite.
+7. **Câmera nova** (abertura, passeio) precisa de `camera.layers.enable(1)`: é na camada 1 que estão a prancheta e o coletor das pessoas. Usando `V3.vistas`, `V3.filmar` ou `c.camera`, já está certo.
+8. **O que só aparece depois** já fica montado e escondido na partida. Assim a placa de vídeo prepara tudo atrás da tela de carregamento, e a primeira vez não engasga.
+9. `testes/telas/galpao.test.js` tem a trava de peso. Estourou? Veja o que entrou antes de subir o limite.
 
 ## 6. A ordem do encaixe
 
