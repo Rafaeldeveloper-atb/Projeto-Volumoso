@@ -10,7 +10,7 @@ V3.modulo('poses', V3 => {
   // quem bipa nas ruas: o coletor numa mão e a prancheta na outra. Os dois entram pelo lugar onde ficam (posição, giro e inclinação), e a mão acompanha
   const G = Math.PI, coletor = (x, y, z, ry, rx) => V3.maoNoObjeto('coletor', V3.mtx(x, y, z, ry, 1, 1, 1, rx)), AMBAS = {segura: ['prancheta', 'coletor']}, NO_PEITO = V3.maoNoObjeto('prancheta', V3.mtx(0.34, 3.08, 0.47, G + 0.3, 1, 1, 1, 1.3));
   pose('mira', 'bipar', {E: coletor(-0.15, 2.9, 0.85, G, -0.5)});
-  pose('saida', 'coletor', {E: coletor(-0.3, 3.1, 0.52, G - 0.25, 0.8), D: NO_PEITO}, AMBAS);
+  const viva = h => Object.assign({}, h, {treme: 0.016}); pose('saida', 'coletor', {E: viva(coletor(-0.3, 3.1, 0.52, G - 0.25, 0.8)), D: viva(NO_PEITO)}, AMBAS);      // as mãos balançam de leve, cada pessoa no seu ritmo
   pose('miraSaida', 'mira', {D: NO_PEITO}, AMBAS);
   // virar a prancheta é girar o antebraço: a palma sai do peito, passa de lado e termina por cima, com o QR para quem segura
   const vira = (x, y, z, f, n) => Object.assign(mao(x, y, z, f, n, 0.052, -0.25, 0), {abre: 0.9});

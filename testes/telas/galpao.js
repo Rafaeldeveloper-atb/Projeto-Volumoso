@@ -40,7 +40,7 @@ async function abrirGalpao() {
  */
 function medidor() {
   const V3 = window.V3, GA = V3.gaiolas, T = V3.tempo, W = V3.GAIOLA.w / 2 + 0.0225, D = V3.GAIOLA.d / 2 + 0.0225, baldes = new Map(), chave = (a, b) => a * 4096 + b, vistos = []; let aCada = null;
-  V3.cena.visible = false; T.tocando = false; V3.longeDaCamera = () => 5; V3.cenas.lista.forEach(c => { c.sempre = false; }); V3.cenas.parar(); V3.cena.traverse(o => { if (o.name === 'pessoas') vistos.push(o); }); V3.animar(dt => aCada && aCada(dt), true);
+  V3.cena.visible = false; T.tocando = false; V3.longeDaCamera = () => 5; V3.cenas.parar(); V3.cena.traverse(o => { if (o.name === 'pessoas') vistos.push(o); }); V3.animar(dt => aCada && aCada(dt), true);
   const geo = vistos[0].geometry, at = geo.attributes, ossos = () => V3.ren.properties.get(vistos[0].material).uniforms.ossos.value.image.data, JUNTAS = {peD: 13, peE: 16};
   /** Um ponto da malha do corpo, com a pele, onde ele está agora. */
   function pele(p, i, o) {

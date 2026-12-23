@@ -53,7 +53,7 @@ V3.modulo('cenas', V3 => {
 
   // Uma pessoa por vez em cada passagem; na da expedição, a gaiola que vem vindo tem a preferência.
   const cruzando = (q, eu) => q.com && q.com !== eu && !q.com.some && Math.hypot(q.com.x - q.x, q.com.z - q.z) < 4.5;
-  const gaiolaVindo = () => !!V3.tempo && V3.tempo.indo.some(a => a.g.x < CASA.X0 + 17 && a.g.x > CASA.X0 - 3);
+  const gaiolaVindo = () => !!V3.saida && V3.saida.indo().some(g => g.z > CASA.Z1 - 9 && g.x < CASA.X0 + 17 && g.x > CASA.X0 - 3);
   const livre = (q, p) => { if (cruzando(q, p) || (q.nome === 'expedicao' && gaiolaVindo())) return false; q.com = p; return true; };
 
   // ===================== ator: uma pessoa dentro de uma cena =====================
@@ -75,7 +75,7 @@ V3.modulo('cenas', V3 => {
     gesto(nome, o) { return V3.GESTOS[nome](this, o); }
     /** Aparece no lugar, sem vir andando (quem entrou com vulto: 0), e some do mesmo jeito. */
     aparece(seg = 0.45) { V3.surgir(this.p, seg); return this.c.espera(seg); }
-    async desaparece(seg = 0.4) { this.c.atores.delete(this); V3.sumir(this.p, seg); await this.c.espera(seg); }
+    desaparece(seg = 0.4) { this.c.atores.delete(this); V3.sumir(this.p, seg); return this.c.espera(seg); }
     segura(nome) { V3.segurar(this.p, nome); }
     solta(nome) { V3.soltar(this.p, nome); }
     empurra(coisa, pts, o = {}) {                                      // a coisa vai pelo caminho e a pessoa vai atrás dela, com as mãos na barra
@@ -85,7 +85,7 @@ V3.modulo('cenas', V3 => {
     /** Onde está agora o que a pessoa segura: {x, y, z}. */
     naMao(nome) { const o = Object.values(this.p.mao).find(o => o.nome === nome); if (!o) return null; if (!o.centro) { o.malha.geometry.computeBoundingSphere(); o.centro = o.malha.geometry.boundingSphere.center; } return o.centro.clone().applyMatrix4(o.malha.matrix); }
     /** Leva uma gaiola do turno do lugar dela até a expedição, onde os dois somem: mesmo que a cena pare, os dois chegam lá. */
-    async leva(p) { this.c.atores.delete(this); V3.tempo.levar(p, this.p); await this.c.quando(() => !V3.tempo.saindo(p)); }
+    leva(p) { this.c.atores.delete(this); V3.tempo.levar(p, this.p); return this.c.quando(() => !V3.tempo.saindo(p)); }
     /** Volta andando para o lugar e a pose de quem mora no galpão. */
     async volta(pts = [], o) { const l = this.p.casa; await this.anda([...pts, [l.x, l.z]], o); await this.vira(l.ry); await this.pose(l.pose, 0.4); }
     async entraPor(nome, pts = [], o) {
