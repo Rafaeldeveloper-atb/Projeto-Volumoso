@@ -1,0 +1,248 @@
+# Protocolo das duas frentes · Volumoso 4D
+
+O trabalho está dividido em duas frentes, que andam ao mesmo tempo, em cópias separadas. Cada uma responde por metade do projeto e nenhuma manda na outra. O Git é a fonte única da verdade.
+
+| | Frente A | Frente B |
+|---|---|---|
+| Cuida de | O **lugar e a verdade**: o que existe, onde está, que rota é, o painel e a resistência a falhas | O **movimento e a câmera**: quem anda, como anda e de onde se vê |
+| Ramo | `frente-a` | `frente-b` |
+| Plano | `equipe/PLANO-A.md` | `equipe/PLANO-B.md` |
+| Estado | `equipe/ESTADO-A.md` | `equipe/ESTADO-B.md` |
+| Peso | 54 | 54 |
+
+**A regra de todos:** o painel diz a verdade, o 4D mostra e a animação só enfeita. Se a animação falhar, o mapa continua certo.
+
+---
+
+## 1. O que o dono definiu
+
+É o escopo. Ninguém acrescenta, troca ou tira nada. Bug e falha cada um corrige nos seus arquivos. Diferença de escopo se avisa, não se decide. Na dúvida, pergunta-se ao dono.
+
+| | O que o dono quer | Quem |
+|---|---|---|
+| R1 | Animações com acabamento de estúdio, como feitas no Blender. | A e B |
+| R2 | O 4D substitui todo o mapa atual do painel. | A |
+| R3 | Todas as vistas com essa qualidade: planta de cima, visão geral, por dentro e passeio. | B |
+| R4 | O Passeio apresenta a operação de agora, conforme o estado do sistema. | B |
+| R5 | Uma linha de base diz o que aparece em cada momento (seção 6). | A e B |
+| R6 | Ao abrir, uma câmera de drone sai do fundo do galpão, sobe por cima da planta e abre a visão geral em perspectiva, em qualquer momento do dia. Tudo se atualiza em tempo real. | B |
+| R7 | A gaiola que sai mostra só a rota (`VC4`). Nunca "para a vaga tal". | B |
+| R8 | O stage e a saída são animados com bip de verdade, do coletor ou do celular, na mesma hora. Sem bip, não há animação. | A e B |
+| R9 | O mapa nunca abre vazio: gaiolas com produtos em todas as fileiras, sombras e XPT, sem rota, até o stage dizer qual é. Na ilhota, só com stage. | A |
+| R10 | Ao clicar na rua, o painel dela continua, no canto direito, como uma janela animada. | A |
+| R11 | Cada gaiola do stage mostra a rota no próprio mapa, sem clicar e sem uma cobrir a outra. | A |
+| R12 | Rota com parte já expedida pisca amarelo "faltam N", em tempo real, e some quando zera. | A |
+| R13 | Na saída, a gaiola some do lugar e sai do ponto exato onde estava, direto para a expedição. | B |
+| R14 | Um personagem empurra a gaiola, com a rota escrita num campo próprio. | B |
+| R15 | Não refazer a lógica do sistema. Sem sobrecarga e sem travar. | A e B |
+| R16 | Este é o escopo principal: sem bugs, sem falhas, sem cair. | A e B |
+
+O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2. Onde o guia discordar desta tabela, vale a tabela.
+
+## 2. Decisões do dono
+
+| Quando | Decisão |
+|---|---|
+| 23/12/2026 | As duas frentes estão autorizadas a gravar: cada uma no seu ramo e, com os testes certos, no `main`. |
+| 23/12/2026 | Os documentos da divisão ficam nesta pasta, `equipe/`. |
+| 23/12/2026 | O lugar da gaiola que saiu fica **vazio até o novo dia**. |
+| 23/12/2026 | O mapa de hoje continua no código, escondido, como **reserva**. Chave: `?mapa=4d` ou `?mapa=2d`. Sem nada, vale o padrão, que é `2d` até o dono aprovar o 4D. |
+
+Combinado com o dono, na mesma data:
+
+- "Faltam N" conta a rota inteira.
+- Só a ilhota começa vazia.
+- Gaiola sem rota é cenário: não entra em conta nenhuma. A placa do XPT mostra a conta de verdade, que hoje é zero.
+- Uma saída leva de 15 a 47 segundos. Andam até 9 gaiolas ao mesmo tempo no computador e 5 no celular; acima disso, a gaiola some sem o personagem.
+- As vizinhas se afastam um pouco quando a passagem é apertada.
+- Saída feita pelo botão do painel: a gaiola some sem o personagem.
+- No painel, o Passeio mostra só o que é real. O vídeo completo fica na página do galpão.
+- Rótulos que não cabem se juntam (`VF4 ×3`).
+- A abertura dura até 8 segundos.
+
+## 3. Módulos
+
+| | Módulo | Peso |
+|---|---|---|
+| A1 | Fundação e ponte com o painel, com o mapa de reserva | 8 |
+| A2 | Lugares e gaiolas; os bips viram chamadas ao diretor | 6 |
+| A3 | Rótulos e "faltam N" | 8 |
+| A4 | Troca do mapa no painel | 8 |
+| A5 | Painel da direita e botões das vistas | 4 |
+| A6 | Uso contínuo: 12 horas ligado | 8 |
+| A7 | Testes do painel com o 4D | 4 |
+| A8 | Veículos | 4 |
+| A9 | Goleiro, PS e reprocesso; BIG, Tintas e líderes | 4 |
+| B1 | Gestos e corpo | 8 |
+| B2 | Diretor | 6 |
+| B3 | Câmera e vistas | 8 |
+| B4 | Abertura | 4 |
+| B5 | Stage | 4 |
+| B6 | Saída | 8 |
+| B7 | Passeio, recebimento para e chegada | 8 |
+| B8 | A parte de cima | 4 |
+| B9 | Testes e guia do galpão | 4 |
+
+## 4. De quem é cada arquivo
+
+Um arquivo tem um dono só. Precisa de algo num arquivo do outro? Escreva em "Preciso do A" ou "Preciso do B", no seu `ESTADO`, grave no seu ramo na hora e siga com outra parte.
+
+**Frente A**
+- `index.html`, `css/painel.css`, `js/painel/*`, `README.md`, `ONDE-MEXER.md`
+- `galpao/js/`: `nucleo`, `imagem`, `letreiros`, `caixas`, `chao`, `predio`, `gaiolas`, `areas-esquerda`, `areas-baixo`, `planta`, `modelos`, `ponte`, `dia`, `rotulos`
+- `galpao/css/rotulos.css`, `galpao/cenas/veiculos.js`, `galpao/cenas/goleiro.js`, `galpao/cenas/areas.js`, `galpao/lib/`, `galpao/fontes/`
+- Tudo em `testes/`, menos os três arquivos da Frente B
+- `equipe/PROTOCOLO.md`, `equipe/PLANO-A.md`, `equipe/ESTADO-A.md`
+
+**Frente B**
+- `galpao/index.html`, `galpao/css/galpao.css`, `galpao/LEIA-ME.md`, `galpao/replica/*`
+- `galpao/js/`: `app`, `tempo`, `pessoas`, `esteira`, `areas-topo`, `camera`, `diretor`
+- `galpao/cenas/`: `motor`, `poses`, `replica`, `pedestres`, `stage`, `saida`, `parada`, `chegada`, `bancada`, `passeio`, `abertura`, `topo`
+- `testes/foto-galpao.js`, `testes/telas/galpao.js`, `testes/telas/galpao.test.js`
+- `equipe/PLANO-B.md`, `equipe/ESTADO-B.md`
+
+**Congelados** (ninguém muda; só bug, e avisando o dono): `coletor/`, `js/coletor/`, `css/coletor.css`, `teste/`, `servidor/Codigo.gs`, os arquivos soltos de `js/` (`api`, `config`, `dados`, `etiqueta`, `previsao`, `aparelho`, `teste`), `css/teste.css`, `css/fontes.css`, `planta/`, `lib/`, `fontes/`, `qr/`, `COMO-ATIVAR.md`, `.gitignore` e `.nojekyll`.
+
+**A exceção são os números `?v=`.** Eles são gerados: cada frente grava os que o `versao.js` mudar, em qualquer arquivo, e só os números.
+
+## 5. Contratos
+
+Contrato só muda com o "ok" do dono, registrado na seção 2.
+
+**O que a Frente B entrega e a Frente A chama** (a chamada é protegida contra erro; a resposta é na hora, e o trabalho fica em `V3.animar`):
+
+```js
+// galpao/js/diretor.js
+V3.diretor = {
+  bipouStage(g, {dev}),   // g já está no lugar e já mostra a rota
+  bipouSaida(g, {dev}),   // g já saiu das contas. true = "assumi, e apago no fim"; qualquer outra resposta: a Frente A apaga na hora
+  desfez(id),             // o stage ou a saída foi desfeita: a pessoa vai embora e a gaiola que estava andando some
+  limpar(),               // novo dia, aba escondida, janela cheia por cima, volta de erro: para tudo e apaga o que estiver andando
+  andando(),              // quantas gaiolas estão em movimento
+  indo()                  // [{x, z, lado}] de cada uma, no painel e na página do galpão (o goleiro desvia delas)
+}
+// galpao/js/camera.js
+V3.vistas = {
+  ir(v, {ja} = {}),       // Promise<boolean>: true quando a câmera chegou, false se foi interrompida; ja: sem voo
+  aproximar(passo),       // +1 aproxima, -1 afasta
+  abertura(),             // Promise: o voo do drone, que termina na visão geral
+  parar(),                // abertura: pula para o fim. Passeio: para e chama V3.ponte.filme(false). Voo comum: fica onde está
+  atual()                 // a vista de agora
+}
+// v = {tipo: 'geral' | 'planta' | 'dentro' | 'passeio'} | {tipo: 'lado' | 'xpt', lado: 'A'} | {tipo: 'rua', lado: 'B', rua: 3} | {tipo: 'pontos', pontos: [[x, z], …]}
+```
+
+**O que a Frente A entrega e a Frente B chama:**
+
+```js
+// galpao/js/gaiolas.js: tudo o que V3.gaiolas tinha no commit d48d9cb continua igual
+V3.gaiolas.lugar(rua, area, pos)   // {x, z, ry}. rua: o objeto de V3.RUAS; no XPT, {lado: 'A', n: 0}
+                                   // area: 'r' fileira, 'i' ilhota, 's' sombra, 'x' XPT. Nunca dá erro
+V3.gaiolas.desviar(g, dx, dz)      // desloca só o desenho de uma vizinha; desviar(g, 0, 0) devolve
+// cada gaiola g: {id, rota: 'VF4', rotas: ['VF4'], rua: {n, lado}, area, k, x, z, ry, fora}. Sem rota = gaiola de cenário
+// galpao/js/dia.js (só no modo painel)
+V3.dia = {
+  fase(),                 // 'inicio' | 'stage' | 'expedicao' | 'fim'
+  ruas(),                 // [{lado, rua, letras: ['VF'], gaiolas: 12}]
+  faltam(),               // [{rota: 'VF4', n: 3, pontos: [[x, z], …]}]
+  ultimo(),               // o último bip: {tipo: 'stage' | 'saida', lado, rua, x, z, ha: segundos}, ou null
+  agora(),                // a hora certa, em milissegundos
+  aoMudar(f)              // chama f quando algo muda
+}
+// galpao/js/nucleo.js
+V3.cfg.painel             // true quando quem abriu foi o painel (?painel)
+V3.areaLivre()            // {x0, y0, x1, y1} em pixels: a parte da tela que o painel não cobre
+// galpao/js/ponte.js
+V3.ponte.tocou(o)         // {tipo: 'gaiola', id} | {tipo: 'rua', lado, rua} | {tipo: 'xpt', lado} | {tipo: 'area', nome: 'big' | 'tint'} | {tipo: 'nada'}
+V3.ponte.tecla('Escape')  // o painel decide o que fechar
+V3.ponte.filme(on)        // o passeio começou ou terminou
+V3.ponte.saiu()           // a pessoa mexeu na câmera
+V3.ponte.estado({ini, agora, cages, ev})   // para os testes: o mesmo formato da planilha
+V3.ponte.retrato()                         // para os testes: o que está na tela, gaiola por gaiola
+// testes/telas/dia-exemplo.js: dias prontos para mandar pela ponte (começo, stage, expedição, tudo cheio)
+```
+
+- **Quem chama o diretor.** A Frente A compara cada estado novo da planilha com o anterior e chama o diretor só para bip de coletor ou celular. Na primeira carga, na volta da aba e com janela cheia por cima, não chama: o estado certo entra direto. No novo dia, chama também `V3.vistas.parar()`.
+- **Toques.** As áreas de toque (rua, sombra, XPT, Área Big, Tintas e pneus) são da Frente A, em `V3.picaveis`, e no modo painel já devolvem o objeto de `V3.ponte.tocou`. A Frente B descobre o que foi tocado e repassa. Quem decide o que abrir é o painel.
+- **Teclado.** Esc dentro do 4D para a abertura ou o passeio; sem eles, vai para `V3.ponte.tecla('Escape')`. Tecla no painel durante a abertura, ou Esc durante o passeio: a Frente A chama `V3.vistas.parar()`.
+- **Limites.** Até 46 pessoas e 640 gaiolas; no computador, até 160 chamadas de desenho e 2,2 milhões de triângulos na visão geral; no celular, 95 e 0,9 milhão. Nada é criado a cada quadro. Tudo o que é criado é solto.
+- **O que já existia.** Toda função `V3.*` do commit `d48d9cb` que é usada em arquivo do outro pode ganhar opção, mas não muda de nome nem de efeito. Vale também para as funções de cena da lista no começo de `galpao/cenas/motor.js`.
+
+## 6. Linha de base: o que aparece em cada momento
+
+| Momento | O mapa (A) | A animação (B) |
+|---|---|---|
+| Abrir o sistema, a qualquer hora | Tudo como está agora | O drone, do fundo até a visão geral |
+| Começo do dia, nada bipado | Gaiolas com produtos em todas as fileiras, sombras e XPT, sem rota | A vida do galpão: esteira, bancada, pessoas |
+| Bip de stage | Aquela gaiola passa a mostrar a rota | Quem bipou chega e bipa |
+| Bip de saída | A gaiola some do lugar; "faltam N" pisca em amarelo | Uma pessoa empurra a gaiola até a expedição, com a rota escrita |
+| Muitos bips juntos, ou aba escondida | O estado certo, na hora | Só o que couber no limite; o resto entra direto |
+| Bip desfeito | O mapa volta ao que era | A pessoa e a gaiola daquele bip somem |
+| Novo dia | Volta ao começo | Para tudo |
+
+A animação começa em até 1 segundo depois que o painel recebe o bip. Como o painel pergunta à planilha a cada 2 segundos, isso costuma dar de 3 a 4 segundos depois do bip.
+
+## 7. Medidas (1 unidade = 40 cm)
+
+- Gaiola: 2,12 de largura, 1,72 de fundo e 2,9 de altura. Pessoa: 4,4 de altura.
+- Ruas do Lado B: x de −7,4 a 12,2. Do Lado A: x de 16,5 a 36,1. Esteira: x 14,4.
+- Entre as duas fileiras de uma rua: 2,83 livres. O vão entre uma rua e outra: 1,3. Entre gaiolas vizinhas: 0,32.
+- Com ilhota (lugares 0 a 4), sobram 1,07 na rua: a ilhota tem um recuo de 0,15, porque no desenho ela encosta na fileira de cima.
+- Com a carretilha (lugares 5 a 8, fixa em todas as ruas, encostada na fileira de cima, em `r.trilho`), sobram 1,86.
+- Atrás da Rua 1: 1,86 livres até as gaiolas da bancada.
+- Corredores: Lado B em x −15; Lado A em x 43,6. Corredor da expedição: z de 40,7 a 41,3.
+- Sombras: Lado B em x −21,5 e −19; Lado A em x 47,2, com recuo de 0,15 da parede. Fundo do galpão: z −40,3. Frente: z 45,9.
+
+## 8. Testes
+
+- Uma vez: `npm install` na pasta `testes`.
+- Antes de integrar: `npm test` na pasta `testes`, com tudo certo. Os testes do 3D rodam sozinhos, no fim.
+- Zero erro e zero aviso no console.
+- Se um teste falhar, conserta-se a causa. Nunca se pula, apaga ou afrouxa um teste.
+
+## 9. Publicação
+
+1. **Antes do primeiro commit**, em cada cópia nova do repositório, pôr o autor certo:
+
+```
+git config user.name 'Rafaeldeveloper-atb'
+git config user.email '370635166+Rafaeldeveloper-atb@users.noreply.github.com'
+```
+
+2. Commit só com título e texto: sem coautoria, sem link e sem rodapé.
+3. Commits pequenos, em português, começando com `A ·` ou `B ·`. Parte incompleta começa com `A · INCOMPLETO ·`. Enviar tudo antes de encerrar.
+4. **Módulo pronto:** trazer o `main` para o seu ramo, conferir se os contratos da seção 5 continuam iguais, rodar `node testes/versao.js` e `npm test`, e só então gravar no `main`. Se o `main` recusar porque o outro gravou antes, repetir este passo inteiro.
+5. **O `main` é o site no ar.** Conferir o endereço publicado logo depois. Se algo quebrou, desfazer a entrega na hora, com `git revert`.
+6. **Conflito nos números `?v=`:** ficar com uma das linhas, sem as marcas, e rodar `versao.js` de novo. Conflito em outra linha: vale a do dono do arquivo.
+7. Atualizar o seu `ESTADO`: ramo e commit, arquivos, o que foi feito e por quê, o que falta, testes e resultado, do que depende, riscos.
+8. Nunca forçar, nunca reescrever o histórico, nunca apagar trabalho do outro.
+9. O repositório é público: nenhuma chave, senha ou dado de pessoa. Nenhum logotipo ou marca. Nenhum nome de pessoa no 4D.
+10. Pull request só se o dono pedir.
+
+## 10. Falar com a outra frente
+
+As duas falam pelo Git. No começo de cada sessão e a cada entrega, cada uma lê o estado da outra **no ramo dela**:
+
+```
+git fetch origin frente-a && git show FETCH_HEAD:equipe/ESTADO-A.md
+git fetch origin frente-b && git show FETCH_HEAD:equipe/ESTADO-B.md
+```
+
+No começo da sessão, cada uma revisa a última entrega da outra no que toca os contratos e anota em "Achei no trabalho do A" ou "do B". Quem conserta é o dono do arquivo.
+
+## 11. O que já está no ar
+
+| Entrega | Frente | Onde ver |
+|---|---|---|
+| Fundação: os arquivos novos das duas frentes, os contratos no mínimo, o galpão dentro dos testes | A | `galpao/` |
+
+## 12. Pendências de integração
+
+- **Diretor (B2) com os bips (A2):** até o diretor ficar pronto, `bipouSaida` devolve `false` e a gaiola some na hora.
+- **Vistas (B3) com o painel (A4):** até as vistas ficarem prontas, `V3.vistas.ir` voa com a câmera das cenas, sem respeitar a área livre.
+- **Guia do galpão (B9):** `galpao/LEIA-ME.md` ainda diz que Área PS, quem abastece e recebimento ficam em `cenas/areas.js`. Agora ficam em `cenas/topo.js`.
+
+## 13. Quando está pronto
+
+- **Um módulo:** cumpre o "pronto quando" do plano, está no `main`, com os testes certos, e foi conferido no endereço publicado. Código escrito não é tarefa concluída.
+- **O projeto:** R1 a R16 cumpridos; a revisão final feita por quem terminar por último (junta tudo, roda todos os testes, o turno simulado e as fotos, e registra); e o dono aprova. Só então o padrão do painel vira `4d`.

@@ -30,6 +30,7 @@ window.V3 = (() => {
 
   // Só para testar uma parte de cada vez, na barra de endereço (quem abre a página normal não usa nada disso):
   //   ?modulos=chao,predio  ?regiao=x0,y0,x1,y1  ?angulo=cima|baixo|planta  ?rapido  ?semui  ?vista=geral  ?hora=22.5  ?cena=stage (ensaio)  ?passo (o tempo só anda com V3.adiantar)
+  // ?painel: quem abriu foi o painel do sistema, num quadro. As gaiolas vêm da planilha (ver js/ponte.js), sem turno de exemplo e sem os botões daqui.
   const q = new URLSearchParams(location.search);
   V3.cfg = {
     modulos: q.get('modulos') ? q.get('modulos').split(',') : null,
@@ -37,11 +38,12 @@ window.V3 = (() => {
     angulo: q.get('angulo') || '',
     rapido: q.has('rapido'),
     semAO: q.has('semao'),
-    semUI: q.has('semui'),
+    semUI: q.has('semui') || q.has('painel'),
     vista: q.get('vista') || '',
     hora: q.get('hora') ? Number(q.get('hora')) : null,
     cena: q.get('cena') || '',
     passo: q.has('passo'),
+    painel: q.has('painel'),
   };
   V3.fraco = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
   V3.calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -426,6 +428,8 @@ window.V3 = (() => {
     addEventListener('resize', ajustar);
     /** Uma parte da tela, à direita ou embaixo (0 a 1), fica ocupada: o galpão se centra no que sobra. V3.espaco() devolve tudo. */
     V3.espaco = (direita = 0, embaixo = 0) => { ocupado.ax = direita; ocupado.ay = embaixo; };
+    /** A parte da tela que o painel não cobre, em pixels. */
+    V3.areaLivre = () => ({x0: 0, y0: 0, x1: innerWidth, y1: innerHeight});
     V3.larguraLivre = () => cam.aspect * (1 - ocupado.ax) / (1 - ocupado.ay);      // largura ÷ altura do que sobra
     V3.animar(dt => { const k = V3.calmo ? 1 : 1 - Math.exp(-dt * 5); let mudou = false; for (const [e, a] of [['x', 'ax'], ['y', 'ay']]) { const d = ocupado[a] - ocupado[e]; if (d) { ocupado[e] = Math.abs(d) < 0.002 ? ocupado[a] : ocupado[e] + d * k; mudou = true; } } if (mudou) ajustar(); });
 

@@ -1,11 +1,12 @@
 // Galpão 3D do volumoso · TELA: vistas da câmera, passeio, andar por dentro, linha do tempo do turno, toque e mouse
 // (escolher rua ou gaiola), cartão de informação e os botões de simular stage e saída. Monta tudo pelo núcleo.
 // As gaiolas são de exemplo: nada aqui fala com a planilha. As cenas (cenas/*.js) pedem a câmera por V3.filmar.
+// Aberto pelo painel (?painel), somem os botões, a linha do tempo e o cartão: a vista vem por V3.vistas, e o toque vai para V3.ponte.
 'use strict';
 {
 const $ = s => document.querySelector(s);
 const carga = $('#carga'), cargaT = $('#cargaT'), cargaP = $('#cargaP');
-function falhar(m) { cargaT.textContent = m; carga.classList.add('erro'); carga.classList.remove('fora'); }
+function falhar(m) { if (window.V3 && V3.ponte) V3.ponte.caiu(m); cargaT.textContent = m; carga.classList.add('erro'); carga.classList.remove('fora'); }
 function temWebGL() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (_) { return false; } }
 
 if (!window.THREE || !window.GEO || !window.V3) falhar('Não deu para carregar o 3D. Recarregue a página.');
@@ -74,7 +75,7 @@ function tela(V3) {
   }
   let puxando = false, pedir = null;
   const botaoPlay = () => { play.classList.toggle('pausado', !T.tocando); play.setAttribute('aria-label', T.tocando ? 'Pausar o turno' : 'Continuar o turno'); };
-  if (T) {
+  if (T && !V3.cfg.painel) {
     { const g = $('#tGraf'), c = g.getContext('2d'), W = g.width = 720, H = g.height = 60, n = 121, y = Array.from({length: n}, (_, i) => T.plano.filter(p => p.ini <= i * 6 && i * 6 < p.fim).length), mx = Math.max(...y);   // quantas gaiolas no stage em cada hora
       const q = c.createLinearGradient(0, 0, 0, H); q.addColorStop(0, 'rgba(255,214,0,.85)'); q.addColorStop(1, 'rgba(255,214,0,.12)'); c.fillStyle = q; c.beginPath(); c.moveTo(0, H); y.forEach((v, i) => c.lineTo(i / (n - 1) * W, H - v / mx * (H - 6))); c.lineTo(W, H); c.closePath(); c.fill(); c.strokeStyle = '#FFE600'; c.lineWidth = 2.5; c.beginPath(); y.forEach((v, i) => c[i ? 'lineTo' : 'moveTo'](i / (n - 1) * W, H - v / mx * (H - 6))); c.stroke(); }
     if (calmo) T.tocando = false; botaoPlay();
@@ -101,6 +102,7 @@ function tela(V3) {
   let voo = null, passeio = null, vista = 'geral';
   function voar(p, a, ms, fov) { voo = {p0: cam.position.clone(), a0: ctl.target.clone(), p1: new THREE.Vector3(...p), a1: new THREE.Vector3(...a), f0: cam.fov, f1: fovDe(fov), lente: fov || null, t0: V3.agora(), ms: calmo ? 1 : ms}; }
   V3.filmar = (p, a, seg, fov) => { if (pe) return false; const q = lugar({p, a}); marcarVista(null); voar(q.p, q.a, seg * 1000, fov); return true; };      // a câmera de uma cena; quem anda por dentro continua com a sua
+  V3.pararVoo = () => { parar(); voo = null; };
   function passoVoo(agora) {
     if (!voo) return false;
     const k = Math.min(1, (agora - voo.t0) / voo.ms), e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
@@ -126,7 +128,7 @@ function tela(V3) {
     }
     const p = a.clone().addScaledVector(dir, d); a.addScaledVector(dir, -a.y / dir.y); return {p: p.toArray(), a: a.toArray()};      // o alvo desce até o piso, na mesma linha de visão
   }
-  function irPara(v, ms = 1900) { sairDeDentro(); const V = VISTAS[v]; marcarVista(v); const q = lugar(V); voar(q.p, q.a, ms, V.fov); }
+  function irPara(v, ms = 1900) { sairDeDentro(); const V = VISTAS[v] || v; marcarVista(VISTAS[v] ? v : null); const q = lugar(V); voar(q.p, q.a, ms, V.fov); }
   let larguraDe = innerWidth, alturaDe = innerHeight, medeT = 0;
   addEventListener('resize', () => { clearTimeout(medeT); medeT = setTimeout(() => { if (Math.abs(innerWidth - larguraDe) < 8 && Math.abs(innerHeight - alturaDe) < 130) return; larguraDe = innerWidth; alturaDe = innerHeight; if (!pe && !passeio && VISTAS[vista] && VISTAS[vista].tudo && botoes.some(b => b.dataset.v === vista && b.getAttribute('aria-pressed') === 'true')) irPara(vista, 700); }, 180); });      // a janela mudou: encaixa de novo
   // a cena do botão, quando ela já está pronta (cenas/*.js); senão, o botão faz como sempre fez
@@ -163,11 +165,13 @@ function tela(V3) {
     pe.x = M3.clamp(pe.x, CASA.X0 + 1, CASA.X1 - 1); pe.z = M3.clamp(pe.z, CASA.Z0 + 1, CASA.Z1 - 0.4); const foi = Math.hypot(pe.x - x0, pe.z - z0); if (pe.ir && foi < v * 0.08) pe.ir = null; pe.fase += foi * 1.5;
     const d = direcao(pe); cam.position.set(pe.x, OLHO + (calmo ? 0 : Math.sin(pe.fase) * 0.055), pe.z); ctl.target.set(pe.x + d[0] * 6, cam.position.y + d[1] * 6, pe.z + d[2] * 6); cam.lookAt(ctl.target);
   }
-  addEventListener('keydown', e => { if (e.key === 'Escape') { parar(); fecharInfo(); return; } if (!pe || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (/^(w|a|s|d|arrow.*|shift)$/.test(k)) { teclas.add(k); if (k.startsWith('arrow')) e.preventDefault(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { const video = passeio || ['passeio', 'abertura'].some(n => V3.cenas.tocando(n)); parar(); fecharInfo(); if (!video) V3.ponte.tecla('Escape'); return; } if (!pe || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (/^(w|a|s|d|arrow.*|shift)$/.test(k)) { teclas.add(k); if (k.startsWith('arrow')) e.preventDefault(); } });
   addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventListener('blur', () => teclas.clear());
   { let id = null; const mover = e => { const r = joy.getBoundingClientRect(), k = r.width / 2; let x = (e.clientX - r.left - k) / k, y = (e.clientY - r.top - k) / k; const n = Math.max(1, Math.hypot(x, y)); vetor = [x / n, y / n]; bola.style.transform = `translate(${vetor[0] * 30}px,${vetor[1] * 30}px)`; };
     joy.addEventListener('pointerdown', e => { id = e.pointerId; joy.setPointerCapture(id); mover(e); }); joy.addEventListener('pointermove', e => { if (e.pointerId === id) mover(e); }); const fim = e => { if (e.pointerId !== id) return; id = null; vetor = [0, 0]; bola.style.transform = ''; }; joy.addEventListener('pointerup', fim); joy.addEventListener('pointercancel', fim); }
-  botoes.forEach(b => b.addEventListener('click', () => { const v = b.dataset.v; if (v === 'passeio') { if (passeio) { parar(); marcarVista(null); } else comecarPasseio(); } else if (v === 'dentro') { if (!pe) entrar(); } else { parar(); irPara(v); } }));
+  /** Uma das vistas dos botões ('geral', 'planta', 'B', 'A', 'esteira', 'flow', 'big', 'dentro' ou 'passeio') ou {p: onde fica a câmera, a: para onde olha}. */
+  V3.irPara = (v, ms) => { if (v === 'passeio') { if (passeio) { parar(); marcarVista(null); } else comecarPasseio(); } else if (v === 'dentro') { if (!pe) entrar(); } else { parar(); irPara(v, ms); } };
+  botoes.forEach(b => b.addEventListener('click', () => V3.irPara(b.dataset.v)));
 
   // ===================== toque e mouse: girar, escolher rua ou gaiola =====================
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), cv = V3.ren.domElement, chao = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt = new THREE.Vector3(); let baixo = null, mouseMudou = false;
@@ -181,12 +185,12 @@ function tela(V3) {
   cv.addEventListener('pointermove', e => { if (pe && baixo && e.pointerId === baixo.id) { pe.yaw -= (e.clientX - baixo.ux) * 0.0042; pe.pitch = M3.clamp(pe.pitch + (e.clientY - baixo.uy) * 0.0036, -1.1, 1.1); baixo.ux = e.clientX; baixo.uy = e.clientY; } if (e.pointerType === 'mouse') { porTela(e); mouseMudou = true; } });
   cv.addEventListener('pointerup', e => {
     if (baixo && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) < 7) {
-      porTela(e); const o = alvo(); if (!o || (pe && !o.rota)) { fecharInfo(); if (pe && ray.ray.intersectPlane(chao, pt) && Math.hypot(pt.x - pe.x, pt.z - pe.z) < 60) pe.ir = [pt.x, pt.z]; } else if (o.rota) mostrarGaiola(o); else if (o.gaiolas) mostrarRua(o);
-    }
+      porTela(e); const o = alvo(); if (V3.cfg.painel) V3.ponte.tocou(o || {tipo: 'nada'}); else if (!o || (pe && !o.rota)) { fecharInfo(); if (pe && ray.ray.intersectPlane(chao, pt) && Math.hypot(pt.x - pe.x, pt.z - pe.z) < 60) pe.ir = [pt.x, pt.z]; } else if (o.rota) mostrarGaiola(o); else if (o.gaiolas) mostrarRua(o);
+    } else if (baixo) V3.ponte.saiu();
     baixo = null;
   });
   cv.addEventListener('pointercancel', () => { baixo = null; });
-  cv.addEventListener('wheel', () => { if (pe) return; parar(); voo = null; marcarVista(null); }, {passive: true});
+  cv.addEventListener('wheel', () => { if (pe) return; parar(); voo = null; marcarVista(null); V3.ponte.saiu(); }, {passive: true});
 
   // ===================== quadro a quadro =====================
   let ult = 0;
@@ -196,7 +200,7 @@ function tela(V3) {
     else if (!voando) { ctl.update(); const A = ctl.target; A.x = M3.clamp(A.x, -52, 52); A.z = M3.clamp(A.z, -40, 44); A.y = M3.clamp(A.y, 0, 9); if (cam.position.y < 0.6) cam.position.y = 0.6; }
     passoPasseio(agora);
     if (T && pedir !== null) { T.ir(pedir, false); pedir = null; if (sel && sel.gaiolas) mostrarRua(sel); }
-    if (T && (T.mudou || agora - ult > 480)) { ult = agora; desenharTempo(); }
+    if (T && !V3.cfg.painel && (T.mudou || agora - ult > 480)) { ult = agora; desenharTempo(); }
     const g = sobre || (sel && sel.rota ? sel : null); etiquetar(g && GA && GA.lista[g.i] === g ? g : null);
     if (dica) { const d = dicaDe, h = M3.clamp(cam.position.distanceTo(d) * 0.026, 0.62, 3.2); dica.position.set(d.x, d.y + GA.CH + 0.4 + h / 2, d.z); dica.scale.set(h * dica.userData.r, h, 1); }
     if (sel && sel.rota && caixaSel.visible) { const q = 1 + 0.035 * Math.sin(agora / 230); caixaSel.position.set(sel.x, sel.y + GA.CH / 2 + 0.06, sel.z); caixaSel.rotation.y = sel.ry; caixaSel.scale.set(V3.GAIOLA.w * 1.09 * q, GA.CH * 1.03, V3.GAIOLA.d * 1.13 * q); anelSel.position.set(sel.x, 0.045, sel.z); anelSel.scale.setScalar(q); }
@@ -207,8 +211,8 @@ function tela(V3) {
   if (V3.cfg.semUI) document.body.classList.add('semui');
   async function ensaiar(nome) { document.body.classList.add('semui'); irPara('geral', 1); for (;;) if (!await V3.cenas.tocar(nome, null, {ensaio: true})) return; }      // ?cena=nome: a cena em volta sem fim, com o número de cada passo e o caminho riscado no chão
   {
-    if (T) desenharTempo(); carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700);
-    const pedida = VISTAS[V3.cfg.vista] ? V3.cfg.vista : '', v = pedida || (calmo ? 'geral' : 'planta'), pousar = () => { const V = VISTAS[v], q = lugar(V); cam.position.set(...q.p); ctl.target.set(...q.a); V3.lente = V.fov || null; cam.fov = fovDe(V.fov); cam.updateProjectionMatrix(); cam.lookAt(ctl.target); marcarVista(v); };
+    if (T && !V3.cfg.painel) desenharTempo(); carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700);
+    const pedida = VISTAS[V3.cfg.vista] ? V3.cfg.vista : '', v = pedida || (calmo || V3.cfg.painel ? 'geral' : 'planta'), pousar = () => { const V = VISTAS[v], q = lugar(V); cam.position.set(...q.p); ctl.target.set(...q.a); V3.lente = V.fov || null; cam.fov = fovDe(V.fov); cam.updateProjectionMatrix(); cam.lookAt(ctl.target); marcarVista(v); };
     if (V3.travado) return; if (V3.cfg.vista === 'dentro') { entrar(); voo.ms = 1; } else { pousar(); if (V3.cfg.cena) ensaiar(V3.cfg.cena); else if (v === 'planta' && !pedida) setTimeout(() => { if (!baixo && !voo && vista === 'planta') irPara('geral', 3400); }, 1500); }
   }
 }

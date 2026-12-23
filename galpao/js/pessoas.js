@@ -1,5 +1,5 @@
 // Galpão 3D do volumoso · PESSOAS: operadores de corpo inteiro (malha orgânica de modelos.js) com esqueleto de 19 juntas:
-// colete refletivo, camisa e boné azul-marinho, calça com bolso, botina, crachá, rosto. As juntas de todo mundo vão numa
+// colete refletivo, camisa e boné azul-marinho, calça com bolso, botina, crachá, rosto. As juntas de toda essa gente vão numa
 // textura só, então o galpão inteiro de gente sai em três desenhos (perto, médio e longe).
 // V3.pessoa({x, z, ry, pose, anda}) põe alguém no galpão; quem anda dá passos do tamanho certo, sem escorregar; quem segura
 // alguma coisa (alça, caixa, coletor, prancheta) leva a mão até ela: o cotovelo dobra sozinho e os dedos fecham.

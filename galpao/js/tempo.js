@@ -2,13 +2,14 @@
 // entra no stage e a hora em que sai para a vaga; a linha do tempo anda, para, acelera e pode ser puxada para qualquer
 // hora. As ruas enchem da esteira para o corredor e esvaziam do corredor para a esteira; quem sai vai empurrado por um
 // operador. Também o caminhão da entrada e a luz do dia, da tarde e da madrugada. Dados de exemplo: nada fala com a planilha.
+// Aberto pelo painel (?painel), não há turno de exemplo: as gaiolas vêm da planilha e a luz segue a hora de verdade.
 'use strict';
 V3.modulo('tempo', V3 => {
   const {RUAS, FILL_R, px, pz, semente, cena} = V3, GA = V3.gaiolas; if (!GA) return;
   const INI = 18 * 60, DUR = 720, r = semente(2024), plano = [];
   const LETRA = {B: ['VF', 'VG', 'VS', 'VU', 'VW', 'VD', 'VT'], A: ['VC', 'VJ', 'VK', 'VL', 'VM', 'VN', 'VP']};
   // ---------- o plano do turno ----------
-  RUAS.forEach((rua, n) => {
+  if (!V3.cfg.painel) RUAS.forEach((rua, n) => {
     rua.letra = LETRA[rua.lado][rua.n - 1];
     let t = 8 + r() * 62; const ent = {}, rotas = {};
     FILL_R.forEach((k, i) => { t += 7 + r() * 19; ent[k] = Math.min(t, 384 - (17 - i) * 0.4); rotas[k] = rua.letra + (i + 1); });
@@ -33,7 +34,8 @@ V3.modulo('tempo', V3 => {
 
   // ---------- estado numa hora ----------
   const T = V3.tempo = {INI, DUR, t: 390, tocando: true, ritmo: 1, RITMOS: [1, 10, 40], plano, indo, mudou: true};   // 390 = 00:30, o galpão cheio como na planta
-  if (V3.cfg.hora !== null) T.t = ((V3.cfg.hora * 60 - INI) % 1440 + 1440) % 1440;
+  const horaDeVerdade = () => { const d = new Date(V3.dia.agora()); return Math.min(DUR, (d.getHours() * 60 + d.getMinutes() - INI + 1440) % 1440); };      // de dia, fora do turno, fica a luz do amanhecer
+  if (V3.cfg.hora !== null) T.t = ((V3.cfg.hora * 60 - INI) % 1440 + 1440) % 1440; else if (V3.cfg.painel) T.t = horaDeVerdade();
   const por = (p, cai) => { p.g = GA.nova(Object.assign({rota: p.rota, rua: p.rua, area: p.area, k: p.k, nivel: p.nivel, semente: p.semente, fora: p.fora, p}, GA.lugar(p.rua, p.area, p.k))); if (p.g && cai) GA.cair(p.g); };
   T.ir = (t, animado) => {
     const volta = t < T.t; T.t = Math.max(0, Math.min(DUR, t));
@@ -66,9 +68,10 @@ V3.modulo('tempo', V3 => {
   T.ir(T.t, false); luz();
 
   // ---------- quadro a quadro ----------
-  const pv = new THREE.Vector3(); let resto = 0;
+  const pv = new THREE.Vector3(); let resto = 0, vista = 0;
   V3.animar((dt, tt, agora) => {
-    if (T.tocando && !V3.calmo) { const passo = dt * 0.2 * T.ritmo; resto += passo; if (resto > 0.12) { const n = T.t + resto; resto = 0; if (n >= DUR) { T.ir(0, false); } else T.ir(n, true); luz(); } } else if (T.mudou) luz();
+    if (V3.cfg.painel) { if (V3.cfg.hora === null && agora - vista > 5000) { vista = agora; const t = horaDeVerdade(); if (t !== T.t) { T.t = t; luz(); } } }
+    else if (T.tocando && !V3.calmo) { const passo = dt * 0.2 * T.ritmo; resto += passo; if (resto > 0.12) { const n = T.t + resto; resto = 0; if (n >= DUR) { T.ir(0, false); } else T.ir(n, true); luz(); } } else if (T.mudou) luz();
     V3.ritmo = T.tocando ? (T.ritmo > 20 ? 2.4 : T.ritmo > 5 ? 1.7 : 1) : 1;
     const v = dt * 4 * (T.ritmo > 20 ? 4 : T.ritmo > 5 ? 2.2 : 1);
     if (!V3.calmo) for (let i = indo.length - 1; i >= 0; i--) {

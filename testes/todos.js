@@ -1,11 +1,12 @@
 // Roda todos os testes e mostra a saída de cada um. Termina com erro se algum falhar.
-// Os testes não dependem um do outro: os rápidos rodam juntos, e depois os três de tela, dois por vez (uns 2 minutos ao todo).
+// Os testes não dependem um do outro: os rápidos rodam juntos; depois os três de tela, dois por vez (um por vez em máquina de poucos
+// núcleos, senão o relógio deles acusa demora); por último, sozinhos, os do 3D (uns 3 minutos ao todo).
 // Na pasta testes: npm install (uma vez), npx playwright install chromium (uma vez) e depois npm test.
 'use strict';
 const {spawn} = require('child_process');
-const path = require('path');
+const os = require('os'), path = require('path');
 
-const RAPIDOS = ['motor', 'previsao', 'chave', 'dados', 'concorrencia', 'etiqueta', 'gaiolas', 'compat', 'versao'], TELAS = ['telas/telas', 'telas/fluxo', 'telas/imprevistos'];
+const RAPIDOS = ['motor', 'previsao', 'chave', 'dados', 'concorrencia', 'etiqueta', 'gaiolas', 'compat', 'versao'], TELAS = ['telas/telas', 'telas/fluxo', 'telas/imprevistos'], EM_3D = ['telas/galpao'];
 const falharam = [];
 /** Roda até n testes ao mesmo tempo; a saída de cada um sai inteira, quando ele termina. */
 async function rodar(testes, n) {
@@ -22,7 +23,8 @@ async function rodar(testes, n) {
 }
 (async () => {
   await rodar(RAPIDOS, 4);
-  await rodar(TELAS, 2);
-  console.log(falharam.length ? `\nFALHARAM: ${falharam.join(', ')}` : `\ntodos os ${RAPIDOS.length + TELAS.length} testes: tudo certo`);
+  await rodar(TELAS, os.cpus().length < 4 ? 1 : 2);
+  await rodar(EM_3D, 1);
+  console.log(falharam.length ? `\nFALHARAM: ${falharam.join(', ')}` : `\ntodos os ${RAPIDOS.length + TELAS.length + EM_3D.length} testes: tudo certo`);
   process.exit(falharam.length ? 1 : 0);
 })();
