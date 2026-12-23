@@ -215,16 +215,16 @@ V3.modulo('cena-saida', V3 => {
     const p = {rua, area, k, rota: rua.letra + (k + 1), ini: T.t - 60, fim: Infinity, vaga: 1}; p.g = GA.nova(Object.assign({rota: p.rota, rua, area, k, p}, GA.lugar(rua, area, k))); T.plano.push(p);
     c.depois(() => { T.plano.splice(T.plano.indexOf(p), 1); if (p.g) GA.apagar(p.g); }); return p;
   }
-  V3.novaCena('saida', {titulo: 'Simular saída', pronta: false, pode: () => !!DE || prontas().length > 0, async roda(c) {
-    const p = pedida(c) || c.sorteia(prontas()), {g, rua} = p, s = rua.lado === 'B' ? -1 : 1, a = V3.naRua(c, rua); c.prende(p);
-    if (c.ensaio) { const v = V3.saida.caminho(g); c.riscar(Array.from({length: 160}, (_, i) => v.em(v.tot * i / 159)).map(o => [o.x, o.z])); }
+  V3.novaCena('saida', {titulo: 'Simular saída', pronta: true, pode: () => !!DE || prontas().length > 0, async roda(c, {p: qual} = {}) {       // qual: a gaiola do plano que vai; sem isso, uma qualquer
+    const p = qual || pedida(c) || c.sorteia(prontas()), {g, rua} = p, v = V3.saida.caminho(g), s = v.s, a = V3.naRua(c, rua); let foi = false; c.prende(p);
+    if (c.ensaio) { c.riscar(Array.from({length: 160}, (_, i) => v.em(v.tot * i / 159)).map(o => [o.x, o.z])); }
     c.passo(`um colaborador em frente à rua ${rua.n} do Lado ${rua.lado}`);
     const [painel] = await c.junto([c.tela('painel', {ver: {v: 'rua', side: rua.lado, r: rua.n}}), c.camera(...V3.vistaDaRua(rua), 2), c.espera(1.1).then(() => a.aparece())]);
     await a.gesto('bipar', {alvo: a.frente.alvo, anel: g, aoBip: () => c.passo(`1º bip · a gaiola ${V3.codigoDe(p)}, ${p.rota}`)}); await c.espera(0.3);
     await a.gesto('bipar-prancheta', {aoBip: () => { c.passo('2º bip · o QR da expedição, atrás da prancheta'); painel.saida(p); }});
     c.passo('outra pessoa leva a gaiola'); a.mira({get x() { return g.x; }, y: 2, get z() { return g.z; }}, 0.5); c.segue(g, {de: [s * 6, 10, 12], macio: 1.6});
-    const levou = c.entra({pose: 'parado', luva: true, vulto: 0}).leva(p); await c.quando(() => !g.rua); c.passo(`${p.rota} a caminho da expedição`);
-    await c.quando(() => Math.abs(g.x - a.x) > 5 && (g.x - a.x) * s > 0); a.mira(null, 0.6); await c.junto([levou, c.espera(1).then(() => a.desaparece())]);
+    const levou = c.entra({pose: 'parado', luva: true, vulto: 0}).leva(p); levou.then(() => { foi = true; }, () => {}); await c.quando(() => foi || !g.rua); c.passo(`${p.rota} a caminho da expedição`);
+    await c.quando(() => foi || ((g.x - v.boca) * s > 0 && Math.hypot(g.x - a.x, g.z - a.z) > 6.5)); a.mira(null, 0.6); await c.junto([levou, c.espera(1).then(() => a.desaparece())]);
     c.passo('a gaiola e quem levava sumiram na expedição'); await c.espera(0.8);
   }});
 }, 80);

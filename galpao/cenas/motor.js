@@ -1,9 +1,10 @@
 // Galpão 4D do volumoso · MOTOR DAS CENAS: quem entra, por onde anda, que gesto faz e em que ordem.
 //
 // Uma cena é uma função assíncrona, um passo depois do outro. O guia com exemplos é galpao/LEIA-ME.md.
-//   V3.novaCena('nome', {titulo, pronta, pode, sempre, pausa: [min, max], async roda(c, dados) { ... }})
+//   V3.novaCena('nome', {titulo, pronta, pode, sempre, limite, pausa: [min, max], async roda(c, dados) { ... }})
 //     pronta: false = só roda no ensaio (?cena=nome); true = entra no ar.   pode: () => dá para fazer agora?
 //     sempre: true = roda sozinha, de novo e de novo, com uma pausa sorteada entre uma volta e outra.
+//     limite: quantos segundos ela pode durar (150, se não disser). Passou disso, ela se desfaz.
 // Dentro dela, c é a rodada de agora:
 //   c.entra({x, z, ry, pose})   alguém emprestado para a cena          await c.chama('ps')      quem já mora no galpão
 //   await c.espera(2)           segundos do galpão                     await c.quando(() => …)  até a condição valer
@@ -165,7 +166,8 @@ V3.modulo('cenas', V3 => {
     tocar(nome, dados, o = {}) {                                       // promessa (true = foi até o fim), ou null quando a cena não está pronta, não pode agora ou o aparelho pede pouco movimento
       const d = cenas.get(nome); if (!d || V3.calmo || (!d.pronta && !o.ensaio) || (d.pode && !d.pode())) return null;
       const ja = [...rodadas].find(c => c.nome === nome); if (ja) return ja.fim; for (const c of [...rodadas]) if (c.principal) c.limpar();      // uma cena com câmera de cada vez
-      const c = rodar(nome, dados, Object.assign({camera: true}, o)); c.principal = true; return c.fim;
+      const c = rodar(nome, dados, Object.assign({camera: true}, o)); let t = 0; c.principal = true;
+      c.tarefa(dt => (t += dt) > (d.limite || 150)).then(() => c.limpar(), () => {}); return c.fim;      // nenhuma cena prende a tela: se passar do limite, em segundos, ela se desfaz
     },
     parar(nome) { for (const c of [...rodadas]) if (!nome || c.nome === nome) c.limpar(); },
     tocando: nome => [...rodadas].some(c => c.nome === nome),

@@ -102,7 +102,7 @@ async function medidas(livre) {
     pg = await g.pagina({passo: true, tam: {width: 160, height: 90}, busca: Object.assign({vista: 'geral', semui: 1, de}, LEVE)});
     const r = await pg.evaluate(async ([nome, tempo]) => {
       V3.cena.visible = false; V3.tempo.tocando = false; V3.cenas.lista.get('pedestres').roda = c => c.espera(1e9); V3.cenas.parar(); await V3.adiantar(1);      // quem só passa por ali fica fora da conta
-      const estado = () => ({gente: V3.pessoas.filter(p => !p.some).length, semRota: V3.gaiolas.lista.filter(g => g && g.rua && !g.rota).length, presas: V3.tempo.plano.filter(p => p.presa).length, telas: document.querySelectorAll('.replica').length, legenda: document.getElementById('legenda').hidden, tortas: V3.gaiolas.lista.filter(g => g && (g.dx || g.dz)).length, naCena: V3.cena.children.length});
+      const estado = () => ({gente: V3.pessoas.filter(p => !p.some).length, semRota: V3.gaiolas.lista.filter(g => g && g.rua && !g.rota).length, presas: V3.tempo.plano.filter(p => p.presa).length, telas: document.querySelectorAll('.replica').length, legenda: document.getElementById('legenda').hidden, tortas: V3.gaiolas.lista.filter(g => g && (g.dx || g.dz)).length, naCena: V3.cena.children.length, limpa: document.body.classList.contains('comtela')});
       const roda = async (ate = 1e9) => { const n0 = V3.cenas.diario.length; let foi = null; V3.cenas.tocar(nome, null, {ensaio: true, camera: false}).then(ok => { foi = ok; }); for (let t = 0; t < tempo * 4 && foi === null; t++) { await V3.adiantar(0.25, 0.05); if (foi === null && V3.cenas.diario.length - n0 >= ate) { V3.cenas.parar(nome); break; } if (!(t % 20)) await new Promise(ok => setTimeout(ok, 5)); } const n = V3.cenas.diario.length - n0; for (let t = 0; t < tempo && (V3.diretor.andando() || t < 1); t++) await V3.adiantar(1, 0.05); return {foi, n}; };
       await roda(); const antes = estado(), mem = () => [V3.ren.info.memory.geometries, V3.ren.info.memory.textures], m0 = mem(), cheia = await roda(), depois = estado(), m1 = mem(), cortes = []; for (let n = 1; n < cheia.n; n++) { await roda(n); const e = estado(); if (JSON.stringify(e) !== JSON.stringify(antes)) cortes.push([n, e]); }
       return {antes, depois, cheia, cortes, m0, m1};
@@ -110,6 +110,19 @@ async function medidas(livre) {
     chk(`cena ${nome}: vai até o fim, com todos os passos`, r.cheia.foi === true && r.cheia.n >= passos, r); chk(`cena ${nome}: no fim, tudo volta ao que era`, JSON.stringify(r.antes) === JSON.stringify(r.depois) && r.antes.semRota === 0 && r.antes.telas === 0, r);
     chk(`cena ${nome}: parada em qualquer passo, devolve tudo`, r.cortes.length === 0, r.cortes); chk(`cena ${nome}: a memória volta ao que era`, r.m1[0] <= r.m0[0] && r.m1[1] <= r.m0[1], [r.m0, r.m1]); await pg.context().close();
   }
+
+  // ---------- as duas cenas como no ar, em cada rua dos dois lados ----------
+  pg = await g.pagina({passo: true, tam: {width: 160, height: 90}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)});
+  const noAr = await pg.evaluate(async () => {
+    V3.cena.visible = false; V3.tempo.tocando = false; const T = V3.tempo, LUGAR = [['r', 0], ['r', 4], ['r', 8], ['r', 9], ['r', 13], ['r', 17], ['s', 0]], r = {ruins: [], n: 0, maior: 0};
+    const toca = async (nome, dados, ate) => { let foi = null, t = 0; const fim = V3.cenas.tocar(nome, dados, {camera: false}); if (!fim) return [null, 0]; fim.then(ok => { foi = ok; }); await new Promise(ok => setTimeout(ok, 0)); await Promise.all([...V3.carregando]); for (; t < ate && foi === null; t++) { await V3.adiantar(1, 0.1); await new Promise(ok => setTimeout(ok, 0)); } return [foi, t]; };
+    for (const [i, rua] of V3.RUAS.entries()) {
+      const [area, k] = LUGAR[i % 7], p = T.plano.find(p => p.g && !p.g.y && p.rua === rua && p.area === area && p.k === k) || T.plano.find(p => p.g && !p.g.y && p.rua === rua);
+      for (const [nome, dados] of [['stage', {rua, quantas: 2}], ['saida', {p}]]) { const [foi, t] = await toca(nome, dados, 140); r.n++; r.maior = Math.max(r.maior, t); if (foi !== true) r.ruins.push([nome, rua.lado + rua.n + p.area + p.k, foi, t]); }
+    }
+    V3.novaCena('presa', {titulo: 'presa', pronta: true, limite: 3, roda: c => c.quando(() => false)}); r.presa = await toca('presa', null, 8); return r;
+  });
+  chk('no ar, o stage e a saída vão até o fim nas 14 ruas dos dois lados', noAr.n === 28 && !noAr.ruins.length, noAr); chk('uma cena que não termina se desfaz sozinha', noAr.presa[0] === false && noAr.presa[1] < 6, noAr.presa); await pg.context().close();
 
   chk('nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira);
   await g.fechar();

@@ -1,13 +1,14 @@
 # Estado da Frente B
 
-**Sessão 1 em andamento.** Começou em 23/12/2026, a partir do commit `d48d9cb` do `main`. Já trouxe a fundação da Frente A (`75ad4e9`).
+**Sessão 1 pronta.** 23/12/2026. Começou no commit `d48d9cb` e já tem a fundação da Frente A (`75ad4e9`).
 
 ## Onde está
 
 - Ramo: `frente-b`.
-- No `main`: nada desta frente ainda.
+- No `main`: tudo o que está descrito aqui.
+- Para ver: `galpao/`, botões **Simular stage** e **Simular saída**.
 
-## O dono mudou o escopo em 23/12/2026, ao meio-dia
+## O dono mudou o escopo em 23/12/2026
 
 1. **Stage:** quem bipou aparece **parado em frente à rua**, com a prancheta numa mão e o coletor na outra. Uma pessoa só, que faz o gesto no lugar. Ninguém anda de gaiola em gaiola.
 2. **Saída:** a mesma pessoa aparece em frente à rua da gaiola, na hora do bip. A gaiola continua saindo do lugar dela, empurrada por outra pessoa até a expedição, só com a rota.
@@ -15,33 +16,45 @@
 4. **Bancada e Flow:** aprovados como estão.
 5. **Área BIG e Tintas e Pneus:** só um movimento simples, em volta sem fim, porque o sistema ainda não usa essas áreas. **É da Frente A** (A9).
 6. **Capricho no lugar certo:** nas gaiolas do Lado A e do Lado B, animações muito bem elaboradas e muito bem arquitetadas. Nas áreas que ainda não são usadas, simples e bem-feitas. Em nenhuma área, nada mais complicado do que precisa. **Vale para as duas frentes.**
+7. **Simples de entender, regra fixa das duas frentes:** quem trabalha no volumoso bate o olho e entende, sem treinamento e sem lógica para decorar.
+8. **Painel da direita:** muito simplificado. Mostra o mapa, o que falta, o que está na sombra, o que já foi expedido e o que falta expedir da sombra. O desenho novo das gaiolas segue a mesma regra. **É da Frente A** (A5, com A2 e A3).
+9. **O que a Frente B faz com capricho:** as animações, e o encaixe delas no painel e no sistema.
 
-Já está escrito em `equipe/PLANO-B.md` (seção 3) e em `galpao/LEIA-ME.md` (parte 2).
+Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também estão em `galpao/LEIA-ME.md` (parte 2).
 
 ## Módulos
 
 | Módulo | Situação |
 |---|---|
-| B1 · Gestos e corpo | Pronto no ramo; faltam os testes no arquivo de teste |
+| B1 · Gestos e corpo | Pronto |
 | B2 · Diretor | Sessão 2. O turno de exemplo já usa o caminho novo da saída |
-| B3 · Câmera e vistas | Começa nesta sessão |
+| B3 · Câmera e vistas | As vistas do contrato estão prontas e cabem na parte livre da tela. Falta conferir dentro do painel, na sessão 2 |
 | B4 · Abertura | Sessão 2 |
-| B5 · Stage | Cena de demonstração pronta no ramo (`galpao/?cena=stage&de=B3`). Ao vivo, na sessão 2 |
-| B6 · Saída | Caminho de qualquer gaiola e cena de demonstração prontos no ramo (`galpao/?cena=saida&de=B3r7`). Ao vivo, na sessão 2 |
+| B5 · Stage | Cena de demonstração no ar, nas 14 ruas. Com o bip de verdade, na sessão 2 |
+| B6 · Saída | Caminho de qualquer gaiola e cena de demonstração no ar, nas 14 ruas. Com o bip de verdade, na sessão 2 |
 | B7 · Passeio e recebimento para | Sessão 3 |
 | B8 · A parte de cima | Sessão 3 |
 | B9 · Testes e guia do galpão | Sessão 3 |
 
+## Para a Frente A: o que já dá para usar
+
+- `V3.vistas.ir`, `aproximar`, `parar` e `atual`, com o que o contrato pede. A câmera usa `V3.areaLivre()` e se encaixa de novo sozinha quando o painel da direita abre ou fecha.
+- `V3.saida.levar(g, pessoa)`: tira qualquer gaiola do lugar e leva até a expedição, sem encostar em nada.
+- `V3.frenteDaRua(rua)`: onde fica quem bipou. Não ponha rótulo nem aviso em cima desse ponto.
+
 ## Preciso do A
 
 1. **Registrar no `PROTOCOLO.md`** as decisões de cima: na seção 2, e tirar `chegada` das seções 3 (B7) e 4.
-2. **Área BIG e Tintas e Pneus (A9):** o recado do dono é o item 5 de cima.
+2. **Painel da direita (A5):** o item 8 de cima.
+3. **Área BIG e Tintas e Pneus (A9):** o item 5 de cima.
+4. **A ponte e as gaiolas de verdade no `main`** (os dois commits do `frente-a`): a sessão 2 desta frente depende delas.
 
 ## Achei no trabalho do A
 
-Nada por enquanto. A fundação entrou no meu ramo sem conflito, e os contratos batem com o plano.
+1. **O teste da câmera do celular falha às vezes** em máquina de dois núcleos: `telas.test.js` (parte `aparelhos`) e `imprevistos.test.js` (parte `camera`). O sistema está certo. O vídeo da câmera falsa roda em volta e mostra a mesma gaiola de novo antes de o teste ler o resultado, e o aviso "Essa gaiola já está com VT1" cobre a tela. Não mexi: os arquivos são do A.
 
 ## Testes
 
-- No ponto de partida: 670 verificações, todas certas.
-- Saída: solta uma gaiola de cada lugar com o mapa cheio, com e sem ilhotas, e mede a folga da gaiola e de quem empurra em cada quadro.
+- `npm test`: os 13 arquivos passaram nesta versão. Os dois da câmera falsa, na segunda tentativa, pelo motivo de cima.
+- `telas/galpao.test.js`: 52 verificações, cerca de 1 minuto. Entraram o corpo e os gestos, a saída de cada tipo de lugar com o mapa cheio, as duas cenas nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
+- Fora do teste, uma vez: 616 saídas, uma de cada lugar, e 9 turmas de 40 a 60 gaiolas saindo juntas. Nenhuma encostou em nada.

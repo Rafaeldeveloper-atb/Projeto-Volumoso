@@ -94,7 +94,8 @@ function tela(V3) {
   function marcarVista(v) { vista = v || vista; for (const b of botoes) { const on = b.dataset.v === v; b.setAttribute('aria-pressed', String(on)); if (on && b.scrollIntoView && innerWidth < 760) b.scrollIntoView({inline: 'center', block: 'nearest', behavior: calmo ? 'auto' : 'smooth'}); } }
   function irPara(v, ms) { marcarVista(NOMES.includes(v) ? v : null); return V3.vistas.ir(NOMES.includes(v) ? {tipo: v} : v, {ms}); }
   // a cena do botão, quando ela já está pronta (cenas/*.js); senão, o botão faz como sempre fez
-  const emCena = nome => { if (pe || passeio || !V3.cenas.tocar(nome)) return false; fecharInfo(); marcarVista(null); return true; };
+  const emCena = nome => { const fim = !pe && !passeio && V3.cenas.tocar(nome); if (!fim) return false; fecharInfo(); marcarVista(null); fim.then(() => { if (V3.vistas.atual().tipo === 'cena' && !V3.naMao() && !V3.cenas.tocando('stage') && !V3.cenas.tocando('saida')) irPara('geral'); }); return true; };      // acabou: volta para a visão geral, se ninguém pegou a câmera
+  const fecharCena = () => { V3.cenas.parar('stage'); V3.cenas.parar('saida'); }; $('#bFechar').addEventListener('click', fecharCena);
   // passeio: o vídeo do processo (cenas/passeio.js) ou, enquanto ele não está pronto, uma volta pelas vistas, girando devagar em cada uma
   const ROTEIRO = ['geral', 'flow', 'big', 'B', 'esteira', 'A', 'planta'];
   function comecarPasseio() {
@@ -130,7 +131,7 @@ function tela(V3) {
     pe.x = M3.clamp(pe.x, CASA.X0 + 1, CASA.X1 - 1); pe.z = M3.clamp(pe.z, CASA.Z0 + 1, CASA.Z1 - 0.4); const foi = Math.hypot(pe.x - x0, pe.z - z0); if (pe.ir && foi < v * 0.08) pe.ir = null; pe.fase += foi * 1.5;
     const d = direcao(pe); cam.position.set(pe.x, OLHO + (calmo ? 0 : Math.sin(pe.fase) * 0.055), pe.z); ctl.target.set(pe.x + d[0] * 6, cam.position.y + d[1] * 6, pe.z + d[2] * 6); cam.lookAt(ctl.target);
   }
-  addEventListener('keydown', e => { if (e.key === 'Escape') { const video = passeio || ['passeio', 'abertura'].some(n => V3.cenas.tocando(n)); parar(); fecharInfo(); if (!video) V3.ponte.tecla('Escape'); return; } if (!pe || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (/^(w|a|s|d|arrow.*|shift)$/.test(k)) { teclas.add(k); if (k.startsWith('arrow')) e.preventDefault(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { const video = passeio || ['passeio', 'abertura'].some(n => V3.cenas.tocando(n)); parar(); fecharCena(); fecharInfo(); if (!video) V3.ponte.tecla('Escape'); return; } if (!pe || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (/^(w|a|s|d|arrow.*|shift)$/.test(k)) { teclas.add(k); if (k.startsWith('arrow')) e.preventDefault(); } });
   addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventListener('blur', () => teclas.clear());
   { let id = null; const mover = e => { const r = joy.getBoundingClientRect(), k = r.width / 2; let x = (e.clientX - r.left - k) / k, y = (e.clientY - r.top - k) / k; const n = Math.max(1, Math.hypot(x, y)); vetor = [x / n, y / n]; bola.style.transform = `translate(${vetor[0] * 30}px,${vetor[1] * 30}px)`; };
     joy.addEventListener('pointerdown', e => { id = e.pointerId; joy.setPointerCapture(id); mover(e); }); joy.addEventListener('pointermove', e => { if (e.pointerId === id) mover(e); }); const fim = e => { if (e.pointerId !== id) return; id = null; vetor = [0, 0]; bola.style.transform = ''; }; joy.addEventListener('pointerup', fim); joy.addEventListener('pointercancel', fim); }

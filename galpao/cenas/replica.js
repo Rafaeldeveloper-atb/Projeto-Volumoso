@@ -16,6 +16,7 @@ V3.modulo('replica', V3 => {
   const abertas = new Set(), T = V3.tempo, hora = t => Date.now() - (T.t - t) * 6e4, onde = p => (p.g ? 'arm' : T.saindo(p) ? 'cam' : p.fim <= T.t ? 'ok' : '');
   const publica = (p, st) => ({r: [p.rota], side: p.rua.lado, rua: p.rua.n, area: p.area, pos: p.k, g: V3.codigoDe(p), st, t: hora(p.ini), ts: st === 'arm' ? 0 : hora(p.fim), tc: st === 'ok' ? hora(p.fim) + 3e5 : 0, vg: st === 'ok' ? p.vaga : 0});
   function arrumar() {                                                 // computador: à direita, na altura toda; celular: embaixo
+    document.body.classList.toggle('comtela', abertas.size > 0);       // com a tela do sistema aberta, só ela e o galpão: os botões da página somem
     const W = innerWidth, H = innerHeight, deitada = W >= H, soma = [...abertas].reduce((s, t) => s + TAM[t.nome][0] + 14, 0); let x = 0;
     if (!abertas.size) { V3.tampa.direita = V3.tampa.embaixo = 0; return; } const alto = Math.max(...[...abertas].map(t => TAM[t.nome][1])), k = deitada ? Math.min(1, (H - 40) / alto, W * 0.44 / soma) : Math.min(1, (W - 16) / soma, H * 0.6 / alto);
     for (const t of abertas) { const [w, h] = TAM[t.nome], s = t.quadro.style; s.width = w * k + 'px'; s.height = h * k + 'px'; s.right = (deitada ? 20 : (W - soma * k) / 2) + x + 'px'; s.bottom = (deitada ? (H - h * k) / 2 : 10) + 'px'; t.pagina.style.width = w + 'px'; t.pagina.style.height = h + 'px'; t.pagina.style.transform = `scale(${k})`; x += (w + 14) * k; }

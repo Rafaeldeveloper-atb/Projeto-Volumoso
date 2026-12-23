@@ -82,6 +82,7 @@ V3.modulo('vistas', V3 => {
   }
   function encaixarDeNovo() { if (V3.travado || !encaixavel(atual)) return; const l = lugar(atual); voar(l.p, l.a, voo ? Math.max(500, (voo.t0 - V3.agora()) + voo.s * 1000) : 600, l.fov); }
   const encaixavel = v => !['dentro', 'passeio', 'cena', 'solta'].includes(v.tipo);
+  V3.naMao = () => mexeu;                                              // quem está olhando está com a câmera na mão?
   /** Quem está olhando pegou a câmera: o voo para, e a vista não se encaixa mais sozinha. */
   V3.mexeram = () => { soltar(); if (mexeu) return; mexeu = true; V3.ponte.saiu(); };
 
