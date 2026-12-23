@@ -340,7 +340,7 @@ V3.modulo('pessoas', V3 => {
     for (const p of pessoas) {
       const mx = p.x - p.ux, mz = p.z - p.uz, giro = volta(p.ry - p.ury), d = Math.hypot(mx, mz) + (p.anda ? Math.abs(giro) * 0.42 : 0); p.ux = p.x; p.uz = p.z; p.ury = p.ry;      // girar no lugar também dá passinhos
       if (p.some !== p.estava) { p.estava = p.some; for (const m in p.mao) p.mao[m].malha.visible = !p.some && p.vulto > 0.5; if (!p.some) p.novo = true; } if (p.some) { p.sumiu = true; continue; } if (V3.calmo && d < 0.001 && !p.sumiu && p.pronto && !p.vv) continue;
-      if (p.de && (p.k += dt * p.kv) >= 1) p.de = null; p.t += dt; sentir(p, dt); if (p.anda) { p.vel += (Math.min(d / Math.max(dt, 1e-3), 12) - p.vel) * Math.min(1, dt * 2.5); p.passada = 5 * Math.min(0.84, Math.max(0.36, 0.42 + 0.08 * p.vel)) * (0.96 + 0.08 * p.s2); passou = true; } else if (p.vv) passou = true; else if (p.nv === 2 && !p.ajeita && !p.presa.D && !p.presa.E && (p.i + Math.round(agora / 16)) % 3) continue;           // quem está longe e parado se mexe em menos quadros
+      if (p.de && (p.k += dt * p.kv) >= 1) p.de = null; p.t += dt; sentir(p, dt); if (p.anda) { p.vel += (Math.min(d / Math.max(dt, 1e-3), 12) - p.vel) * Math.min(1, dt * 2.5); p.passada = 5 * Math.min(0.84, Math.max(0.36, 0.42 + 0.08 * p.vel)) * (0.96 + 0.08 * p.s2) * (p.dz < -0.3 ? 0.6 : 1); passou = true; } else if (p.vv) passou = true; else if (p.nv === 2 && !p.ajeita && !p.presa.D && !p.presa.E && (p.i + Math.round(agora / 16)) % 3) continue;           // quem está longe e parado se mexe em menos quadros
       p.sumiu = false; p.pronto = true; const q = poseAgora(p); pisar(p, q, dt, mx, mz, giro); mover(p, q); mexeu = true;
     }
     if (mexeu) { ossos.needsUpdate = true; if (passou && !fraco) V3.sombra(); }

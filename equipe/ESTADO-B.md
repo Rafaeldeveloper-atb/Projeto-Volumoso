@@ -20,6 +20,9 @@
 8. **Painel da direita:** muito simplificado. Mostra o mapa, o que falta, o que está na sombra, o que já foi expedido e o que falta expedir da sombra. O desenho novo das gaiolas segue a mesma regra. **O painel lateral inteiro é a ficha da rua:** a placa com o número, o desenho das vagas com cada rota no seu quadradinho e, embaixo, a sombra da rua. Dentro dele não entram o mapinha, a barra de cima, os botões de zoom nem o aviso amarelo. **É da Frente A** (A5, com A2 e A3).
 9. **O que a Frente B faz com capricho:** as animações, e o encaixe delas no painel e no sistema.
 10. **Coletor e celular:** perfeitos como estão. **Nada muda neles, em nenhuma das duas frentes.** O 4D e a simplificação são só do painel, no computador.
+11. **Nada se mexe sozinho nas gaiolas:** na página do galpão, gaiola só entra ou sai quando alguém aperta Simular stage ou Simular saída.
+12. **Quem bipa não some:** aparece na hora do clique e fica em frente à rua até fecharem a cena.
+13. **Fluidez antes de tudo:** abrir rápido, sem engasgo, em qualquer computador. Movimento mais rápido e mais solto. Nada entra em nada. **Vale para as duas frentes.**
 
 Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também estão em `galpao/LEIA-ME.md` (parte 2).
 
@@ -27,8 +30,8 @@ Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também est
 
 | Módulo | Situação |
 |---|---|
-| B1 · Gestos e corpo | Pronto |
-| B2 · Diretor | Sessão 2. O turno de exemplo já usa o caminho novo da saída |
+| B1 · Gestos e corpo | Pronto. Mais rápido e mais solto |
+| B2 · Diretor | Sessão 2 |
 | B3 · Câmera e vistas | As vistas do contrato estão prontas e cabem na parte livre da tela. Falta conferir dentro do painel, na sessão 2 |
 | B4 · Abertura | Sessão 2 |
 | B5 · Stage | Cena de demonstração no ar, nas 14 ruas. Com o bip de verdade, na sessão 2 |
@@ -36,6 +39,33 @@ Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também est
 | B7 · Passeio e recebimento para | Sessão 3 |
 | B8 · A parte de cima | Sessão 3 |
 | B9 · Testes e guia do galpão | Sessão 3 |
+
+## O que esta frente criou ou mudou: leia por aqui
+
+| Arquivo | O que tem agora |
+|---|---|
+| `galpao/cenas/stage.js` | `V3.frenteDaRua`, `V3.naRua`, `V3.vistaDaRua` e a cena do stage |
+| `galpao/cenas/saida.js` | `V3.saida`: por onde sai qualquer gaiola, quem passa primeiro, e a cena da saída |
+| `galpao/cenas/poses.js` | As poses e os gestos do bip (`V3.GESTOS`) e a pose de quem leva (`leva`) |
+| `galpao/cenas/motor.js` | O motor das cenas: limite de tempo, `ficar`, luz do leitor |
+| `galpao/cenas/replica.js` e `galpao/replica/` | A tela do sistema ao lado: só a ficha da rua. Fica aberta de antemão, escondida |
+| `galpao/cenas/pedestres.js` | Uma mão para cada sentido, em fila, e a gaiola passa primeiro |
+| `galpao/js/pessoas.js` | O corpo: pés plantados, mãos que seguram, passada de quem empurra |
+| `galpao/js/camera.js` | `V3.vistas`, `V3.livre`, `V3.filmar`, `V3.naMao` |
+| `galpao/js/tempo.js`, `galpao/js/app.js`, `galpao/index.html`, `galpao/css/galpao.css` | O turno parado, a página limpa durante a cena e a abertura atrás da tela de carregamento |
+| `testes/telas/galpao.js` e `testes/telas/galpao.test.js` | As medidas e as verificações |
+
+## Mexi num arquivo da Frente A: `galpao/js/nucleo.js`
+
+O dono pediu fluidez na hora, com a outra sessão fechada. São cinco trechos, e juntam com o `frente-a` sem conflito:
+
+1. **`V3.fraco`** também vale para computador sem placa de vídeo dedicada.
+2. **`medirRitmo`** reage em menos de meio segundo: baixa a nitidez, tira o sombreado fino e baixa mais, nessa ordem. Sobrando folga, volta.
+3. **`quadro`** divide um quadro demorado em passos de até 0,05 s. Antes, em aparelho lento, todo mundo andava em câmera lenta.
+4. **`desenhar`** refaz a sombra no máximo a cada 45 ms (90 ou 170 ms em aparelho lento). Antes era em todo quadro, e o galpão era desenhado duas vezes.
+5. **`checkShaderErrors`** só liga nos testes: abre mais rápido.
+
+Isso já é uma parte da A6. O arquivo continua sendo da Frente A.
 
 ## Para a Frente A: o que já dá para usar
 
@@ -53,9 +83,10 @@ Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também est
 ## Achei no trabalho do A
 
 1. **O teste da câmera do celular falha às vezes** em máquina de dois núcleos: `telas.test.js` (parte `aparelhos`) e `imprevistos.test.js` (parte `camera`). O sistema está certo. O vídeo da câmera falsa roda em volta e mostra a mesma gaiola de novo antes de o teste ler o resultado, e o aviso "Essa gaiola já está com VT1" cobre a tela. Não mexi: os arquivos são do A.
+2. **XPT:** nas duas fileiras de baixo, as gaiolas entram 3 cm uma na outra (`galpao/js/gaiolas.js`).
+3. **Aviso amarelo do painel:** ainda diz "a caminho da vaga". Conferir com a R7.
 
 ## Testes
 
-- `npm test`: os 13 arquivos passaram nesta versão. Os dois da câmera falsa, na segunda tentativa, pelo motivo de cima.
-- `telas/galpao.test.js`: 54 verificações, cerca de 1 minuto. Entraram o corpo e os gestos, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
-- Fora do teste, uma vez: 616 saídas, uma de cada lugar, e 9 turmas de 40 a 60 gaiolas saindo juntas. Nenhuma encostou em nada.
+- `telas/galpao.test.js`: 55 verificações, cerca de 1 minuto. Entraram o corpo inteiro nas duas cenas, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
+- Fora do teste, uma vez: 616 saídas, uma de cada lugar, e turmas de 40 gaiolas saindo juntas, com alguém bipando em cada rua. Nenhuma encostou em nada.

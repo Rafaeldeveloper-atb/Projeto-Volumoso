@@ -387,6 +387,7 @@ window.V3 = (() => {
     const ren = V3.ren = new THREE.WebGLRenderer({canvas: cv, antialias: true, powerPreference: 'high-performance'});
     const PR = Math.min(devicePixelRatio || 1, V3.fraco ? 1.75 : 2);
     V3.nitidez = PR; ren.setPixelRatio(PR);
+    ren.debug.checkShaderErrors = V3.cfg.passo;                                   // no ar não para para conferir cada programa da placa de vídeo: abre bem mais rápido
     ren.outputEncoding = THREE.sRGBEncoding;
     // Curva de cor neutra: as cores saem como foram pintadas; só os brilhos fortes são suavizados (sem estourar).
     THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `

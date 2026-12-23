@@ -161,7 +161,7 @@ return true;
     const {g, quem: p, o} = a, q = a.c.etapas[a.n], ax = g.x, az = g.z; a.c.em(a.d, o);
     if (a.saiu) {
       g.x = o.x; g.z = o.z; g.ry = o.ry; g.s = o.s; g.y = 0; const c = Math.cos(g.ry), s = Math.sin(g.ry); for (const [x, z] of RODA) g.y = Math.max(g.y, V3.altoDoPiso(g.x + x * c + z * s, g.z + z * c - x * s)); GA.desenhar(g);      // a roda mais alta manda
-      if (g.eti) { const h = Math.max(0.9, Math.min(2.6, V3.cam.position.distanceTo(olho.set(g.x, 4, g.z)) * 0.021)); const q = p.some || p.vulto < 0.5 ? null : p; g.eti.position.set(q ? q.x : g.x, q ? q.piso + 4.62 * q.alt + 0.14 + h / 2 : g.y + GA.CH + 0.55 + h / 2, q ? q.z : g.z); g.eti.scale.set(h * g.eti.userData.r, h, 1); }
+      if (g.eti) { const h = Math.max(0.9, Math.min(2.6, V3.cam.position.distanceTo(olho.set(g.x, 4, g.z)) * 0.021)); const q = p.some || p.vulto < 0.5 ? null : p; g.eti.position.set(q ? q.x : g.x, q ? q.piso + 4.3 * q.alt + 0.1 + h / 2 : g.y + GA.CH + 0.55 + h / 2, q ? q.z : g.z); g.eti.scale.set(h * g.eti.userData.r, h, 1); }
     }
     const v = Math.hypot(o.qx - p.x, o.qz - p.z) / Math.max(dt, 1e-4), gira = volta(o.qr - p.ry); p.x = o.qx; p.z = o.qz; p.ry += limite(gira, 11 * dt); p.anda = Math.min(1, Math.max(v / 1.3, Math.min(0.5, Math.abs(gira) / Math.max(dt, 1e-4) * 0.3))); if (p.anda < 0.02) p.anda = 0;
     const l = a.c.em(Math.min(a.c.tot, a.d + 4.5), a.l), adiante = q.re ? 0.8 * Math.max(0, Math.sin(a.d * 0.55)) : a.saiu && q.maos ? limite(volta(Math.atan2(l.x - p.x, l.z - p.z) - p.ry), 0.7) : 0; p.olha = (p.olha || 0) + (adiante - (p.olha || 0)) * Math.min(1, dt * 3);      // o olhar vai na frente; de ré, espia por cima do ombro

@@ -85,6 +85,13 @@ async function medidas(livre) {
   const linhas = Array.from({length: 33}, () => 0n); for (const [, x, y, w] of fs.readFileSync(path.join(RAIZ, 'qr', 'expedicao.svg'), 'utf8').match(/<path d="([^"]+)"/)[1].matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) for (let i = 0; i < +w; i++) linhas[y - 4] |= 1n << BigInt(32 - (x - 4 + i));
   chk('o QR atrás da prancheta é o de qr/expedicao.svg', fs.readFileSync(path.join(RAIZ, 'galpao', 'js', 'pessoas.js'), 'utf8').includes(linhas.map(l => l.toString(16).padStart(9, '0')).join(' ')), linhas.slice(0, 2).map(String));
 
+  // ---------- o corpo inteiro, com a malha de verdade, nas duas cenas ----------
+  const inteiro = await pg.evaluate(async () => {
+    const T = V3.tempo, acha = (l, n, a, k) => T.plano.find(p => p.g && p.rua.lado === l && p.rua.n === n && p.area === a && p.k === k), r = {maior: {}, fim: 0, n: 0}, junta = x => { r.n++; if (x.fim) r.fim++; for (const k in x.r) r.maior[k] = Math.max(r.maior[k] || 0, x.r[k]); };
+    for (const l of ['B', 'A']) junta(await MEDIR.corpo('stage', {rua: V3.RUAS.find(r => r.lado === l && r.n === 4), quantas: 1})); for (const o of [['B', 3, 'r', 7], ['A', 5, 'r', 12], ['A', 3, 'r', 8], ['B', 5, 's', 0], ['A', 3, 's', 0], ['B', 6, 'r', 17]]) { const p = acha(...o); if (p) junta(await MEDIR.corpo('saida', {p})); } return r;
+  });
+  chk('nas cenas, nenhuma parte do corpo entra numa gaiola', inteiro.fim === inteiro.n && inteiro.n > 6 && Object.entries(inteiro.maior).every(([k, v]) => v <= (/^(tronco|cabeça)/.test(k) ? 0.06 : 0.2)), inteiro);
+
   // ---------- a saída de cada tipo de lugar, com o mapa cheio ----------
   for (const [nome, ilhotas, quais] of [['sem ilhotas', false, ['B2r3', 'B4r7', 'B6r8', 'B7r17', 'B1r8', 'B5s0', 'A1r8', 'A3s1', 'A5r12', 'A7r0', 'A2r17', 'B3r10', 'A7r8']], ['com ilhotas', true, ['B2i2', 'B4r1', 'B5r13', 'A3i0', 'A6r2', 'A1r17', 'B7r6']]]) {
     const cheio = await pg.evaluate(ilhotas => MEDIR.encher({ilhotas}), ilhotas), s = await pg.evaluate(l => MEDIR.saidas(l), quais);

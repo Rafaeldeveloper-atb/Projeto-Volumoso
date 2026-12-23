@@ -34,6 +34,7 @@ async function abrirGalpao() {
  *   maos()                quantos pontos da mão entram no que ela segura
  *   mira()                em frente a cada rua e ao XPT: o erro da mira e a que distância o coletor fica da placa
  *   par()                 quanto duas pessoas na mesma pose diferem
+ *   corpo(cena, dados)    toca a cena e mede, com a malha de verdade, quanto cada parte do corpo entra na gaiola que leva e nas outras (1 = 40 cm)
  *   encher({ilhotas})     todos os lugares das ruas e das sombras com gaiola
  *   saidas(['B2r7'], n)   tira essas gaiolas, até n ao mesmo tempo, e mede a cada quadro a menor folga da gaiola e de quem leva até as outras
  *                         gaiolas, o que é fixo no galpão e as outras pessoas; no fim, o que não voltou ao lugar
@@ -75,6 +76,18 @@ function medidor() {
     const ps = [gente({x: -15, pose: 'saida'}), gente({x: -13, pose: 'saida'})], v = [new THREE.Vector3(), new THREE.Vector3()], r = {mao: 0, cabeca: 0}, ini = {};
     aCada = () => { for (const [k, onde] of [['mao', (p, o) => V3.palma(p, 'E', o)], ['cabeca', (p, o) => V3.noCorpo(p, 'cabeca', 0, 4.2, 0.4, o)]]) { ps.forEach((p, i) => { onde(p, v[i]); v[i].x -= p.x; }); const d = v[0].clone().sub(v[1]); ini[k] = ini[k] || d.clone(); r[k] = Math.max(r[k], d.distanceTo(ini[k])); } };
     await V3.adiantar(6, 0.1); aCada = null; ps.forEach(dispensa); return r;
+  }
+
+  async function corpo(nome, dados, ate = 60) {
+    const NOMES = ['tronco', 'tronco', 'tronco', 'cabeça', 'cabeça', 'braço', 'braço', 'mão', 'braço', 'braço', 'mão', 'perna', 'perna', 'pé', 'perna', 'perna', 'pé', 'mão', 'mão'], dono = [], v = new THREE.Vector3(), r = {}, dela = dados.p && dados.p.g, ja = new Set(V3.pessoas.filter(p => !p.some)); let fim = null, seg = 0;
+    for (let i = 0; i < at.position.count; i++) { let b = 0, w = -1; for (let q = 0; q < 4; q++) if (at.skinWeight.array[i * 4 + q] > w) { w = at.skinWeight.array[i * 4 + q]; b = at.skinIndex.array[i * 4 + q]; } dono.push(NOMES[b]); }
+    aCada = dt => {
+      seg += dt; for (const p of V3.pessoas) {
+        if (p.some || p.vulto < 0.5 || ja.has(p)) continue; const cx = GA.lista.filter(g => g && Math.hypot(g.m.elements[12] - p.x, g.m.elements[14] - p.z) < 3.6).map(g => { const e = g.m.elements, k = Math.hypot(e[0], e[2]); return {g, x: e[12], y: e[13], z: e[14], c: e[0] / k, s: e[8] / k, w: V3.GAIOLA.w / 2 * k, d: V3.GAIOLA.d / 2 * k, h: 2.86 * k}; });
+        for (let i = 0; i < dono.length; i += 3) { pele(p, i, v); if (v.y < 0.06) continue; for (const q of cx) { if (q.g === dela && dono[i] === 'mão') continue; const dx = v.x - q.x, dz = v.z - q.z, f = Math.min(q.w - Math.abs(dx * q.c - dz * q.s), q.d - Math.abs(dx * q.s + dz * q.c), q.h + q.y - v.y); if (f > 0.02) { const k = dono[i] + (q.g === dela ? ' na gaiola que leva' : ' em outra gaiola'); if (f > (r[k] || 0)) r[k] = +f.toFixed(3); } } }
+      }
+    };
+    V3.cenas.tocar(nome, dados, {camera: false}).then(ok => { fim = ok; }); await new Promise(ok => setTimeout(ok, 0)); for (let t = 0; t < ate && fim === null; t += 0.5) await V3.adiantar(0.5, 1 / 20); aCada = null; return {fim, seg: Math.round(seg), r};
   }
 
   // ---------- o que é fixo: as arestas de tudo o que fica entre 0,25 e 4,3 de altura, numa grade de 0,04 ----------
@@ -124,6 +137,6 @@ function medidor() {
     }
     aCada = null; await V3.adiantar(1); r.presas = [...andam.keys()]; r.fora = [...casa].filter(([g, m]) => GA.lista[g.i] === g && m.some((v, i) => v !== g.m.elements[i])).map(([g]) => quem(g)); r.indo = V3.saida.indo().length; r.tempo = Math.round(r.tempo); return r;
   }
-  window.MEDIR = {pes, maos, mira, par, encher, saidas};
+  window.MEDIR = {pes, maos, mira, par, corpo, encher, saidas};
 }
 module.exports = {abrirGalpao, medidor, RAIZ};

@@ -1,6 +1,6 @@
 # Galpão 4D do volumoso
 
-O galpão inteiro em 3D, com o turno das 18h às 6h passando. São dados de exemplo: nada aqui fala com a planilha.
+O galpão inteiro em 3D, na hora do turno que a linha do tempo mostrar. Nada se mexe sozinho: gaiola só entra ou sai com os botões Simular stage e Simular saída. São dados de exemplo: nada aqui fala com a planilha.
 
 - **Endereço:** `https://project-rafael-antonio.github.io/ProjetovolumososSSP025/galpao/`
 - **Separado do sistema:** o painel, o coletor e o teste não usam nada desta pasta. Ela só lê as páginas deles, para mostrar a réplica.
@@ -22,7 +22,7 @@ Este guia tem duas partes: **como o galpão funciona** e **o escopo do que falta
 | `js/esteira.js`, `js/gaiolas.js` | A esteira com os pacotes andando e as gaiolas. |
 | `js/areas-topo.js`, `js/areas-esquerda.js`, `js/areas-baixo.js` | Cada área com os objetos dela. |
 | `js/pessoas.js` | As pessoas: corpo, passos, poses, o que vai na mão e quem mora no galpão. |
-| `js/tempo.js` | O turno: que gaiola entra e sai, e a que horas. |
+| `js/tempo.js` | O turno: que gaiolas estão no galpão em cada hora. A hora só muda pela linha do tempo. |
 | `js/app.js` | Câmera, botões, toque, passeio e "Por dentro". |
 | `cenas/motor.js` | O motor das cenas. **A lista do que uma cena sabe fazer está no começo dele.** |
 | `cenas/poses.js` | Os gestos usados nas cenas. |

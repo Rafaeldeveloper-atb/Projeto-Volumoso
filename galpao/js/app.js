@@ -175,7 +175,7 @@ function tela(V3) {
   {
     if (T && !V3.cfg.painel) desenharTempo();
     // Os primeiros quadros são os mais pesados: é quando a placa de vídeo prepara tudo. Eles passam atrás da tela de carregamento, até o galpão correr liso.
-    const firme = V3.cfg.passo ? Promise.resolve() : (async () => { const ini = performance.now(); let antes = ini, bons = 0; while (bons < 7 && antes - ini < 4500) { await new Promise(requestAnimationFrame); const t = performance.now(); bons = t - antes < 40 ? bons + 1 : 0; antes = t; } })();
+    const firme = V3.cfg.passo ? Promise.resolve() : (async () => { const ini = performance.now(); let antes = ini, bons = 0; while (bons < 4 && antes - ini < 2200) { await new Promise(requestAnimationFrame); const t = performance.now(); bons = t - antes < 40 ? bons + 1 : 0; antes = t; } })();
     firme.then(() => { carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700); });
     const pedida = NOMES.includes(V3.cfg.vista) ? V3.cfg.vista : '', v = pedida || (calmo || V3.cfg.painel ? 'geral' : 'planta');
     if (V3.travado) return; if (V3.cfg.vista === 'dentro') entrar(true); else { irPara(v, 1); if (V3.cfg.cena) ensaiar(V3.cfg.cena); else if (v === 'planta' && !pedida) firme.then(() => setTimeout(() => { if (!baixo && !V3.voando() && vista === 'planta') irPara('geral', 2600); }, 700)); }

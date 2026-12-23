@@ -83,6 +83,9 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2, e continua valendo.
 8. **Painel da direita** (da Frente A, A5): muito simplificado. Mostra o mapa, o que falta, o que está na sombra, o que já foi expedido e o que falta expedir da sombra. O desenho novo das gaiolas segue a mesma regra. **O painel lateral inteiro é a ficha da rua:** a placa com o número, o desenho das vagas com cada rota no seu quadradinho e, embaixo, a sombra da rua. Dentro dele não entram o mapinha, a barra de cima, os botões de zoom nem o aviso amarelo.
 9. **O que esta frente faz com capricho:** as animações, e o encaixe delas no painel e no sistema.
 10. **Coletor e celular:** perfeitos como estão. Nada muda neles. O 4D e a simplificação são só do painel, no computador.
+11. **Nada se mexe sozinho nas gaiolas:** na página do galpão, gaiola só entra ou sai quando alguém aperta Simular stage ou Simular saída. Saíram o botão de tocar e o de velocidade do turno.
+12. **Quem bipa não some:** aparece na hora do clique e fica em frente à rua até fecharem a cena. Só some quem leva a gaiola, junto com ela, pelo portão da expedição.
+13. **Fluidez antes de tudo:** abrir rápido, sem engasgo, em qualquer computador. Movimento mais rápido e mais solto. Nenhuma parte do corpo ou da gaiola entra em outra coisa.
 
 ## 4. A sua metade: o movimento e a câmera
 
