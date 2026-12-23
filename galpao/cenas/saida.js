@@ -82,7 +82,8 @@ V3.modulo('saida', V3 => {
       else {                                                           // a última, encostada na esteira: não cabe ninguém atrás. A pessoa puxa de frente, andando de ré, e no fim da rua passa para trás
         const xo = m.boca + s * (MW + 1.6), zq = Math.min(zv + 0.3, z0 - CORPO); surge(x0 + s * 2, zq);
         mexer('tira', tirar, 40, k => [x0, entre(z0, zv, k), x0 + s * entre(2, ATRAS, suave(k)), entre(zq, zv, suave(k))]);
-        mexer('rua', {v: 2, para: true, re: true}, 90, k => { const x = entre(x0, xo, k); return [x, zv, x + s * entre(ATRAS, FUNDO, suave(k * 6 - 5)), zv]; });
+        const xm = s * Math.min(s * xo, s * corr - 3.65), re = (de, ate) => k => { const x = entre(de, ate, k); return [x, zv, x + s * entre(ATRAS, FUNDO, suave((x - x0) / (xo - x0) * 6 - 5)), zv]; };      // xm: daqui em diante quem puxa já pisa no corredor (no Lado A), e espera a vez
+        mexer('rua', {v: 2, para: xm === xo, re: true}, 90, re(x0, xm)); if (xm !== xo) mexer('boca', {v: 2, para: true, re: true, vez: 'corredor', via: 'c' + r.lado}, 20, re(xm, xo));
         etapa('troca', {v: 2.6, para: true, maos: false}, () => { for (let i = 1; i <= 50; i++) { const k = i / 50, f = PI * k, q = entre(FUNDO, ATRAS, k) + 0.2 * Math.sin(2 * f) ** 2; ponto(xo, zv, 0, xo + s * q * Math.cos(f), zv - q * Math.sin(f), -s * entre(entre(PI / 2, PI - f, suave(k * 5)), -PI / 2, suave(k * 5 - 4))); } });
         seguir(s, () => zv, () => zv, {v: 2.4, pausa: 0.45}, xo);
       }
@@ -101,7 +102,7 @@ V3.modulo('saida', V3 => {
       let i = o.i || 1; while (i > 1 && d < P[i - 1][0]) i--; while (i < P.length - 1 && d > P[i][0]) i++; const a = P[i - 1], b = P[i], k = Math.max(0, Math.min(1, (d - a[0]) / (b[0] - a[0] || 1)));
       o.i = i; o.x = entre(a[1], b[1], k); o.z = entre(a[2], b[2], k); o.ry = entre(a[3], b[3], k); o.s = Math.min(1, Math.max(0, (tot - d) / 3)); o.qx = entre(a[4], b[4], k); o.qz = entre(a[5], b[5], k); o.qr = entre(a[6], b[6], k); return o;
     };
-    return {tipo, lado: r.lado, rua: r.n, s, corr, boca: m.boca, x0, z0, tot, etapas, usa, ondas, em};
+    return {tipo, lado: r.lado, rua: r.n, s, corr, boca: m.boca, x0, z0, tot, etapas, usa, ondas, em, entra: (etapas.find(q => q.nome === 'curva') || {de: 0}).de};      // entra: a distância em que ela começa a dobrar para o corredor
   }
 
   // ===================== as mãos =====================
@@ -132,9 +133,9 @@ V3.modulo('saida', V3 => {
     for (const b of indo) { if (b === a) break; if (!b.fora && b.c.lado === a.c.lado && a.c.usa.some(p => b.c.usa.some(q => briga(p, q)))) return false; } return true;
   }
   // Todas acabam no mesmo lugar: nos corredores, quem tem menos caminho pela frente está na frente, venha de onde vier.
-  const LONGE = 5.4, resta = a => a.c.tot - a.d;                       // LONGE: do centro de uma gaiola ao da seguinte, com quem leva a primeira no meio
+  const LONGE = 5.4, naBoca = a => a.c.tot - Math.max(a.d, a.c.entra), resta = a => (a.via ? naBoca(a) : a.c.tot - a.d);      // LONGE: do centro de uma gaiola ao da seguinte, com quem leva a primeira no meio. naBoca: quem ainda manobra na boca da rua conta como quem já está entrando
   function corredorLivre(a, via) {                                     // para entrar num corredor: ninguém passando ali nem chegando rápido demais para esperar
-    for (const b of indo) if (b !== a && b.via === via) { const f = resta(a) - resta(b); if (f < LONGE && f > -LONGE - 0.5 - b.v * b.v / (2 * FREIA)) return false; }
+    for (const b of indo) if (b !== a && b.via === via) { const f = naBoca(a) - resta(b); if (f < LONGE && f > -LONGE - 0.5 - b.v * b.v / (2 * FREIA)) return false; }
 return true;
   }
   const vez = (a, q) => (q.vez === 'faixa' ? faixaLivre(a) : corredorLivre(a, q.via));
