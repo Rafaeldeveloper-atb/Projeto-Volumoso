@@ -2,12 +2,12 @@
 // aberta pelo painel (?painel), ela vem sem botões e sem turno de exemplo. As pessoas pisam firme e seguram as coisas sem atravessar; as
 // cenas do stage e da saída vão até o fim e, paradas em qualquer passo, devolvem tudo; e nenhuma gaiola que sai encosta em nada, com o mapa
 // cheio. Uma página por vez: o 3D aqui é feito por software.
-//   node telas/galpao.test.js
+//   node telas/galpao.test.js [paginas corpo cenas ar peso placa passeio bugs]     sem nada, todas as partes; as partes rodam sozinhas, e várias podem ir ao mesmo tempo
 'use strict';
 const fs = require('fs'), path = require('path'), {abrirGalpao, medidor, RAIZ} = require('./galpao');
-let ok = 0, falhas = 0;
+const so = process.argv.slice(2), PARTES = {}; let ok = 0, falhas = 0, g, pg;
 const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, (JSON.stringify(got) || '').slice(0, 600)); } };
-const CENAS = ['pedestres', 'stage', 'saida', 'parada', 'conversa', 'reprocesso', 'bancada', 'area-big', 'tintas', 'area-ps', 'abastece', 'lideres', 'recebimento', 'veiculos', 'passeio', 'abertura'];
+const CENAS = ['pedestres', 'stage', 'saida', 'parada', 'conversa', 'reprocesso', 'bancada', 'area-big', 'tintas', 'area-ps', 'lideres', 'recebimento', 'veiculos', 'passeio', 'abertura'];
 const LEVE = {rapido: 1, semao: 1};
 /** Dentro da página: leva a câmera a cada vista e diz quais não cabem na parte livre da tela, pela projeção do que cada uma tem de mostrar. */
 async function medidas(livre) {
@@ -20,11 +20,9 @@ async function medidas(livre) {
   } V3.cena.visible = true; return {fora, vazias};
 }
 
-(async () => {
-  const g = await abrirGalpao();
-
+PARTES.paginas = async () => {
   // ---------- a página do galpão, no computador ----------
-  let pg = await g.pagina({passo: true, tam: {width: 640, height: 360}, busca: LEVE});
+  pg = await g.pagina({passo: true, tam: {width: 640, height: 360}, busca: LEVE});
   chk('computador: tudo montou', (await g.naoMontou(pg)).length === 0, await g.naoMontou(pg));
   chk('as cenas estão registradas', await pg.evaluate(l => l.every(n => V3.cenas.lista.has(n)), CENAS), await pg.evaluate(() => [...V3.cenas.lista.keys()]));
   chk('o turno de exemplo tem gaiolas nas ruas', await pg.evaluate(() => V3.tempo.conta().stage > 150), await pg.evaluate(() => V3.tempo.conta()));
@@ -75,7 +73,9 @@ async function medidas(livre) {
   await pg.mouse.move(420, 130); await pg.evaluate(() => { window.girou = new Promise(ok => addEventListener('wheel', () => setTimeout(ok), {once: true, capture: true})); }); await pg.mouse.wheel(0, -240); await pg.evaluate(() => girou.then(() => V3.adiantar(1.5, 0.05))); const roda = await noChao(); await pg.mouse.down(); await pg.mouse.move(360, 150, {steps: 6}); await pg.mouse.up(); await pg.evaluate(() => V3.adiantar(0.5, 0.05)); const puxou = await noChao();
   chk('a roda do mouse aproxima do ponto debaixo da seta', roda[2] < antes[2] * 0.8 && Math.hypot(roda[0] - antes[0], roda[1] - antes[1]) < 0.3, [antes, roda]); chk('arrastar leva o mapa junto, sem girar', Math.abs(puxou[3] - roda[3]) > 0.5 && Math.abs(puxou[2] - roda[2]) < 0.05, [roda, puxou]);
   await pg.context().close();
+};
 
+PARTES.corpo = async () => {
   // ---------- o corpo e as mãos ----------
   pg = await g.pagina({passo: true, tam: {width: 96, height: 54}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)}); await pg.evaluate(medidor); await pg.evaluate(() => { V3.cenas.lista.get('reprocesso').roda = c => c.espera(1e9); });      // quem leva o reprocesso é medido em entorno.test.js
   const pes = await pg.evaluate(() => MEDIR.pes()); chk('o pé não escorrega nem afunda: andando, virando e trocando de pose', Object.values(pes).every(p => p.escorrega < 0.01 && p.afunda < 0.01), pes);
@@ -99,16 +99,18 @@ async function medidas(livre) {
   }
   const parou = await pg.evaluate(async () => {                        // desfazer no meio do caminho, com as vizinhas abertas
     MEDIR.encher({ilhotas: true}); const g = V3.gaiolas.lista.find(g => g && g.rua && g.rua.lado === 'B' && g.rua.n === 4 && g.area === 'i' && g.k === 1), p = V3.figurante({pose: 'parado', vulto: 0}); let fim = null;
-    V3.saida.levar(g, p, {aoFim: ok => { fim = ok; }}); await V3.adiantar(2.6); const abertas = V3.gaiolas.lista.filter(q => q && (q.dx || q.dz)).length; V3.saida.parar(g); await V3.adiantar(1); return {fim, abertas, sobrou: V3.gaiolas.lista.filter(q => q && (q.dx || q.dz)).length, g: V3.gaiolas.lista[g.i] === g, some: p.some, indo: V3.diretor.andando()};
+    V3.saida.levar(g, p, {aoFim: ok => { fim = ok; }}); await V3.adiantar(2.6); const abertas = V3.gaiolas.lista.filter(q => q && (q.dx || q.dz)).length; V3.saida.parar(g); const some = p.some; await V3.adiantar(1); return {fim, abertas, sobrou: V3.gaiolas.lista.filter(q => q && (q.dx || q.dz)).length, g: V3.gaiolas.lista[g.i] === g, some, indo: V3.diretor.andando()};
   });
   chk('saída desfeita no meio: a gaiola e a pessoa somem e as vizinhas voltam', parou.fim === false && parou.abertas > 4 && parou.sobrou === 0 && !parou.g && parou.some && parou.indo === 0, parou);
   await pg.context().close();
+};
 
+PARTES.cenas = async () => {
   // ---------- as cenas do stage e da saída ----------
   for (const [nome, de, passos, tempo] of [['stage', 'B3', 6, 40], ['saida', 'B7r0', 6, 90]]) {
     pg = await g.pagina({passo: true, tam: {width: 160, height: 90}, busca: Object.assign({vista: 'geral', semui: 1, de}, LEVE)});
     const r = await pg.evaluate(async ([nome, tempo]) => {
-      V3.cena.visible = false; V3.tempo.tocando = false; for (const n of ['pedestres', 'reprocesso']) V3.cenas.lista.get(n).roda = c => c.espera(1e9); V3.cenas.parar(); await V3.adiantar(1);      // quem só passa por ali fica fora da conta
+      V3.cena.visible = false; V3.tempo.tocando = false; for (const d of V3.cenas.lista.values()) if (d.sempre) d.roda = c => c.espera(1e9); V3.cenas.parar(); await V3.adiantar(1);      // quem trabalha ou só passa por ali, sem parar, fica fora da conta
       const estado = () => ({gente: V3.pessoas.filter(p => !p.some).length, semRota: V3.gaiolas.lista.filter(g => g && g.rua && !g.rota).length, presas: V3.tempo.plano.filter(p => p.presa).length, telas: document.querySelectorAll('.replica').length, legenda: document.getElementById('legenda').hidden, tortas: V3.gaiolas.lista.filter(g => g && (g.dx || g.dz)).length, naCena: V3.cena.children.length, limpa: document.body.classList.contains('comtela')});
       const roda = async (ate = 1e9) => { const n0 = V3.cenas.diario.length; let foi = null; V3.cenas.tocar(nome, null, {ensaio: true, camera: false}).then(ok => { foi = ok; }); for (let t = 0; t < tempo * 4 && foi === null; t++) { await V3.adiantar(0.25, 0.05); if (foi === null && V3.cenas.diario.length - n0 >= ate) { V3.cenas.parar(nome); break; } if (!(t % 20)) await new Promise(ok => setTimeout(ok, 5)); } const n = V3.cenas.diario.length - n0; for (let t = 0; t < tempo && (V3.diretor.andando() || t < 1); t++) await V3.adiantar(1, 0.05); return {foi, n}; };
       await roda(); const antes = estado(), mem = () => [V3.ren.info.memory.geometries, V3.ren.info.memory.textures], m0 = mem(), cheia = await roda(), depois = estado(), m1 = mem(), cortes = []; for (let n = 1; n < cheia.n; n++) { await roda(n); const e = estado(); if (JSON.stringify(e) !== JSON.stringify(antes)) cortes.push([n, e]); }
@@ -117,7 +119,9 @@ async function medidas(livre) {
     chk(`cena ${nome}: vai até o fim, com todos os passos`, r.cheia.foi === true && r.cheia.n >= passos, r); chk(`cena ${nome}: no fim, tudo volta ao que era`, JSON.stringify(r.antes) === JSON.stringify(r.depois) && r.antes.semRota === 0 && r.antes.telas === 0, r);
     chk(`cena ${nome}: parada em qualquer passo, devolve tudo`, r.cortes.length === 0, r.cortes); chk(`cena ${nome}: a memória volta ao que era`, r.m1[0] <= r.m0[0] && r.m1[1] <= r.m0[1], [r.m0, r.m1]); await pg.context().close();
   }
+};
 
+PARTES.ar = async () => {
   // ---------- as duas cenas como no ar, em cada rua dos dois lados ----------
   pg = await g.pagina({passo: true, tam: {width: 160, height: 90}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)});
   const noAr = await pg.evaluate(async () => {
@@ -137,7 +141,9 @@ async function medidas(livre) {
   });
   chk('a tela ao lado é só a ficha da rua, inteira, nas 14 ruas', ficha.some && ficha.inteira && !ficha.cortadas.length, ficha); chk('a ficha acende o quadradinho que mudou, e some inteira no fim', ficha.acendeu === 1 && ficha.fechou === 0 && ficha.sobrou === 0, ficha);
   chk('no ar, o stage e a saída vão até o fim nas 14 ruas dos dois lados', noAr.n === 28 && !noAr.ruins.length, noAr); chk('uma cena que não termina se desfaz sozinha', noAr.presa[0] === false && noAr.presa[1] < 6, noAr.presa); await pg.context().close();
+};
 
+PARTES.peso = async () => {
   // ---------- o peso: quem deixar o galpão pesado de novo fica sabendo aqui ----------
   // Os limites têm uma folga pequena sobre o de hoje. Estourou? Antes de subir o limite, veja o que entrou: peça repetida vai em V3.lote, com longe e
   // ermo; o que anda e faz sombra avisa com V3.vivo ou V3.viva e chama V3.sombraViva(), não V3.sombra().
@@ -154,7 +160,9 @@ async function medidas(livre) {
   chk('peso: a visão geral e o Lado B cabem no combinado', peso.geral.milTriangulos <= 680 && peso.geral.pecas <= 140 && peso.ladoB.milTriangulos <= 1200 && peso.ladoB.pecas <= 125, peso);
   chk('peso: gente andando não refaz a sombra do que está parado', peso.gente.fixa === 0 && peso.gente.viva > 0, peso.gente); chk('peso: numa saída, a sombra das paradas só se refaz quando uma gaiola começa a andar ou para', peso.saida.fixa > 0 && peso.saida.fixa <= 24, peso.saida);
   chk('a sombra remendada é igual à feita do zero: nenhuma fica esquecida no chão', peso.fantasma <= 20, peso.fantasma); chk('peso: trocar de nível não refaz nenhum programa da placa de vídeo', peso.programas === 0, peso.programas); await pg.context().close();
+};
 
+PARTES.placa = async () => {
   // ---------- o ritmo: economia parado, liso mexendo, e o aparelho lembrado ----------
   pg = await g.pagina({tam: {width: 96, height: 54}, busca: {vista: 'geral', semui: 1, nivel: 0, nitidez: 0.4}});
   const ritmo = await pg.evaluate(() => {
@@ -180,7 +188,9 @@ async function medidas(livre) {
   const antesDeSumir = await pg.evaluate(() => V3.cam.position.toArray()), abriu = pg.waitForEvent('framenavigated', {timeout: 60000}); await pg.evaluate(solta => { let chao = null; V3.cena.traverse(o => { if (o.name === 'chao') chao = o.material.map; }); const c = chao.image, x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); (0, eval)(`(${solta})`)(); }, solta.toString());
   await abriu; await pg.waitForSelector('#carga.fora', {timeout: 120000, state: 'attached'}); const deNovo = await pg.evaluate(async () => { await V3.adiantar(0.2, 0.05); return {p: V3.cam.position.toArray(), certo: V3.fluidez.conferir(), erros: V3.erros}; });
   chk('se até a pintura se perdeu, a página se abre de novo sozinha, no mesmo lugar', deNovo.certo && !deNovo.erros.length && Math.hypot(...deNovo.p.map((v, i) => v - antesDeSumir[i])) < 1, [antesDeSumir, deNovo]); await pg.context().close();
+};
 
+PARTES.passeio = async () => {
   // ---------- quem leva a gaiola: o cotovelo sempre para baixo ----------
   pg = await g.pagina({passo: true, tam: {width: 96, height: 54}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)});
   const cotovelo = await pg.evaluate(async () => {
@@ -217,7 +227,9 @@ async function medidas(livre) {
   await pg.mouse.move(330, 300); const acordou = await pg.evaluate(async () => { await V3.adiantar(0.1, 0.05); const r = {naHora: !V3.descansando() && getComputedStyle(document.querySelector('#standby')).display === 'none'}; await V3.adiantar(0.6, 0.05); const c = [...V3.cam.position.toArray(), ...V3.ctl.target.toArray(), V3.cam.fov]; r.longe = Math.max(...c.map((v, i) => Math.abs(v - ANTES[i]))); return Object.assign(r, {barras: !document.body.classList.contains('filme'), cartao: !document.querySelector('#info').hidden, livre: V3.ctl.enabled}); });
   chk('modo standby: começa sozinho com 10 minutos parado no mapa, com o aviso no canto, e não para', !descanso.cedo && descanso.comecou && descanso.anda > 28 && descanso.segue, descanso); chk('modo standby: não começa com uma janela aberta nem no meio de uma cena', !descanso.comJanela && !descanso.comCena, descanso);
   chk('modo standby: mexeu o mouse, para na hora e volta ao ponto exato, sem abrir nada; mesa que treme não acorda', treme && acordou.naHora && acordou.longe < 0.02 && acordou.barras && !acordou.cartao && acordou.livre, [treme, acordou]); await pg.context().close();
+};
 
+PARTES.bugs = async () => {
   // ---------- bugs que já aconteceram e não podem voltar ----------
   pg = await g.pagina({passo: true, tam: {width: 1280, height: 720}, busca: {}}); await pg.evaluate(() => V3.adiantar(0.5));
   const peca = () => pg.evaluate(async () => {
@@ -239,8 +251,10 @@ async function medidas(livre) {
   });
   chk('sem rede, a cena segue sem a ficha, e o Fechar continua na tela', semRede.gente && semRede.fechar === 'block' && semRede.semFicha && semRede.acabou, semRede);
   g.sujeira.splice(0, g.sujeira.length, ...g.sujeira.filter(t => !/ERR_FAILED|Failed to load resource/.test(String(t)))); await pg.context().close();
+};
 
-  chk('nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira);
-  await g.fechar();
+(async () => {
+  g = await abrirGalpao(); for (const p of Object.keys(PARTES)) if (!so.length || so.includes(p)) await PARTES[p]();
+  chk('nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
   console.log(falhas ? `galpão: FALHAS: ${falhas}` : 'galpão: tudo certo', '· verificações ok:', ok); process.exit(falhas ? 1 : 0);
 })().catch(e => { console.error('galpão: parou:', e); process.exit(1); });

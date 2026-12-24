@@ -38,7 +38,7 @@ V3.modulo('cenas-goleiro', V3 => {
 
   // ===================== o caminho do reprocesso =====================
   // Como o de V3.saida: uma lista de pontos, [distância, gaiola x, z, giro, pessoa x, z, rumo], e as etapas {nome, de, ate, v, para, pausa, maos}.
-  const g = V3.reprocesso[0], LUGAR = {x: g.x, z: g.z}, SOBE = GA.corredor.B + 1.25, BAIXO = pz(1488), FLOW = -32, FIM = 4.6, BEIRA = 42.5;      // SOBE: o lado do corredor que as gaiolas de saída não usam; BEIRA: onde se anda a pé, fora do caminho delas
+  const g = V3.reprocesso[0], LUGAR = {x: g.x, z: g.z}, SOBE = GA.corredor.B + 1.25, BAIXO = pz(1488), FLOW = -32, FIM = 4.3, BEIRA = 42.5;      // SOBE: o lado do corredor que as gaiolas de saída não usam; BEIRA: onde se anda a pé, fora do caminho delas
   const VIRA = 3.1, ATRAS = 2.45, ACEL = 3.2, FREIA = 4.4, CURVA = (() => { let c = 0; for (let i = 0; i < 400; i++) c += Math.cos(PI / 2 * suave((i + 0.5) / 400)) / 400; return VIRA / c; })();      // CURVA: o comprimento de uma curva macia que avança VIRA
   function trajeto(riscar) {
     const P = [], etapas = []; let u = null, tot = 0;
@@ -127,13 +127,13 @@ V3.modulo('cenas-goleiro', V3 => {
     if (!c.ensaio) { await c.espera(c.acaso(8, 16)); await c.quando(() => V3.pessoas.length < 40 || V3.pessoas.some(p => p.reserva && p.some && !p.espera)); }
     c.passo('alguém vem buscar o reprocesso'); const a = c.entra({x: 0, z: -99, some: true, luva: true}); c.segue(g, {de: [9, 13, 15]}); await a.entraPor('corredor', [[45, BEIRA], [X, BEIRA]], {vel: 3.3}); await a.vira(PI);
     c.passo('leva a gaiola pelo corredor da expedição e sobe o do Lado B'); await andar(c, a, IDA);
-    c.passo('na bancada do Flow, confere o que veio'); a.pose('parado', 0.4); await a.anda([[2.85, -33.1], [3.7, -33.85], [FIM, -33.9]], {vel: 2.2, raio: 0.5}); await a.vira(0); a.segura('coletor'); await a.pose('coletor', 0.5);
+    c.passo('na bancada do Flow, confere o que veio'); a.pose('parado', 0.4); await a.anda([[FIM - 1.75, -33.1], [FIM - 0.9, -33.85], [FIM, -33.9]], {vel: 2.2, raio: 0.5}); await a.vira(0); a.segura('coletor'); await a.pose('coletor', 0.5);
     for (let n = 0; g.cx.length; n++) {                                // um volume por vez: mira, e ele sai. Com alguém olhando de perto, ela só vai conferindo
       const sai = c.ensaio || longe(), k = sai ? g.cx.length - 1 : Math.floor(c.acaso(0, g.cx.length)), o = noVolume(k); a.mira(o, 0.25); await a.pose(V3.mirar(a.p, o), 0.4, {antes: 0.2, depois: 0.3}); await c.espera(0.2); if (sai) await mexer(c, k, false); else await c.espera(0.4);
       if (n % 3 === 2) { a.mira(null, 0.3); await a.pose('coletor', 0.4); await c.espera(c.acaso(0.3, 0.8)); }
     }
     V3.sombra(); a.mira(null, 0.3); await a.pose('coletor', 0.35); await a.pose('parado', 0.45); a.solta('coletor');
-    c.passo('traz a gaiola vazia de volta'); await a.anda([[6.5, -33.75], [FIM + ATRAS, -33], [FIM + ATRAS, FLOW]], {vel: 2.2, raio: 0.7}); await a.vira(-PI / 2); await andar(c, a, VOLTA);
+    c.passo('traz a gaiola vazia de volta'); await a.anda([[FIM + 1.9, -33.75], [FIM + ATRAS, -33], [FIM + ATRAS, FLOW]], {vel: 2.2, raio: 0.7}); await a.vira(-PI / 2); await andar(c, a, VOLTA);
     c.passo('o reprocesso está no lugar, e quem levou vai embora'); await c.espera(0.3); await a.saiPor('corredor', [[LUGAR.x + 3, BEIRA], [45, BEIRA]], {vel: 3.3});
     c.passo('ela vai enchendo de novo'); while (g.cx.length < CHEIA.length) { await c.espera(c.ensaio ? 0.3 : c.acaso(2, 6)); await c.quando(() => c.ensaio || longe()); await mexer(c, g.cx.length, true); }
     V3.sombra(); inteira = true;
