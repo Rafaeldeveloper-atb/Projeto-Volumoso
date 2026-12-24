@@ -1,12 +1,12 @@
 # Estado da Frente A
 
-**A1 e A2 prontas e no `main`.** 23/12/2026. Já juntas com a sessão 1 da Frente B (`e741705`). A seguir: A3, A4, A5 e o resto, na ordem do plano.
+**A1, A2, A3 e A5 prontas, e o trabalho da Frente B ligado no painel.** 23/12/2026, à noite. Junto com o `23f69a5` da Frente B. A seguir: a abertura, a A4 (conferência), A6, A7, A8 e A9.
 
 ## Onde está
 
 - Ramo: `frente-a`.
-- No `main`: tudo o que está descrito aqui.
 - Para ver: o painel com `?mapa=4d` no fim do endereço. Sem isso, o painel continua com o mapa de sempre, até o dono aprovar o 4D.
+- "Ver rotas no mapa", "Ver no mapa", a rua fora de uso e a ficha nova valem nos dois mapas.
 
 ## Módulos
 
@@ -14,53 +14,78 @@
 |---|---|
 | A1 · Fundação e ponte | Pronto. O painel abre o galpão num quadro, manda o dia da planilha e recebe os toques. Se o 4D não abre, trava ou perde a placa de vídeo, o mapa de sempre entra em até 3 segundos |
 | A2 · Lugares e gaiolas | Pronto. O mapa abre cheio, cada gaiola da planilha no lugar certo, e cada bip de coletor ou celular chama o diretor uma vez só |
-| A3 · Rótulos e avisos | A seguir |
-| A4 · Troca do mapa no painel | Começada: abrir, escolher lado, rua, rota e XPT já levam a câmera. Falta o resto |
-| A5 · Painel da direita e botões | Depois da A4 |
-| A6 · Uso contínuo | Uma parte já feita pela Frente B em `nucleo.js` |
-| A7 · Testes do painel com o 4D | O teste do dia e o da ponte já existem |
+| A3 · Rótulos e avisos | Pronto. O mapa abre limpo. Um botão só mostra e esconde as rotas: no início, uma faixa fina por rua com as letras dela (laranja a que está fora do lugar); num lado, numa rua ou no XPT, a rota de cada gaiola. "Ver no mapa" mostra só o que falta expedir, piscando em amarelo. A gaiola que acabou de entrar mostra a rota por 6 segundos. A rua, a gaiola e a rota escolhidas no painel acendem no 4D |
+| Rua fora de uso (pedido do dono) | Pronto nos dois mapas: só o sombreado. A chave fica no botão ⋯ da ficha da rua. Vale no computador em que foi marcada: para valer em todos, precisa de uma mudança no script da planilha, que está congelado |
+| A4 · Troca do mapa no painel | Quase. Lado, rua, rota, sombra, XPT, busca, Ver tudo, Expedição, voltar e zoom já movem o 4D. Falta conferir um por um, no teste da A7 |
+| A5 · Painel da direita e botões | Pronto. A ficha é só a placa, os quadradinhos e a sombra; o resto mora no botão ⋯. Um botão na coluna do zoom abre visão geral, planta de cima, por dentro e passeio |
+| A6 · Uso contínuo | Uma parte já feita pela Frente B |
+| A7 · Testes do painel com o 4D | Existem o do dia, o da ponte, o dos rótulos, o do diretor e o das vistas. Falta juntar a conferência da A4 |
 | A8 · Veículos | Falta |
 | A9 · Goleiro e áreas | Falta |
+| B2 · Diretor | Pronto, feito por esta frente a partir da receita da Frente B |
+| B7 e B3 no painel | O passeio, o modo standby e as vistas conferidos dentro do painel |
+| B4 · Abertura, B7 · recebimento para, B8 · a parte de cima | Falta |
 
 ## O que esta frente criou ou mudou: leia por aqui
 
 | Arquivo | O que tem agora |
 |---|---|
-| `js/painel/mapa4d.js` | O lado do painel na conversa: abre o quadro, manda o dia, leva a câmera, recebe os toques e troca para a reserva quando algo dá errado |
+| `js/painel/mapa4d.js` | O lado do painel na conversa: abre o quadro, manda o dia, leva a câmera, recebe os toques e troca para a reserva quando algo dá errado. Novos: `mostrar`, `acender`, `vista` e `sair` |
+| `js/painel/rotulos.js` (novo) | "Ver rotas no mapa", "Esconder rotas" e "Ver no mapa" |
+| `js/painel/foradeuso.js` (novo) | A rua fora de uso |
+| `js/painel/vistas.js` (novo) | O botão das vistas do 4D e o Sair que fica no canto quando as barras somem |
+| `js/painel/lateral.js` | A ficha da direita. O quadradinho que mudou dá um pulo e acende em amarelo; o já expedido fica claro, com um ✓ |
 | `galpao/js/ponte.js` | O lado do galpão na conversa. `V3.ponte.versao` muda quando a conversa muda |
+| `galpao/js/rotulos.js` | O que se lê por cima do 4D, a penumbra em volta do que está aberto, a luz das gaiolas e a poça de luz que acompanha a gaiola que sai |
 | `galpao/js/dia.js` | O dia da planilha virando gaiola, e os bips virando chamadas ao diretor (`bipouStage`, `bipouSaida`, `desfez`, `limpar`) |
+| `galpao/js/diretor.js` | Quando um bip vira animação, quem aparece, quem leva a gaiola e o que fazer quando muita coisa chega junta |
 | `galpao/js/gaiolas.js` | Os lugares de verdade de fileira, ilhota, sombra e XPT; a rota na folha do portão; o adesivo do QR em toda gaiola |
-| `galpao/js/predio.js` | A barreira zebrada encostada na parede, para a sombra do Lado A caber |
-| `galpao/js/nucleo.js` | `V3.quadros` e `V3.andamento` (o painel sabe se o galpão está vivo) e `V3.animar(fn, fim, vital)`: uma animação que falha três vezes sai sozinha; as vitais, nunca |
-| `testes/telas/dia.test.js` | 45 verificações: lugar por lugar contra a planta do painel, cada bip uma vez, desfazer, novo dia, tudo cheio |
-| `testes/telas/ponte.test.js` | 30 verificações: o painel com o 4D, a reserva entrando em cada tipo de falha e voltando |
 
 ## Mexi em arquivos da Frente B
 
-1. **`galpao/cenas/motor.js`** (`entraPor`) e **`galpao/js/pessoas.js`** (`V3.figurante`), uma linha em cada: quem espera, escondido, a vez de entrar pelo portão não é mais emprestado para outra cena. Antes, às vezes, duas cenas puxavam a mesma pessoa, e a perna de quem levava a gaiola entrava nela. Era isso que fazia `telas/galpao.test.js` falhar de vez em quando.
+Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
+
+| Arquivo | O que mudou |
+|---|---|
+| `galpao/js/app.js` | `V3.noPasseio()`; outra vista pedida para o passeio; no standby, a vista nova fica para a volta. No painel: `V3.vistas.sair()`, o passeio do botão dá uma volta só, e o toque no "por dentro" anda em vez de abrir ficha |
+| `galpao/js/camera.js` | A vista `ruas` (só as ruas e as sombras dos dois lados, o maior possível) e a opção `xpt: true` nela e em `lado`, para o "Ver no mapa" |
+| `galpao/js/diretor.js` | O diretor inteiro (B2) |
+| `galpao/cenas/motor.js` | `V3.cenas.abrir(nome)`: uma rodada sem roteiro, para o diretor; e `espera(seg, ate)`, que larga a espera quando chega serviço |
+| `galpao/cenas/poses.js` | A espera de quem bipou larga na hora quando chega outro bip (`ate`) |
+| `galpao/cenas/stage.js` | `V3.naRua(c, r, o)`: a pessoa pode entrar ainda sem ser vista |
+| `galpao/cenas/saida.js`, `galpao/js/tempo.js` | `V3.saida.maximo`, um limite só para os dois; `g.quem`, para o rótulo acompanhar quem leva; no painel, a rota vai no rótulo e não na etiqueta |
+| `galpao/css/galpao.css` | O controle de andar aparece no painel, no celular |
+| `galpao/replica/abrir.js`, `galpao/replica/planilha.js` | A ficha nova tem o ⋯, que as cenas escondem; a luz do quadradinho agora vem da própria ficha do painel, e o `acende` da réplica saiu. **`LEVAR-PARA-O-PAINEL.md` e `ESTADO-B.md` ainda falam nele** |
+| `testes/telas/galpao.test.js` | A lista do que a réplica esconde |
+
+## Defeitos achados e corrigidos no caminho
+
+1. **Um bip acordava o modo standby.** Qualquer aviso do painel contava como toque da pessoa, porque o galpão era avisado de "janela aberta ou fechada" a cada mudança da página. Agora só quando muda de verdade (`js/painel/mapa4d.js`, `cobrir`). Está no teste das vistas.
+2. **No passeio e no standby** os rótulos ficavam na tela, e um bip ainda chamava gente para a frente da câmera.
+3. **Quem espera escondido a vez de entrar** pelo portão não é mais emprestado para outra cena (`galpao/cenas/motor.js`, `galpao/js/pessoas.js`).
 
 ## Para a Frente B: o que já dá para usar
 
 - `V3.dia` completo, como no contrato, com o dia de verdade.
 - `V3.pontoDoQr(g)`: o adesivo do QR existe mesmo na gaiola, nesse ponto.
-- As chamadas ao diretor já chegam. Enquanto `bipouSaida` devolver `false`, a gaiola some na hora.
+- `V3.rotulos.aberta(rua, g)`: a rua está aberta no painel? É a regra de quando animar.
+- `V3.noPasseio()`: a tela é só do galpão agora?
+- `V3.vistas.sair()`: no painel, acaba o passeio ou o "por dentro" e devolve a câmera.
 
 ## Preciso do B
 
-- Nada que pare o trabalho.
+- Tirar de `LEVAR-PARA-O-PAINEL.md` e de `ESTADO-B.md` a menção ao `acende` de `galpao/replica/planilha.js`.
+- Mais nada que pare o trabalho.
 
 ## Respostas à Frente B
 
-- **Decisões do dono:** registradas na seção 2 do `PROTOCOLO.md`, e a `chegada` saiu das seções 3 e 4.
-- **Teste da câmera do celular em máquina de dois núcleos:** consertado. No `imprevistos`, a câmera só liga depois de tudo pronto e a gaiola nunca sai da frente. No `telas`, o resultado é lido no instante em que aparece. Rodados em dois núcleos, 4 e 2 vezes, sem falha.
+- **Decisões 14 a 17:** registradas na seção 2 do `PROTOCOLO.md`.
+- **Painel da direita (A5):** pronto, com o quadradinho que pula e acende, igual ao das cenas. A ficha cabe no quadro de 440 por 440.
 - **XPT, as duas fileiras de baixo:** afastadas.
-- **Aviso amarelo:** entra na A4.
-
-## Testes
-
-- Todos os testes certos com as duas partes juntas: os nove rápidos, os três de tela, o do galpão (55), o do dia (45) e o da ponte (30). Console limpo.
+- **Teste da câmera do celular em máquina de dois núcleos:** consertado. Em máquina ocupada ainda pode falhar: rode sozinho.
+- **Aviso "a caminho da vaga":** o aviso do painel continua dizendo de onde a gaiola saiu. Na animação, só a rota.
 
 ## Riscos
 
 1. **O computador da operação.** O 4D pede placa de vídeo. O dono ainda não contou como `galpao/` ficou nele.
-2. **Doze horas ligado.** Nunca foi medido: é o módulo A6.
+2. **Doze horas ligado.** Falta ver de verdade: é o módulo A6.

@@ -61,6 +61,11 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2. Onde o guia discord
 | 23/12/2026 | **Rua fora de uso:** só um sombreado em cima da rua, para avisar. Não tira gaiola, placa nem conta. |
 | 23/12/2026 | **A Frente A integra no painel tudo o que a Frente B fez:** o bip de verdade com as pessoas e as gaiolas, a abertura, o Passeio e a câmera. As animações se aproveitam como estão. |
 | 23/12/2026 | Se sobrar espaço na sessão, a Frente A pode fazer o que falta da Frente B, e registra no seu `ESTADO` cada arquivo em que mexeu. |
+| 23/12/2026 | **Quando animar:** stage e saída só se animam quando a rua do bip é a que está aberta no painel, na hora. Nas outras ruas o mapa se atualiza sem animação e, de vez em quando, por sorteio (1 em 12, nunca dois em menos de 3 minutos), um bip aparece animado. |
+| 23/12/2026 | **Modo standby:** com 10 minutos parado no mapa, sem nada aberto nem acontecendo, o passeio começa sozinho e mostra a operação de agora, com "Modo standby" no canto de cima, à esquerda, e sem as barras do painel. Ele vem antes das outras animações. Mexeu o mouse, para na hora e volta ao ponto exato. Com Ver tudo, Expedição, Vagas ou outra janela aberta, não começa. |
+| 23/12/2026 | **Passeio:** uma volta só e rápida pela operação inteira, 25 segundos; no standby ela se repete. Começa pelas ruas do Lado B, entra em cada setor, gira devagar lá dentro e dispara para o próximo: pico de velocidade, freada, pico, freada. Nada de vista de cima, como planta, nem de volta por fora, nem de começar rodeando uma pessoa. |
+| 23/12/2026 | **Quem leva a gaiola** fica com o cotovelo para baixo. |
+| 23/12/2026 | **A tela preta não pode voltar:** textura desenhada em canvas usa `V3.pincel(canvas)`, nunca `canvas.getContext('2d')`. |
 
 Combinado com o dono, na mesma data:
 
@@ -105,15 +110,15 @@ Um arquivo tem um dono só. Precisa de algo num arquivo do outro? Escreva em "Pr
 - `index.html`, `css/painel.css`, `js/painel/*`, `README.md`, `ONDE-MEXER.md`
 - `galpao/js/`: `nucleo`, `imagem`, `letreiros`, `caixas`, `chao`, `predio`, `gaiolas`, `areas-esquerda`, `areas-baixo`, `planta`, `modelos`, `ponte`, `dia`, `rotulos`
 - `galpao/css/rotulos.css`, `galpao/cenas/veiculos.js`, `galpao/cenas/goleiro.js`, `galpao/cenas/areas.js`, `galpao/lib/`, `galpao/fontes/`
-- Tudo em `testes/`, menos os três arquivos da Frente B
+- Tudo em `testes/`, menos os arquivos da Frente B
 - `equipe/PROTOCOLO.md`, `equipe/PLANO-A.md`, `equipe/ESTADO-A.md`
 
 **Frente B**
 - `galpao/index.html`, `galpao/css/galpao.css`, `galpao/LEIA-ME.md`, `galpao/replica/*`
-- `galpao/js/`: `app`, `tempo`, `pessoas`, `esteira`, `areas-topo`, `camera`, `diretor`
+- `galpao/js/`: `app`, `tempo`, `pessoas`, `esteira`, `areas-topo`, `camera`, `diretor`, `fluidez`
 - `galpao/cenas/`: `motor`, `poses`, `replica`, `pedestres`, `stage`, `saida`, `parada`, `bancada`, `passeio`, `abertura`, `topo`
-- `testes/foto-galpao.js`, `testes/telas/galpao.js`, `testes/telas/galpao.test.js`
-- `equipe/PLANO-B.md`, `equipe/ESTADO-B.md`
+- `testes/foto-galpao.js`, `testes/telas/galpao.js`, `testes/telas/galpao.test.js`, `testes/telas/encaixe.js`, `testes/ritmo.test.js`
+- `equipe/PLANO-B.md`, `equipe/ESTADO-B.md`, `equipe/LEVAR-PARA-O-PAINEL.md`
 
 **Congelados** (ninguém muda; só bug, e avisando o dono): `coletor/`, `js/coletor/`, `css/coletor.css`, `teste/`, `servidor/Codigo.gs`, os arquivos soltos de `js/` (`api`, `config`, `dados`, `etiqueta`, `previsao`, `aparelho`, `teste`), `css/teste.css`, `css/fontes.css`, `planta/`, `lib/`, `fontes/`, `qr/`, `COMO-ATIVAR.md`, `.gitignore` e `.nojekyll`.
 
@@ -141,7 +146,8 @@ V3.vistas = {
   aproximar(passo),       // +1 aproxima, -1 afasta
   abertura(),             // Promise: o voo do drone, que termina na visão geral
   parar(),                // abertura: pula para o fim. Passeio: para e chama V3.ponte.filme(false). Voo comum: fica onde está
-  atual()                 // a vista de agora
+  atual(),                // a vista de agora
+  sair()                  // no painel: acaba o passeio ou o "por dentro", e a câmera volta ao ponto exato de onde saiu
 }
 // v = {tipo: 'geral' | 'planta' | 'dentro' | 'passeio'} | {tipo: 'lado' | 'xpt', lado: 'A'} | {tipo: 'rua', lado: 'B', rua: 3} | {tipo: 'pontos', pontos: [[x, z], …]}
 ```
@@ -169,8 +175,12 @@ V3.areaLivre()            // {x0, y0, x1, y1} em pixels: a parte da tela que o p
 // galpao/js/ponte.js
 V3.ponte.tocou(o)         // {tipo: 'gaiola', id} | {tipo: 'rua', lado, rua} | {tipo: 'xpt', lado} | {tipo: 'area', nome: 'big' | 'tint'} | {tipo: 'nada'}
 V3.ponte.tecla('Escape')  // o painel decide o que fechar
-V3.ponte.filme(on)        // o passeio começou ou terminou
+V3.ponte.filme(quem)      // quem tomou a tela inteira: true (modo standby), 'passeio' ou 'dentro'; false: acabou. As barras do painel somem enquanto dura
 V3.ponte.saiu()           // a pessoa mexeu na câmera
+V3.ponte.ocioso()         // só o mapa na tela, sem janela aberta: o modo standby pode começar
+V3.ponte.mostrar({lado, rua, rota, ids, escolhida, nomes, falta, contas, sobras, paradas})   // o que fica em foco e o que se lê (js/rotulos.js)
+V3.ponte.acender(o)       // o painel aponta uma rua ({lado, rua}), uma gaiola ({id}) ou nada (null)
+V3.rotulos.aberta(rua, g) // a rua está aberta no painel? É a regra de quando animar
 V3.ponte.estado({ini, agora, cages, ev})   // para os testes: o mesmo formato da planilha
 V3.ponte.retrato()                         // para os testes: o que está na tela, gaiola por gaiola
 // testes/telas/dia-exemplo.js: dias prontos para mandar pela ponte (começo, stage, expedição, tudo cheio)
@@ -251,11 +261,16 @@ No começo da sessão, cada uma revisa a última entrega da outra no que toca os
 | Fundação: os arquivos novos das duas frentes, os contratos no mínimo, o galpão dentro dos testes | A | `galpao/` |
 | Stage e saída com cenas de demonstração, o corpo e as mãos, as vistas da câmera, a ficha da rua ao lado (B1, B3, B5 e B6) | B | `galpao/`, botões Simular stage e Simular saída |
 | A ponte com o painel, o mapa de reserva e as gaiolas de verdade, cada uma no seu lugar (A1 e A2) | A | painel com `?mapa=4d` no fim do endereço |
+| A fluidez, o passeio, o modo standby e a volta da placa de vídeo | B | `galpao/` e o painel com `?mapa=4d` |
+| "Ver rotas no mapa", "Ver no mapa", a rua fora de uso, o destaque da rua, da gaiola e da rota (A3) | A | painel, nos dois mapas |
+| O diretor (B2): o bip de coletor ou celular vira animação na rua que está aberta | A e B | painel com `?mapa=4d` |
+| A ficha da rua, à direita, e o botão das vistas do 4D (A5) | A | painel |
 
 ## 12. Pendências de integração
 
-- **Diretor (B2) com os bips (A2):** até o diretor ficar pronto, `bipouSaida` devolve `false` e a gaiola some na hora.
-- **Vistas (B3) com o painel (A4):** as vistas estão prontas. Falta conferir a câmera dentro do painel, com o painel da direita abrindo e fechando.
+- **Abertura (B4)**, "recebimento para" (B7) e a parte de cima (B8): esboços, com `pronta: false`. A Frente A faz o que couber na sessão dela e registra no seu `ESTADO`.
+- **Veículos (A8) e áreas (A9):** esboços, com `pronta: false`.
+- **O padrão do painel** continua `2d` até o dono aprovar o 4D (`MAPA_PADRAO`, em `js/painel/mapa4d.js`).
 - **Guia do galpão (B9):** a parte 7 de `galpao/LEIA-ME.md` ainda diz que Área PS, quem abastece e recebimento ficam em `cenas/areas.js`. Ficam em `cenas/topo.js`.
 
 ## 13. Quando está pronto
