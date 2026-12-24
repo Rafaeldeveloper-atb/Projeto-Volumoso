@@ -5,7 +5,7 @@
 'use strict';
 const MAPA_PADRAO = '4d';
 const MAPA4D = window.MAPA4D = (() => {
-  const GALPAO = 'galpao/index.html?v=69dbddb8&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
+  const GALPAO = 'galpao/index.html?v=48a3f35a&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
   const PASSO = 500, PARADO = 4;                                       // olha se o galpão está vivo a cada PASSO ms; PARADO olhadas sem um quadro novo: travou
   const SEM_ANDAR = 15000, NO_MAXIMO = 45000;                          // a paciência com a carga: sem nenhum avanço, e no máximo
   const ERROS = 3, JANELA = 5000;                                      // três erros em 5 s: alguma coisa quebrou de vez
@@ -62,7 +62,7 @@ const MAPA4D = window.MAPA4D = (() => {
   /** O galpão sai e a planta de sempre entra. motivo: 'placa' (de vídeo) | 'página' | 'versão' | 'demora' | 'parou' | 'pesado' | 'erro' | 'montagem' ou o texto da tela dele. */
   function cair(motivo) {
     if (fase === 'fora') return;
-    const V = la(), abriu = vivo(), aVista = naTela(); fase = 'fora'; clearInterval(relogio); MAPA4D.motivo = motivo; document.body.classList.remove('m4d-vivo'); abrirVistas(false);
+    const V = la(), abriu = vivo(), aVista = naTela(); fase = 'fora'; clearInterval(relogio); MAPA4D.motivo = motivo; document.body.classList.remove('m4d-vivo', 'm4d-leve'); abrirVistas(false);
     if (V && V.ren && motivo !== 'placa') try { V.ren.forceContextLoss(); } catch (e) { /* a placa de vídeo já tinha soltado */ }
     quadro.remove(); quadro = null;
     MAPA4D.filme(false); if (aVista) { document.body.classList.remove('m4d'); usarPlanta(); toast(`O mapa 4D ${motivo === 'pesado' ? 'ficou pesado neste aparelho' : abriu ? 'parou' : 'não abriu neste aparelho'}. Mostrando o mapa simples.`); }

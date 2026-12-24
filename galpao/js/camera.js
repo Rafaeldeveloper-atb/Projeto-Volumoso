@@ -58,7 +58,7 @@ V3.modulo('vistas', V3 => {
     if (V.p) { const A = aspecto(), f = A >= 1.45 ? 1 : A >= 1 ? 1.14 : A >= 0.7 ? 1.3 : 1.5; return {p: V.p.map((q, i) => V.a[i] + (q - V.a[i]) * f), a: V.a, fov: V.fov}; }
     const s = V.lado === 'A' ? 1 : -1, r = V.tipo === 'rua' && V3.RUAS.find(r => r.lado === V.lado && r.n === V.rua);
     if (r) return comprida(envolver(lugares(r), 0.7), s);
-    if (V.tipo === 'xpt') { const h = V3.G.xpt[V.lado].head, x = V3.X((h[0] + h[2]) / 2), z = V3.Z((h[1] + h[3]) / 2); return comprida(envolver([...doXpt(V.lado), [x - 1, z], [x + 1, z]], 0.7), s); }      // com a placa dele, no chão: sem ela, a palavra ficava atrás dos botões do zoom
+    if (V.tipo === 'xpt') { const h = V3.G.xpt[V.lado].head; return comprida(envolver([...doXpt(V.lado), [V3.X((h[0] + h[2]) / 2), V3.Z((h[1] + h[3]) / 2)]], 0.7), s); }      // com a placa dele, no chão: sem ela, a palavra ficava atrás dos botões do zoom
     if (V.tipo === 'lado') return encaixar(envolver([...V3.RUAS.filter(r => r.lado === V.lado).flatMap(lugares), ...(V.xpt ? doXpt(V.lado) : [])], 0.8), 50 * RAD, s * 0.12, 32);
     if (V.tipo === 'ruas') return encaixar(envolver([...V3.RUAS.flatMap(lugares), ...(V.xpt ? ['B', 'A'].flatMap(doXpt) : [])], 0.6), (40 + 22 * M3.clamp((1.5 - aspecto()) / 0.9, 0, 1)) * RAD, 0, 10, 0.015);      // só as ruas e as sombras dos dois lados (e o XPT, se xpt: true), o maior possível
     if (V.tipo === 'pontos' && V.pontos.length) return encaixar(envolver(V.pontos, 1.6, 7), 50 * RAD, 0.12, 32);
