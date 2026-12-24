@@ -5,7 +5,7 @@
 'use strict';
 const MAPA_PADRAO = '2d';
 const MAPA4D = window.MAPA4D = (() => {
-  const GALPAO = 'galpao/index.html?v=c6175968&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
+  const GALPAO = 'galpao/index.html?v=283237fc&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
   const PASSO = 500, PARADO = 4;                                       // olha se o galpão está vivo a cada PASSO ms; PARADO olhadas sem um quadro novo: travou
   const SEM_ANDAR = 15000, NO_MAXIMO = 45000;                          // a paciência com a carga: sem nenhum avanço, e no máximo
   const ERROS = 3, JANELA = 5000;                                      // três erros em 5 s: alguma coisa quebrou de vez
@@ -47,7 +47,7 @@ const MAPA4D = window.MAPA4D = (() => {
     janelaAnda = false; requestAnimationFrame(() => { janelaAnda = true; }); if (parado >= PARADO) cair('parou');
   }
   function nascer() {
-    fase = 'vivo'; abriuUmaVez = true; nasceu = performance.now(); ultimo = -1; document.body.classList.add('m4d'); figurasProntas = false;
+    fase = 'vivo'; abriuUmaVez = true; nasceu = performance.now(); ultimo = -1; document.body.classList.add('m4d', 'm4d-vivo'); figurasProntas = false;
     if (!vigia) { vigia = new MutationObserver(() => { if (vivo()) cobrir(); }); vigia.observe(document.body, {subtree: true, attributes: true, attributeFilter: ['hidden']}); }
     mostrado = ''; aceso = 'null'; coberto = false; mostrar(); cobrir(); if (st.v !== 'home') ver();
     if (!abrindo()) carregarPlanta();                                  // a reserva fica pronta para entrar. Com o voo da abertura, só quando ele está acabando
@@ -55,7 +55,7 @@ const MAPA4D = window.MAPA4D = (() => {
   /** O galpão sai e a planta de sempre entra. motivo: 'placa' (de vídeo) | 'página' | 'versão' | 'demora' | 'parou' | 'erro' | 'montagem' ou o texto da tela dele. */
   function cair(motivo) {
     if (fase === 'fora') return;
-    const V = la(), abriu = vivo(), aVista = naTela(); fase = 'fora'; clearInterval(relogio); MAPA4D.motivo = motivo;
+    const V = la(), abriu = vivo(), aVista = naTela(); fase = 'fora'; clearInterval(relogio); MAPA4D.motivo = motivo; document.body.classList.remove('m4d-vivo'); abrirVistas(false);
     if (V && V.ren && motivo !== 'placa') try { V.ren.forceContextLoss(); } catch (e) { /* a placa de vídeo já tinha soltado */ }
     quadro.remove(); quadro = null;
     MAPA4D.filme(false); if (aVista) { document.body.classList.remove('m4d'); usarPlanta(); toast(abriu ? 'O mapa 4D parou. Mostrando o mapa simples.' : 'O mapa 4D não abriu neste aparelho. Mostrando o mapa simples.'); }
@@ -118,7 +118,7 @@ const MAPA4D = window.MAPA4D = (() => {
       const c = o.tipo === 'gaiola' && S.cages.find(c => c.id === o.id), lado = c ? c.side : o.lado;
       if (o.tipo === 'area') openCons(o.nome); else if (o.tipo === 'xpt') abrirDoMapa({v: 'xpt', side: lado});
       else if (st.v === 'home') { const r = c ? c.rua : o.rua; if (lado) go(!r ? {v: 'xpt', side: lado} : verRotas ? {v: 'rua', side: lado, r} : {v: 'side', side: lado}); }      // no início, tocar numa rua abre o lado; com as rotas à vista, a própria rua
-      else if (c) { selId = c.id; if (st.v === 'route' && c.r.includes(st.code)) renderPanel(); else abrirDoMapa({v: 'route', code: c.r[0]}); }
+      else if (c) abrirGaiola(c, abrirDoMapa);
       else if (o.tipo === 'rua') abrirDoMapa({v: 'rua', side: lado, r: o.rua});
     },
   };

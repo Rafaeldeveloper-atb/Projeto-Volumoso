@@ -34,6 +34,9 @@ function camera() {
 }
 const hashOf = () => !$('#tudo').hidden ? 'ver-tudo' : st.v === 'home' ? '' : st.v === 'falta' ? 'falta-expedir' : st.v === 'xpt' || (st.code && (routes().get(st.code) || {}).rua === 0) ? (curSide() === 'A' ? 'xpt-a' : 'xpt-b') : curSide() === 'A' ? 'lado-a' : 'lado-b';
 function syncHash() { const want = hashOf(); if (location.hash.slice(1) !== want) history.replaceState(null, '', want ? '#' + want : location.pathname + location.search); }
+/** O lugar da tela mudou sem ninguém tocar: o endereço e a câmera acompanham. */
+function irJunto() { syncHash(); requestAnimationFrame(() => requestAnimationFrame(camera)); }
+const ruaAberta = () => { const R = ehRota(st) && routes().get(st.code); return R ? R.side + R.rua : ''; };
 function go(ns) {
   if ((ns.v === 'route' || ns.v === 'som') && !routes().get(ns.code)) return;
   const antes = st, n = ++nav;
@@ -65,21 +68,38 @@ function abrirMapa() {
   const n = nav;
   aposCamera(() => { stage.classList.remove('intro'); if (n === nav && st.v === 'side') feixe([G.zone[st.side]], 12, gaiolasDoLado(st.side)); }, 2200);
 }
-/** Abre o que foi tocado no mapa. De dentro do "Ver no mapa", o Voltar traz de volta para ele; na tela estreita, o primeiro toque aproxima o lado. */
-function abrirDoMapa(ns) {
-  if (st.v !== 'falta') { go(ns); return; }
-  if (!st.side && estreita()) go({v: 'falta', side: ns.side || routes().get(ns.code).side, de: st.de}); else go(Object.assign(ns, {volta: st}));
+// O caminho de volta. Um lugar lembra de onde foi aberto (volta) quando veio de dentro do "Ver no mapa", ou quando é uma rota aberta numa rua: a
+// gaiola pode estar fora do lugar, e o Voltar tem de devolver à rua em que a pessoa estava.
+const mesmoLugar = (a, b) => a.v === b.v && a.side === b.side && a.r === b.r && a.code === b.code, ehRota = v => v.v === 'route' || v.v === 'som';
+const veioDaFalta = v => !!v && (v.v === 'falta' || veioDaFalta(v.volta));
+function caminho(ns) {
+  for (let v = st; v; v = v.volta) if (mesmoLugar(v, ns)) return v.volta;      // já passou por lá: continua com o caminho que tinha
+  if (!veioDaFalta(st) && !(ehRota(ns) && (st.volta || st.v === 'rua' || st.v === 'xpt'))) return undefined;
+  return st.v === ns.v ? st.volta : st;
+}
+/** O último lugar do caminho que ainda existe: uma rota, ou a sombra dela, pode ter acabado no meio. */
+const existe = v => { const R = !ehRota(v) || routes().get(v.code); return R && (v.v !== 'som' || R.som.length > 0); };
+const ondeVoltar = v => { while (v && !existe(v)) v = v.volta; return v; };
+function abrirLugar(ns) { go(Object.assign(ns, {volta: caminho(ns)})); }
+/** Abre o que foi tocado no mapa. Na tela estreita, o primeiro toque do "Ver no mapa" só aproxima o lado. */
+function abrirDoMapa(ns, lado = ns.side) { if (st.v === 'falta' && !st.side && estreita()) go({v: 'falta', side: lado, de: st.de}); else abrirLugar(ns); }
+/** Abre a rota com esta gaiola escolhida. A da sombra abre em "Ver sombra" quando a rota também tem gaiola na rua: a ficha da rota só mostra as da rua. */
+function abrirGaiola(c, abre = abrirLugar, code = st.code && c.r.includes(st.code) ? st.code : c.r[0]) {
+  const R = routes().get(code); if (!R) return; const ns = {v: c.area === 's' && R.inRua.length ? 'som' : 'route', code};
+  selId = c.id; if (mesmoLugar(st, ns)) renderPanel(); else abre(ns, c.side);
 }
 function back() {
-  if (st.v === 'falta') voltarDaFalta(); else if (st.volta) go(st.volta);
+  const v = ondeVoltar(st.volta); if (st.v === 'falta') voltarDaFalta(); else if (v) go(v);
   else if (st.v === 'som') go({v: 'route', code: st.code});
   else if (st.v === 'route') { const R = routes().get(st.code); go(!R ? {v: 'home'} : R.rua === 0 ? {v: 'xpt', side: R.side} : {v: 'rua', side: R.side, r: R.rua}); }
   else if (st.v === 'rua') go({v: 'side', side: st.side}); else go({v: 'home'});
 }
 function render() {
-  const R = (st.v === 'route' || st.v === 'som') && routes().get(st.code);
-  if ((st.v === 'route' || st.v === 'som') && !R) st = st.volta || {v: 'home'};
-  else if (st.v === 'som' && !R.som.length) st = {v: 'route', code: st.code};     // a última gaiola da sombra saiu: volta para a rota
+  if (!existe(st)) {                                            // o lugar aberto acabou: o mapa e o endereço vão junto com a ficha
+    const v = st.volta, code = st.code; if (st.v === 'som' && routes().get(code)) st = {v: 'route', code, volta: v && v.v === 'route' && v.code === code ? v.volta : v};      // a última da sombra saiu: fica a rota
+    else st = ondeVoltar(v) || {v: 'home'};                     // desfizeram o stage da rota: volta para onde ela foi aberta
+    irJunto();
+  }
   renderCrumbs(); renderPanel(); renderMap(); renderRotulos();
 }
 function renderCrumbs() {

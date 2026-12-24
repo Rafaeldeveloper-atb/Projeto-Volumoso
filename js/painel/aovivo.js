@@ -110,10 +110,10 @@ function recomecarDia(estado) {
 function aoMudar(d) {
   const antes = S ? S.seq : 0, novos = (d.ev || []).filter(e => e.seq > antes), primeira = !S || S.seq < 0;
   if (mudouDia(d)) { recomecarDia(d); return; }
-  aplicarEstado(d);
+  const rua = ruaAberta(); aplicarEstado(d);
   if (primeira) { render(); syncSprites('anim'); redesenharFolhas(); return; }      // o painel abriu sem rede: o dia chega inteiro, sem avisar bips antigos
   for (const e of novos) if (e.tipo === 'stage' && !e.desfeito && e.ids.length) mostrarNova(e.ids[0]);
-  render();
+  render(); if (rua && ruaAberta() && ruaAberta() !== rua && !novos.some(e => e.tipo === 'saida')) irJunto();      // a rota aberta foi parar em outra rua (desfizeram e stagearam de novo). Numa saída o mapa espera: é ali que a gaiola está andando
   const outros = novos.filter(e => e.dev !== PANEL_ID);
   const voos = outros.filter(e => e.tipo === 'stage' && e.prev && e.cage && e.cage.side);
   for (const e of voos) flyArc(slotOf(e.prev), slotOf(e.cage));
@@ -129,7 +129,7 @@ function aoMudar(d) {
   if (u) {
     const mais = outros.length > 1 ? ` (+${outros.length - 1})` : '', c = u.tipo === 'stage' && u.cage && u.cage.side ? u.cage : null;
     toast(`${u.msg}${u.detalhe && u.tipo !== 'stage' ? ' · ' + u.detalhe : ''} · ${quem(u)}${mais}`, c ? 'Ver' : u.tipo === 'chegada' || u.tipo === 'saida' ? 'Expedição' : '',
-      c ? () => { selId = c.id; go({v: 'route', code: c.r[0]}); } : () => abrirExped());
+      c ? () => abrirGaiola(S.cages.find(x => x.id === c.id) || c) : () => abrirExped());
   }
 }
 function prgHTML(R) {

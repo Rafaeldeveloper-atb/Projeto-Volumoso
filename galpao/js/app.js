@@ -132,7 +132,7 @@ function tela(V3) {
   let deOnde = null;
   { const ir = V3.vistas.ir, toma = v => v.tipo === 'passeio' || v.tipo === 'dentro';
     V3.vistas.ir = (v, o) => { if (toma(v)) deOnde = deOnde || (V3.cfg.painel ? V3.vistas.guardar() : null); else { deOnde = null; if (tomou) V3.ponte.filme(tomou = false); } if (v.tipo !== 'passeio') { if (V3.descansando()) { descanso.nova = v; return Promise.resolve(false); } if (passeio) parar(); } return ir(v, o); };
-    V3.vistas.sair = ms => { if (!passeio && !pe) return Promise.resolve(false); const g = deOnde; deOnde = null; parar(); sairDeDentro(); V3.ponte.filme(tomou = false); return g ? V3.vistas.voltar(g, ms || 900) : ir({tipo: 'geral'}, {ms}); }; }
+    V3.vistas.sair = ms => { if (!passeio && !pe) return Promise.resolve(false); const g = deOnde; deOnde = null; baixo = null; parar(); sairDeDentro(); V3.ponte.filme(tomou = false); return g ? V3.vistas.voltar(g, ms || 900) : ir({tipo: 'geral'}, {ms, preso: true}); }; }
   function passoPasseio(agora) {
     if (!passeio || V3.voando()) return; const t = Math.max(0, (agora - passeio.t) / 1000), [p, a] = naRota(t + 0.3 * (Math.exp(-t / 0.3) - 1)); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);      // sai parada e pega velocidade em menos de um segundo
   }
@@ -145,7 +145,7 @@ function tela(V3) {
   }
   const direcao = q => [Math.sin(q.yaw) * Math.cos(q.pitch), Math.sin(q.pitch), -Math.cos(q.yaw) * Math.cos(q.pitch)];
   V3.andandoPorDentro = () => !!pe; V3.sairDeDentro = sairDeDentro;
-  function sairDeDentro() { if (!pe) return; pe = null; ctl.enabled = true; vetor = [0, 0]; teclas.clear(); document.body.classList.remove('dentro'); }
+  function sairDeDentro() { if (!pe) return; pe = baixo = null; ctl.enabled = true; vetor = [0, 0]; teclas.clear(); document.body.classList.remove('dentro'); }
   const livre = (x, z) => {
     if (x < CASA.X0 + 1 || x > CASA.X1 - 1 || z < CASA.Z0 + 1 || z > CASA.Z1 - 0.4) return false;
     if (Math.abs(x - EX) < 1.35 && z > pz(185) && z < pz(1372)) return false;
@@ -180,10 +180,11 @@ function tela(V3) {
     for (const p of V3.picaveis) for (const h of ray.intersectObjects(p.objetos, false)) { if (m && h.distance >= m.d) break; const o = p.resolver(h); if (o) { m = {o, d: h.distance}; break; } }
     return m ? m.o : null;
   }
-  cv.addEventListener('pointerdown', e => { if (V3.descansando()) { baixo = null; return; } baixo = {x: e.clientX, y: e.clientY, ux: e.clientX, uy: e.clientY, id: e.pointerId}; if (pe) { if (!V3.voando()) cv.setPointerCapture(e.pointerId); return; } if (V3.cfg.painel || comCena()) return; parar(); V3.mexeram(); marcarVista(null); });      // no painel e durante uma cena, só um arrasto pega a câmera
+  addEventListener('pointerdown', e => { if (e.target === cv && (V3.descansando() || V3.firme())) { baixo = null; e.stopPropagation(); } }, true);      // o toque que acorda o standby, ou que cai enquanto a câmera volta para o lugar, não chega ao mapa: não abre nem arrasta nada
+  cv.addEventListener('pointerdown', e => { baixo = {x: e.clientX, y: e.clientY, ux: e.clientX, uy: e.clientY, id: e.pointerId, pinca: !!baixo}; if (pe) { if (!V3.voando()) cv.setPointerCapture(e.pointerId); return; } if (V3.cfg.painel || comCena()) return; parar(); V3.mexeram(); marcarVista(null); });      // no painel e durante uma cena, só um arrasto pega a câmera
   cv.addEventListener('pointermove', e => { if (pe && baixo && e.pointerId === baixo.id) { pe.yaw -= (e.clientX - baixo.ux) * 0.0042; pe.pitch = M3.clamp(pe.pitch + (e.clientY - baixo.uy) * 0.0036, -1.1, 1.1); baixo.ux = e.clientX; baixo.uy = e.clientY; } else if ((V3.cfg.painel || comCena()) && baixo && !baixo.mexeu && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) >= 7) { baixo.mexeu = true; parar(); V3.mexeram(); } if (e.pointerType === 'mouse') { porTela(e); mouseMudou = true; } });
   cv.addEventListener('pointerup', e => {
-    if (baixo && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) < 7 && (V3.cfg.painel || pe || !comCena())) {      // durante uma cena, um toque no galpão não abre ficha nenhuma
+    if (baixo && !baixo.mexeu && !baixo.pinca && e.pointerId === baixo.id && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) < 7 && (V3.cfg.painel || pe || !comCena())) {      // durante uma cena, um toque no galpão não abre ficha nenhuma
       if (tomou === 'passeio') { baixo = null; V3.vistas.sair(); return; }      // no painel, um toque no meio do passeio sai dele
       porTela(e); const o = alvo(); if (V3.cfg.painel && !pe) V3.ponte.tocou(o || {tipo: 'nada'}); else if (!o || (pe && (!o.rota || V3.cfg.painel))) { fecharInfo(); if (pe && ray.ray.intersectPlane(chao, pt) && Math.hypot(pt.x - pe.x, pt.z - pe.z) < 60) pe.ir = [pt.x, pt.z]; } else if (o.rota) mostrarGaiola(o); else if (o.gaiolas) mostrarRua(o);
     }
@@ -191,7 +192,7 @@ function tela(V3) {
   });
   cv.addEventListener('pointercancel', () => { baixo = null; });
   if (V3.cfg.painel) cv.addEventListener('pointerleave', () => { mouseMudou = false; V3.rotulos.sobre(null); });
-  cv.addEventListener('wheel', () => { if (V3.descansando() || pe || (V3.cfg.painel && !passeio)) return; parar(); V3.mexeram(); marcarVista(null); }, {passive: true});
+  cv.addEventListener('wheel', () => { if (V3.descansando() || V3.firme() || pe || (V3.cfg.painel && !passeio)) return; parar(); V3.mexeram(); marcarVista(null); }, {passive: true});
 
   // ===================== quadro a quadro =====================
   let ult = 0;
@@ -221,7 +222,7 @@ function tela(V3) {
       const b = botoes.find(b => b.getAttribute('aria-pressed') === 'true'); descanso = {camera: V3.vistas.guardar(), botao: b ? b.dataset.v : null}; document.body.classList.add('filme'); V3.ponte.filme(true); comecarPasseio(); return;
     }
     if (parado > 1500 && soMapa) { if (!passeio && !V3.cenas.tocando('passeio')) comecarPasseio(); return; }      // acabou uma volta: começa outra
-    const {camera, botao, nova} = descanso; descanso = null; baixo = null; parar(); document.body.classList.remove('filme'); V3.ponte.filme(false); marcarVista(botao); ctl.enabled = false; (nova ? V3.vistas.ir(nova, {ms: VOLTA_EM}) : V3.vistas.voltar(camera, VOLTA_EM)).then(() => { ctl.enabled = !pe; });
+    const {camera, botao, nova} = descanso; descanso = null; baixo = null; parar(); document.body.classList.remove('filme'); V3.ponte.filme(false); marcarVista(botao); ctl.enabled = false; (nova ? V3.vistas.ir(nova, {ms: VOLTA_EM, preso: true}) : V3.vistas.voltar(camera, VOLTA_EM)).then(() => { ctl.enabled = !pe; });
   }, true);
 
   // ===================== no painel: o passeio e o "por dentro" tomam a tela =====================

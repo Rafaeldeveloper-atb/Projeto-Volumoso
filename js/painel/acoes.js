@@ -131,8 +131,8 @@ async function saidaAoVivo(cs, code) {
   const pend = gravar(ids.map(id => ['saida', {raw: code, id}]), prever);
   av.pend = pend;
   const R = routes().get(code);
-  if (!R || !R.N) st = st.volta || {v: 'rua', side: c0.side, r: c0.rua};          // quem veio do "Ver no mapa" volta para ele
-  render(); syncHash(); requestAnimationFrame(() => requestAnimationFrame(camera));
+  if (!R || !R.N) { let v = st.volta; while (v && v.code === code) v = v.volta; st = ondeVoltar(v) || (c0.rua ? {v: 'rua', side: c0.side, r: c0.rua} : {v: 'xpt', side: c0.side}); }      // saiu a última da rota: volta para onde ela foi aberta
+  render(); irJunto();
   syncSprites('anim'); for (const c of cs) ring(slotOf(c));
   redesenharFolhas();
   if (cs.length > 1) toast(av.msg, 'Expedição', () => abrirExped()); else av.mostrar();

@@ -9,10 +9,10 @@ const AVISO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 // continua de onde estava.
 const PULO = [[.7, 0], [1.22, 5, .25], [1, 4, .45], [1, 4, .85], [1, 0]].map(([k, luz, offset]) => Object.assign({boxShadow: `0 0 0 ${luz}px ${luz ? '#FFD200' : 'rgba(255,210,0,0)'}`, zIndex: 2}, RM ? {} : {transform: `scale(${k})`}, offset ? {offset} : {})), LUZ = 2200;
 const acesos = new Map(), quadradinhos = () => [...panel.querySelectorAll('.tl[data-p]')];      // acesos: lugar → quando mudou
-function acenderMudancas(antes) {
+function acenderMudancas(antes) {                                      // antes: o que havia em cada lugar. Lugar que nem estava na ficha (a ilhota vazia) era lugar vazio
   const agora = performance.now();
   for (const e of quadradinhos()) {
-    const k = e.dataset.p; if (antes.has(k) && antes.get(k) !== e.dataset.s) acesos.set(k, agora);
+    const k = e.dataset.p; if (antes && (antes.get(k) || '') !== e.dataset.s) acesos.set(k, agora);
     const t = acesos.get(k); if (t === undefined) continue; if (agora - t > LUZ) { acesos.delete(k); continue; }
     if (e.animate) e.animate(PULO, {duration: LUZ, easing: 'ease-out'}).currentTime = agora - t;
   }
@@ -21,8 +21,10 @@ function acenderMudancas(antes) {
 function setPanel(html) {
   const on = !!html; document.body.classList.toggle('pon', on);
   if (on) {
-    const k = JSON.stringify([st.v, st.side, st.r, st.code]), aberto = panel.classList.contains('on'), mesmo = k === painelDe && aberto, y = panel.scrollTop, alto = panel.offsetHeight, antes = new Map(painelDia === S.dia ? quadradinhos().map(e => [e.dataset.p, e.dataset.s]) : []);      // o dia que acabou de carregar não é novidade
+    const k = JSON.stringify([st.v, st.side, st.r, st.code]), aberto = panel.classList.contains('on'), mesmo = k === painelDe && aberto, y = panel.scrollTop, alto = panel.offsetHeight, antes = painelDia === S.dia ? new Map(quadradinhos().map(e => [e.dataset.p, e.dataset.s])) : null;      // o dia que acabou de carregar não é novidade
+    const foco = mesmo && panel.contains(document.activeElement) && [...document.activeElement.attributes].find(a => /^data-(p|r|x|id|act|uso|mais|stage|rotas)$/.test(a.name));
     panel.innerHTML = `<div class="pc${mesmo ? ' quieto' : ''}">${html}</div>`;
+    if (foco) { const b = panel.querySelector(`[${foco.name}="${foco.value}"]`); if (b) b.focus({preventScroll: true}); }      // quem anda pelo teclado não perde o lugar a cada bip
     if (mesmo) { panel.scrollTop = y; for (const b of panel.querySelectorAll('[data-n]')) b.textContent = b.dataset.n; acenderMudancas(antes); }
     else { panel.scrollTop = 0; acesos.clear(); countUp(panel); }
     if (aberto && !RM && panel.animate && panel.offsetHeight !== alto) {      // o cartão cresce ou encolhe até a altura nova
@@ -160,12 +162,11 @@ panel.addEventListener('click', e => {
   if (e.target.closest('[data-uso]')) { trocarUso(st.side, st.r); return; }
   if (maisDe) abrirMais(false);
   if (e.target.closest('[data-add],[data-stage]')) { if (st.v === 'xpt') openCons('xpt'); else openStage({side: st.side, rua: st.r}); return; }
-  const tl = e.target.closest('.tl[data-code]'); if (tl) { const c = cageByKey(tl.dataset.k, tl.dataset.code); selId = c ? c.id : 0; go({v: 'route', code: tl.dataset.code}); return; }
-  const ck = e.target.closest('.ck'); if (ck) { selId = +ck.dataset.id; const c = S.cages.find(x => x.id === selId), R = routes().get(st.code);
-    if (c.area === 's' && st.v === 'route' && R.inRua.length) go({v: 'som', code: st.code}); else if (c.area !== 's' && st.v === 'som') go({v: 'route', code: st.code}); else { renderPanel(); peekCage(c); } return; }
+  const tl = e.target.closest('.tl[data-code]'); if (tl) { const c = !tl.classList.contains('foi') && cageByKey(tl.dataset.k, tl.dataset.code); if (c) abrirGaiola(c); else { selId = 0; abrirLugar({v: 'route', code: tl.dataset.code}); } return; }
+  const ck = e.target.closest('.ck'); if (ck) { const c = S.cages.find(x => x.id === +ck.dataset.id), antes = st; abrirGaiola(c); if (st === antes) peekCage(c); return; }
   const a = e.target.closest('[data-act]'); if (!a || e.detail > 1) return;      // duplo clique: o segundo cairia na próxima gaiola
-  if (a.dataset.act === 'som') go({v: 'som', code: st.code});
-  if (a.dataset.act === 'rota') go({v: 'route', code: st.code});
+  if (a.dataset.act === 'som') abrirLugar({v: 'som', code: st.code});
+  if (a.dataset.act === 'rota') abrirLugar({v: 'route', code: st.code});
   if (a.dataset.act === 'baixa') { const c = S.cages.find(x => x.id === selId); if (c) saidaAoVivo([c], st.code); }
   if (a.dataset.act === 'todas') { const R = routes().get(st.code); if (R && R.N) saidaAoVivo(R.arm.slice(), st.code); }
 });

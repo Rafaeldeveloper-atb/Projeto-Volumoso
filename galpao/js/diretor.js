@@ -7,7 +7,7 @@
 //   Stage       ela faz o gesto do bip, e a gaiola que entrou acende.
 //   Saída       ela bipa a gaiola e o QR atrás da prancheta. Aí outra pessoa aparece junto da gaiola e a leva do lugar dela até a expedição.
 // Muitos bips juntos: ela faz os primeiros gestos, e as outras gaiolas só acendem. Com V3.saida.maximo gaiolas andando, a que sai some do
-// lugar na hora. Quem pede pouco movimento no aparelho vê a pessoa parada e as gaiolas já no lugar certo.
+// lugar na hora, e quem bipou só faz o gesto. Quem pede pouco movimento no aparelho vê a pessoa parada e as gaiolas já no lugar certo.
 'use strict';
 V3.modulo('diretor', V3 => {
   const GA = V3.gaiolas, SORTE = 1 / 12, FOLGA = 180000, FILA = 3, PACIENCIA = 2800, FECHADA = 12000, OCIOSA = 900000;      // em ms. FILA: quantos gestos a pessoa deve, no máximo; PACIENCIA: quanto a gaiola espera pelo gesto antes de sair assim mesmo; FECHADA e OCIOSA: quanto a pessoa fica sem bipar, com a rua fechada e aberta
@@ -33,7 +33,7 @@ V3.modulo('diretor', V3 => {
       const b = fila.shift();
       if (!b) { if (V3.calmo) await c.quando(chamou); else await a.gesto('espera', {rua: f.alvo, ate: chamou}); continue; }
       const g = b.g, onde = {get x() { return g.x; }, y: b.saiu ? 2 : 1.6, get z() { return g.z; }}; V3.fluidez.acordar(b.saiu ? 4.4 : 1.8);
-      if (!b.saiu || !fila.length) await a.gesto('bipar', {alvo: f.alvo, anel: naTela(g) && g}); else if (naTela(g)) GA.onda(g.x, g.z);      // com mais gente esperando, a saída vai direto para a prancheta
+      if (!b.saiu || !fila.length) await a.gesto('bipar', {alvo: f.alvo, anel: (naTela(g) || g.i < 0) && g}); else if (naTela(g)) GA.onda(g.x, g.z);      // com mais gente esperando, a saída vai direto para a prancheta
       if (b.saiu) await a.gesto('bipar-prancheta', {aoBip: () => levar(b)});
       if (chamou() || !naTela(g)) continue;                            // sem outro bip, acompanha com o olhar a gaiola que entrou, ou a que está indo embora
       a.mira(onde, 0.3); await c.espera(b.saiu ? 7 : 0.5, () => chamou() || !naTela(g) || Math.hypot(g.x - a.x, g.z - a.z) > 16); a.mira(null, 0.4);
@@ -52,7 +52,8 @@ V3.modulo('diretor', V3 => {
     bipouStage(g) { if (vale(g)) chamar(g, {g}); },
     /** Um bip de saída: g já saiu das contas. true: a gaiola é daqui, que a apaga no fim; false: quem chamou apaga na hora. */
     bipouSaida(g) {
-      if (V3.saida.indo().length + esperando.length >= V3.saida.maximo || !vale(g)) return false; if (V3.calmo) { posto(g.rua); return false; }
+      const cheio = V3.saida.indo().length + esperando.length >= V3.saida.maximo; if ((cheio && !aberta(g.rua, g)) || !vale(g)) return false; if (V3.calmo) { posto(g.rua); return false; }
+      if (cheio) { chamar(g, {g, saiu: true}); return false; }         // gaiolas demais andando: esta some do lugar, mas quem bipou aparece e faz o gesto
       const s = {g, saiu: true, ate: V3.agora() + PACIENCIA}; esperando.push(s); chamar(g, s); return true;
     },
     /** O bip foi desfeito: some o gesto que faltava e a gaiola que estava saindo. */
@@ -69,6 +70,6 @@ V3.modulo('diretor', V3 => {
   V3.animar((dt, t, agora) => {
     if (esperando.length && agora > esperando[0].ate) levar(esperando[0]);      // a pessoa está ocupada com outro bip: a gaiola não fica esperando
     if (agora - olhou < 500) return; olhou = agora;
-    for (const q of postos.values()) { if (aberta(q.rua)) q.vista = agora; if (agora - Math.max(q.bip, q.vista) > FECHADA || agora - q.bip > OCIOSA) q.sai = true; }      // o gestor saiu dali, ou ninguém bipa há muito tempo: a pessoa vai embora
+    for (const q of postos.values()) { if (V3.rotulos.aberta(q.rua)) q.vista = agora; if (agora - Math.max(q.bip, q.vista) > FECHADA || agora - q.bip > OCIOSA) q.sai = true; }      // o gestor saiu dali, ou ninguém bipa há muito tempo: a pessoa vai embora
   });
 }, 74);

@@ -43,6 +43,8 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
     else if (l.g) { GA.apagar(l.g); l.g = null; }
     l.c = c; vestir(l);
   }
+  /** A gaiola da sombra que passou do desenho, para o diretor: não tem figura, mas quem bipou aparece, e o último lugar da sombra acende. */
+  const semFigura = (l, c) => Object.assign({i: -1, id: c.id, rota: c.rota, rotas: c.r, rua: l.rua, area: l.area, k: l.k}, GA.lugar(l.rua, l.area, l.k));
   let comCenario = true;
   /** Com o cenário fora, a gaiola sem rota não aparece; o lugar dela continua guardado. */
   function vestir(l) { const s = comCenario || l.c ? 1 : 0; if (l.g && l.g.s !== s) { l.g.s = s; GA.desenhar(l.g); V3.sombra(); } }
@@ -79,11 +81,12 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
     if (outroDia) { parar(true); proteger('vistas.parar', () => V3.vistas.parar()); }
     const noStage = new Map(), sairam = new Set(), porId = new Map();
     for (const c of e.cages) { const k = chave(c); porId.set(c.id, c); if (c.st !== 'arm') { sairam.add(k); continue; } const o = noStage.get(k); if (!o || c.seq >= o.seq) noStage.set(k, c); }
+    for (const s of saindo.slice()) { const c = porId.get(s.g.id); if (!c || c.st === 'arm') diretor('desfez', s.g.id); }      // desfizeram a saída, mesmo que o aviso chegue tarde: uma gaiola nunca está em dois lugares
     const bips = primeira ? [] : e.ev.filter(v => v.seq > visto && !v.desfeito && v.t > desde && e.agora - v.t < RECENTE), daMao = v => v.origem !== 'painel';      // daMao: de coletor ou celular
     for (const v of bips) for (const id of v.ids) { if (v.tipo === 'desfazer') diretor('desfez', id); else if (daMao(v) && (v.tipo === 'saida' || v.tipo === 'chegada')) sair(porId.get(id), v.dev); }
     for (const c of noStage.values()) lugarDe(c);
     for (const [k, l] of lugares) { arrumar(l, noStage.get(k) || null, sairam.has(k)); if (!l.desenhado && !l.c) lugares.delete(k); }
-    for (const v of bips) if (v.tipo === 'stage') for (const id of v.ids) { const c = porId.get(id), l = c && lugares.get(chave(c)); if (!l || !l.g || l.c !== c) continue; l.g.novo = V3.agora(); if (daMao(v)) diretor('bipouStage', l.g, {dev: v.dev}); }      // novo: a rota dela aparece por uns segundos (js/rotulos.js)
+    for (const v of bips) if (v.tipo === 'stage') for (const id of v.ids) { const c = porId.get(id), l = c && lugares.get(chave(c)); if (!l || l.c !== c) continue; if (l.g) l.g.novo = V3.agora(); if (daMao(v)) diretor('bipouStage', l.g || semFigura(l, c), {dev: v.dev}); }      // novo: a rota dela aparece por uns segundos (js/rotulos.js)
     visto = e.ev.reduce((m, v) => Math.max(m, v.seq), primeira ? 0 : visto); antes = e; conhecidas = porId; if (primeira) assistir();
     for (const f of ouvintes) proteger('aoMudar', f);
   }

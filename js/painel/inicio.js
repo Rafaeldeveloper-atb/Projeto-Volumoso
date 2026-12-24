@@ -13,8 +13,11 @@ function escapar() {
   else if (!$('#tudo').hidden) closeTudo(); else if (!vst.hidden) abrirVistas(false); else if (maisDe) abrirMais(false); else if (document.activeElement !== q && st.v !== 'home') back();
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') escapar(); });
-let rz = 0, booted = false;
-new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { layout(); if (booted && !MAPA4D.naTela()) camera(); }); }).observe(map);
+let rz = 0, booted = false, eraEstreita = estreita();
+new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => {
+  layout(); if (estreita() !== eraEstreita) { eraEstreita = !eraEstreita; if (booted) render(); }      // girou o tablet: a ficha do lado aparece ou dá lugar ao mapa
+  if (booted && !MAPA4D.naTela()) camera();
+}); }).observe(map);
 async function fetchAll(urls, onp) {
   const got = urls.map(() => 0), tot = urls.map(() => 0);
   return Promise.all(urls.map(async (u, i) => {

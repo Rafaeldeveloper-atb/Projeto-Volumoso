@@ -78,4 +78,4 @@ function rotular() {
   if (rotDe === hl + hg) return; const vazio = !(hl + hg), por = () => { rotSai = 0; rot.classList.remove('sai'); luz.innerHTML = hl; gs.innerHTML = hg; }; clearTimeout(rotSai); rot.classList.toggle('quieto', !!rotDe && !vazio); rotDe = hl + hg;      // quieto: um bip muda uma faixa e as outras não entram de novo
   if (vazio && !RM) { rot.classList.add('sai'); rotSai = setTimeout(por, 190); } else por();
 }
-rot.addEventListener('click', e => { const g = e.target.closest('.gl'); if (g) { go({v: 'rua', side: g.dataset.lado, r: +g.dataset.r}); return; } const b = e.target.closest('.gr'), c = b && S.cages.find(c => c.id === +b.dataset.id); if (c) { selId = c.id; abrirDoMapa({v: 'route', code: c.r[0]}); } });
+rot.addEventListener('click', e => { const g = e.target.closest('.gl'); if (g) { go({v: 'rua', side: g.dataset.lado, r: +g.dataset.r}); return; } const b = e.target.closest('.gr'), c = b && S.cages.find(c => c.id === +b.dataset.id); if (c) abrirGaiola(c, abrirDoMapa); });

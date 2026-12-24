@@ -26,6 +26,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .m4d .stage{display:none}
 .m4d :is(.bar,.zoom,.search,#falta){transition:opacity .35s,visibility .35s}
 .m4d .panel{transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .35s,visibility .35s}
+.m4d:not(.m4d-vivo) .zoom{opacity:0;visibility:hidden;pointer-events:none}   /* o galpão ainda está abrindo: o zoom e as vistas esperam por ele */
 .m4d-filme :is(.bar,.zoom,.panel,.search,#falta,#toast){opacity:0;visibility:hidden;pointer-events:none}
 /* na abertura do 4D as barras esperam: a entrada delas começa quando a câmera está chegando */
 .m4d-abre :is(.bar,.zoom,.search,#falta){opacity:0;visibility:hidden;pointer-events:none;animation:none;transition:none}
@@ -139,7 +140,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .zoom button{width:46px;height:46px;border-radius:12px;border:0;background:var(--paper);color:var(--ink);font:800 24px/1 var(--cond);box-shadow:0 4px 14px rgba(5,7,30,.3)}
 /* as vistas do 4D (js/painel/vistas.js) */
 #zVer{display:none}
-.m4d #zVer{display:grid;place-items:center}
+.m4d-vivo #zVer{display:grid;place-items:center}
 #zVer svg{width:25px;height:25px}
 #zVer[aria-expanded=true]{background:var(--navy);color:#fff}
 .vst{position:absolute;left:calc(100% + 10px);bottom:0;width:204px;padding:6px;border-radius:14px;background:var(--paper);box-shadow:0 16px 40px rgba(5,7,30,.45);animation:fadein .15s both}
@@ -160,8 +161,8 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 .ready .zoom{animation:fadein .6s .5s backwards}
 @media(max-width:899px){.zoom{top:84px;transform:none}}
 @keyframes fadein{from{opacity:0}}
-.panel{position:fixed;z-index:8;right:16px;top:86px;bottom:16px;width:400px;background:var(--paper);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.45);overflow:auto;overscroll-behavior:contain;transform:translateX(calc(100% + 40px));transition:transform .55s cubic-bezier(.2,.8,.2,1)}
-.panel.on{transform:none}
+.panel{position:fixed;z-index:8;right:16px;top:86px;bottom:16px;width:400px;background:var(--paper);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.45);overflow:auto;overscroll-behavior:contain;transform:translateX(calc(100% + 40px));visibility:hidden;transition:transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s .55s}   /* fechada, some de vez: o teclado não chega a botão que ninguém vê */
+.panel.on{transform:none;visibility:visible;transition:transform .55s cubic-bezier(.2,.8,.2,1)}
 /* no computador, um cartão da altura do que mostra: o resto do mapa fica à vista */
 @media(min-width:900px){.panel{bottom:auto;max-height:calc(100% - 102px)}}
 .panel.cresce{overflow:hidden}
@@ -409,8 +410,9 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 #toast{position:fixed;z-index:60;left:0;right:0;bottom:92px;width:max-content;margin:0 auto;transform:translateY(30px);opacity:0;background:var(--yel);color:var(--blk);font:700 17px/1.3 Barlow,sans-serif;padding:12px 14px 12px 18px;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.4);transition:transform .35s cubic-bezier(.2,.9,.3,1.3),opacity .25s;pointer-events:none;max-width:calc(100% - 32px);display:flex;align-items:center;gap:14px}
 #toast.on{transform:none;opacity:1}
+#toast.on button{visibility:inherit;pointer-events:auto;transition:none}
 #toast.err{background:var(--err);color:#fff}
-#toast button{pointer-events:auto;flex:none;border:0;border-radius:9px;background:var(--blk);color:#fff;font:800 17px/1 var(--cond);height:44px;padding:0 14px}
+#toast button{visibility:hidden;transition:visibility 0s .25s;flex:none;border:0;border-radius:9px;background:var(--blk);color:#fff;font:800 17px/1 var(--cond);height:44px;padding:0 14px}
 @media(max-width:899px){body.pon #toast{bottom:calc(min(56vh,520px) + 12px)}}
 @media(min-width:900px){body.pon #toast{right:432px;max-width:calc(100% - 464px)}}
 /* com uma janela aberta por cima da rota, o aviso fica no rodapé, no centro: não tapa o título nem o X dela */
@@ -539,6 +541,7 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 #falta div button[aria-pressed=true] b{background:var(--yel);color:var(--blk)}
 #falta .xb{width:44px;height:44px;border-radius:9px}
 @media(max-width:899px){#falta{left:12px;right:12px;transform:none;flex-wrap:wrap;padding:8px;justify-content:space-between}@keyframes crfa{from{opacity:0;transform:translateY(-14px)}}#falta p{order:0;margin-left:6px}#falta .xb{order:1}#falta div{order:2;flex:1 0 100%}#falta div button{flex:1;justify-content:center}.faltando .zoom{top:206px}}
+@media(max-width:380px){#falta p{font-size:min(17px,4.6vw);gap:5px;margin-right:2px}#falta p b{font-size:min(20px,5.4vw);padding:3px 7px 4px}#falta div button{padding:0 8px}}   /* tela bem estreita: a conta e o × na mesma linha */
 .shd .csv.nm{background:var(--yel);color:var(--blk);font-weight:800}
 .shd .csv.nm:hover{background:#FFEE57;color:var(--blk)}
 /* na planta: as faixas de vidro, na medida das gaiolas (--u e --inv: ver camera.js); com a gaiola pequena demais na tela, um rótulo por rua (.junto) */

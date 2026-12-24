@@ -3,7 +3,7 @@
 //   node telas/diretor.test.js
 'use strict';
 const {abrirGalpao} = require('./galpao');
-const {comeco, stagear, sair, desfazer} = require('./dia-exemplo');
+const {comeco, stagear, sair, desfazer, G} = require('./dia-exemplo');
 let ok = 0, falhas = 0;
 const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, (JSON.stringify(got) || '').slice(0, 500)); } };
 
@@ -39,6 +39,8 @@ async function preparar(g, calmo) {
   await anda(60, 0.25); v = await olha('B', 5); chk('ela não some enquanto a rua está aberta', v.frente === 1, v);
   await abre('B', 3); await anda(13, 0.1); v = await olha('B', 5); chk('o gestor abriu outra rua: a de antes esvazia', !v.naRua.length, v);
 
+  entra('B', 3, 's', G.B[2].sslots.length, 'VS1'); await mandar(); await anda(0.6); v = await olha('B', 3); chk('stage na sombra, além do desenho: quem bipou aparece do mesmo jeito', v.frente === 1 && !v.erros.length, v); await anda(4);
+
   // ---------- a rua aberta: saída ----------
   const p0 = await lugar(B3[2]); sair(d, B3[2]); await mandar(); await anda(0.6); v = await olha('B', 3); let onde = await lugar(B3[2]); chk('saída: uma pessoa em frente à rua, e a gaiola ainda no lugar exato dela', v.frente === 1 && v.andando === 1 && onde && onde.x === p0.x && onde.z === p0.z && onde.solta, {v, onde, p0});
   await anda(3); v = await olha('B', 3); chk('outra pessoa vem até a gaiola, e quem bipou fica', v.frente === 1 && v.indo === 1 && v.junto === 1 && v.gente === 2, v); await anda(3); v = await olha('B', 3); chk('em cima dela, só a rota', v.rotulos.filter(t => t.startsWith('cam ')).join() === 'cam VS3', v.rotulos);
@@ -48,14 +50,18 @@ async function preparar(g, calmo) {
   sair(d, B3[4]); await mandar(); await anda(0.3); desfazer(d, B3[4]); await mandar(); await anda(0.2); v = await olha('B', 3); onde = await lugar(B3[4]); chk('desfeito antes de alguém pegar: a gaiola continua no lugar, com a rota', !v.andando && !v.soltas && onde && !onde.solta && onde.rota === 'VS5', {v, onde});
   sair(d, B3[4]); await mandar(); await anda(6); chk('saindo de novo', (await olha('B', 3)).indo === 1); desfazer(d, B3[4]); await mandar(); await anda(0.2); v = await olha('B', 3); onde = await lugar(B3[4]); chk('desfeito no meio do caminho: ela some dali e volta ao lugar', !v.andando && !v.soltas && onde && !onde.solta && v.frente === 1, {v, onde}); await anda(2); chk('e as vizinhas que se afastaram voltam', !(await olha('B', 3)).tortas);
 
+  sair(d, B3[4]); await mandar(); await anda(6); const ia = (await olha('B', 3)).indo; desfazer(d, B3[4]); d.agora += 60000; await mandar(); await anda(0.2); v = await olha('B', 3); onde = await lugar(B3[4]); chk('o aviso de desfeito chegou com um minuto de atraso: a gaiola não fica em dois lugares', ia === 1 && !v.andando && !v.soltas && onde && !onde.solta, {ia, v, onde}); await anda(2);
+
   // ---------- muita coisa ao mesmo tempo ----------
   const max = await pg.evaluate(() => V3.saida.maximo); for (const c of B3.slice(5, 17)) sair(d, c); await mandar(); v = await olha('B', 3); chk('doze saídas juntas: só anda o combinado, e as outras somem do lugar na hora', v.andando === max && v.soltas === max, {v, max});
   await anda(4); v = await olha('B', 3); chk('e continua uma pessoa só em frente à rua', v.frente === 1 && v.naRua.length === 1, v);
+  await abre('A', 2); sair(d, A2[0]); await mandar(); await anda(1); v = await olha('A', 2); chk('com o galpão no limite, a saída da rua aberta ainda mostra quem bipou, e a gaiola some do lugar', v.frente === 1 && v.andando === max && !(await lugar(A2[0])), v); await abre('B', 3);
   let seg = 4; for (; seg < 236 && (v = await olha('B', 3)).andando; seg += 6) await anda(6, 0.06); chk('todas chegam ao fim antes do limite de 4 minutos', !v.andando && !v.soltas && !v.tortas && v.gente === 1, {v, seg});
 
   // ---------- a rota aberta, o XPT, a janela por cima e o passeio ----------
   await abre('B', 3, {rota: 'VS1', ids: [B3[0].id]}); sair(d, B3[1]); await mandar(); await anda(0.3); v = await olha('B', 3); chk('com uma rota aberta, a saída de outra rota não anima', !v.andando, v); sair(d, B3[0]); await mandar(); await anda(4); v = await olha('B', 3); chk('a da rota aberta anima', v.indo === 1 && v.frente === 1, v);
   await pg.evaluate(() => V3.ponte.cobrir(true)); await anda(0.2); v = await olha('B', 3); chk('uma janela por cima: nenhuma gaiola fica no meio do caminho', !v.andando && !v.soltas, v); await pg.evaluate(() => V3.ponte.cobrir(false)); await anda(0.2); v = await olha('B', 3); chk('fechou a janela: a pessoa está no lugar dela', v.frente === 1 && v.gente === 1, v);
+  await pg.evaluate(() => { V3.vistas.ir({tipo: 'passeio'}); }); await anda(20, 0.1); await pg.evaluate(() => { V3.vistas.sair(); }); await anda(1.5); v = await olha('B', 3); chk('depois do passeio, quem bipou continua em frente à rua, que não foi fechada', v.frente === 1 && await pg.evaluate(() => V3.vistas.atual().tipo) === 'rua', v);
   await abre('B', 0); await anda(13, 0.1); sair(d, X[0]); await mandar(); await anda(1); v = await olha('B', 0); chk('no XPT aberto, quem bipou aparece', v.frente === 1 && v.andando === 1, v); await anda(4); v = await olha('B', 0); chk('e a gaiola some do lugar no bip da prancheta', !v.andando && !v.soltas && v.gente === 1, v); await anda(0.5);
   await abre('B', 3); await anda(13, 0.1); await pg.evaluate(() => V3.irPara('passeio')); await anda(2); entra('B', 3, 'i', 0, 'VS1'); await mandar(); await anda(1); v = await olha('B', 3); chk('no passeio nenhuma rua está aberta: o bip entra sem animação, e nada fica escrito na tela', v.frente === 0 && !v.rotulos.length && !(await lugar(d.cages[d.cages.length - 1])).solta, v);
   await abre('B', 3); await anda(3); chk('pediram outra vista: o passeio para, e a câmera fica nela', await pg.evaluate(() => !V3.noPasseio() && V3.vistas.atual().tipo === 'rua' && !V3.voando()));

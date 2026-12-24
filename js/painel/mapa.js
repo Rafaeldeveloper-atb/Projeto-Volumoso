@@ -41,13 +41,13 @@ function renderMap() {
     }
     if (st.v === 'xpt') { const X = xptInfo(st.side), XA = G.xpt[st.side];
       holes.push(pad(XA.area, .004));
-      X.cells.forEach((cs, p) => { if (cs.length) hs += `<button type="button" class="hs cage" data-code="${esc(cs[0].r[0])}" style="${rect(XA.slots[p])}" aria-label="${esc(lbl(cs[0]))}"></button>`; });
+      X.cells.forEach((cs, p) => { if (cs.length) hs += `<button type="button" class="hs cage" data-id="${cs[0].id}" style="${rect(XA.slots[p])}" aria-label="${esc(lbl(cs[0]))}"></button>`; });
     }
     if (st.v === 'rua') { const I = ruaInfo(st.side, st.r), g = I.g;
       holes.push(pad(union([g.head, g.block]), .004)); if (g.sslots.length) holes.push(pad(g.sarea, .004));
-      I.cells.forEach((cs, k) => { if (cs.length) hs += `<button type="button" class="hs cage" data-code="${esc(cs[0].r[0])}" style="${rect(g.slots[k])}" aria-label="${esc(lbl(cs[0]))}"></button>`; });
-      I.ilh.forEach((cs, k) => { if (cs.length) hs += `<button type="button" class="hs cage" data-code="${esc(cs[0].r[0])}" style="${rect(g.islots[k])}" aria-label="${esc(lbl(cs[0]))} na ilhota"></button>`; });
-      I.som.forEach(c => { if (g.sslots[c.pos]) hs += `<button type="button" class="hs cage" data-code="${esc(c.r[0])}" style="${rect(g.sslots[c.pos])}" aria-label="${esc(lbl(c))} na sombra"></button>`; });
+      I.cells.forEach((cs, k) => { if (cs.length) hs += `<button type="button" class="hs cage" data-id="${cs[0].id}" style="${rect(g.slots[k])}" aria-label="${esc(lbl(cs[0]))}"></button>`; });
+      I.ilh.forEach((cs, k) => { if (cs.length) hs += `<button type="button" class="hs cage" data-id="${cs[0].id}" style="${rect(g.islots[k])}" aria-label="${esc(lbl(cs[0]))} na ilhota"></button>`; });
+      I.som.forEach(c => { if (g.sslots[c.pos]) hs += `<button type="button" class="hs cage" data-id="${c.id}" style="${rect(g.sslots[c.pos])}" aria-label="${esc(lbl(c))} na sombra"></button>`; });
     }
     if (st.v === 'route' || st.v === 'som') {
       const R = routes().get(st.code), list = R.N ? viewList(R) : [];
@@ -65,7 +65,7 @@ function renderMap() {
         const a = [ctr(from)[0] * VB[0], from[1] * VB[1] + 4], b = [ctr(to)[0] * VB[0], to[1] * VB[1] + 4], my = Math.min(a[1], b[1]) - 34;
         path = `<path class="${mesmo ? '' : 'draw'}" d="M${a[0].toFixed(1)} ${a[1].toFixed(1)} C${a[0].toFixed(1)} ${my.toFixed(1)} ${b[0].toFixed(1)} ${my.toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}"/><circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}"/><circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}"/>`;
       }
-      list.forEach(c => { hs += `<button type="button" class="hs cage" data-code="${esc(R.code)}" data-id="${c.id}" style="${rect(slotOf(c))}" aria-label="${esc(lbl(c))}"></button>`; });
+      list.forEach(c => { hs += `<button type="button" class="hs cage" data-id="${c.id}" style="${rect(slotOf(c))}" aria-label="${esc(lbl(c))}"></button>`; });
     }
   }
   // gaiola fora do lugar (stage confirmado num alerta): contorno laranja no início, no lado, na rua e na rota dela
@@ -117,7 +117,7 @@ function passoConta(t) {
 ov.addEventListener('click', e => {
   const cz = e.target.closest('[data-cons]'); if (cz) { openCons(cz.dataset.cons); return; }
   const z = e.target.closest('.zone[data-zone]'); if (z) { hoverZone = ''; const k = z.dataset.zone; go(k.length === 1 ? {v: 'side', side: k} : {v: 'xpt', side: k.slice(1)}); return; }
-  const c = e.target.closest('.hs.cage'); if (c) { if (st.v === 'route' && c.dataset.id) { selId = +c.dataset.id; renderPanel(); } else go({v: 'route', code: c.dataset.code}); return; }
+  const b = e.target.closest('.hs.cage'), c = b && S.cages.find(c => c.id === +b.dataset.id); if (b) { if (c) abrirGaiola(c); return; }
   const x = e.target.closest('.hs.xp'); if (x) { abrirDoMapa({v: 'xpt', side: x.dataset.side}); return; }
   const r = e.target.closest('.hs.rua'); if (r) abrirDoMapa({v: 'rua', side: r.dataset.side, r: +r.dataset.r});
 });

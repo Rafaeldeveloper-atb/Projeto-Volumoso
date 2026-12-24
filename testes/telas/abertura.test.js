@@ -63,10 +63,17 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   }
 
   // ---------- pular ----------
-  if (faz('pular')) for (const [como, f] of [['um clique no galpão', pg => pg.mouse.click(480, 300)], ['uma tecla', pg => pg.keyboard.press('b')], ['a roda do mouse', async pg => { await pg.mouse.move(480, 300); await pg.mouse.wheel(0, 300); }]]) {
+  if (faz('pular')) for (const [como, f] of [['um clique no galpão', pg => pg.mouse.click(480, 300)], ['uma tecla', pg => pg.keyboard.press('b')], ['um clique duplo', pg => pg.mouse.dblclick(480, 300)],
+    ['a roda do mouse, que manda muitos avisos de uma vez', pg => pg.evaluate(async () => { const W = document.querySelector('iframe').contentWindow, cv = W.V3.ren.domElement, gira = () => cv.dispatchEvent(new W.WheelEvent('wheel', {deltaY: 100, clientX: 480, clientY: 300, bubbles: true, cancelable: true})); for (let i = 0; i < 12; i++) { gira(); if (i % 3 === 2) await new Promise(W.requestAnimationFrame); } })]]) {
     const pg = await abrir('pular', '&abertura'); if (!await voando(pg)) { chk(`${como}: o voo começou`, false); continue; } await f(pg);
     chk(`${como} leva direto para o fim`, await chegou(pg)); await pg.waitForTimeout(400); const c = await camera(pg), b = await barras(pg);
     chk(`${como}: a visão geral, sem abrir nada`, c.vista === 'geral' && c.longe < 0.01 && b.barra && b.onde === 'home', [c, b]); await pg.close();
+  }
+
+  if (faz('pular')) {                                                  // o + do painel, quando as barras já voltaram e a câmera ainda está chegando
+    const pg = await abrir('mais', '&abertura'); await voando(pg);
+    const foi = await pg.evaluate(() => new Promise(ok => { const V = document.querySelector('iframe').contentWindow.V3, olha = () => { if (!V.cenas.tocando('abertura')) ok(false); else if (getComputedStyle($('.zoom')).visibility === 'visible') { $('#zIn').click(); ok(true); } else requestAnimationFrame(olha); }; olha(); })); await chegou(pg); await pg.waitForTimeout(700);
+    const z = await pg.evaluate(() => { const V = document.querySelector('iframe').contentWindow.V3, G = V.vistas.lugar({tipo: 'geral'}), c = V.vistas.guardar(), d = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])); return {vista: c.vista.tipo, naMao: c.naMao, perto: d(c.p, c.a) / d(G.p, G.a)}; }); chk('o + no fim do voo aproxima, e a câmera não volta atrás', foi && z.vista === 'geral' && z.naMao && z.perto < 0.8, [foi, z]); await pg.close();
   }
 
   // ---------- quando não há voo ----------

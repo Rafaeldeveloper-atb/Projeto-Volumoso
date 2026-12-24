@@ -18,4 +18,6 @@ q.addEventListener('keydown', e => {
 sug.addEventListener('pointerdown', e => e.preventDefault());
 sug.addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) pick(b.dataset.code); });
 q.addEventListener('blur', () => setTimeout(() => { sug.hidden = true; }, 120));
-function pick(code) { sug.hidden = true; q.value = ''; q.blur(); if (!$('#tudo').hidden) closeTudo(); selId = 0; go(Object.assign({v: 'route', code}, st.v === 'falta' ? {volta: st} : {})); }
+function pick(code) { sug.hidden = true; q.value = ''; q.blur(); if (!$('#tudo').hidden) closeTudo(); selId = 0; if (veioDaFalta(st)) abrirLugar({v: 'route', code}); else go({v: 'route', code}); }
+/** Na tela pequena o botão das rotas divide a barra com a busca: a dica fica curta, para caber inteira. */
+const dica = () => { q.placeholder = innerWidth < 480 ? 'Buscar rota' : 'Buscar rota — ex.: VS13'; }; dica(); addEventListener('resize', dica);
