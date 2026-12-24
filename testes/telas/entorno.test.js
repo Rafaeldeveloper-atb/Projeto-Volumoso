@@ -1,10 +1,12 @@
-// O que acontece em volta das ruas do Galpão 4D, sem bip nenhum. Cada parte roda sozinha: node telas/entorno.test.js [veiculos goleiro reprocesso vez areas parada]
+// O que acontece em volta das ruas do Galpão 4D, sem bip nenhum. Cada parte roda sozinha: node telas/entorno.test.js [veiculos goleiro reprocesso vez areas parada palete etiqueta]
 //   veiculos     um por vez, na ordem, entram pela ENTRADA DE VEÍCULOS, dobram à direita de quem dirige e somem na passagem, sem encostar em nada
 //   goleiro      o PS vai até o goleiro, os dois conversam de frente um para o outro e voltam para o posto
 //   reprocesso   alguém leva a gaiola do reprocesso até a bancada do Flow e a traz de volta, sem atravessar nada, e parada no meio ela volta ao lugar
 //   vez          com gaiolas saindo das 14 ruas, o reprocesso dá a vez: ninguém se encosta e ninguém fica preso
 //   areas        Área BIG, Tintas e Pneus e os líderes: a volta simples, sem atravessar nada
 //   parada       o recebimento para e volta, sozinho ou pelo botão Fechar do stage; e nenhum volume da esteira entra em outro
+//   palete       quem recebe entra pela passagem puxando o palete, confere, deixa na fila e busca outro, sem encostar em nada e sem nada sumir de perto
+//   etiqueta     a Área PS tira um volume da caixa, põe a etiqueta que faltava e devolve, com as mãos nele e sem tocar na mesa
 // As folgas são medidas com as peças de verdade (1 = 40 cm).
 'use strict';
 const {abrirGalpao, medidor} = require('./galpao');
@@ -12,9 +14,9 @@ const PARTES = {}, so = process.argv.slice(2), LEVE = {rapido: 1, semao: 1};
 let ok = 0, falhas = 0;
 const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, (JSON.stringify(got) || '').slice(0, 900)); } };
 
-/** Vai para dentro da página: mede a distância entre as peças de um objeto que anda e tudo o que está parado em volta, em cada faixa de altura de 20 cm. */
+/** Vai para dentro da página: mede a distância entre as peças de um objeto que anda e tudo o que está parado em volta, em cada faixa de altura de 20 cm (F = 2 por unidade; perto de uma mesa, F = 4 e L = 0,05). */
 function regua() {
-  const L = 0.1, V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Matrix4();
+  let L = 0.1; const V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Matrix4();
   /** Os pontos da superfície de tudo o que há em raiz, de 0,1 em 0,1. fora(malha): não conta. */
   function pontos(raiz, area, fora, poe) {
     V3.cena.updateMatrixWorld(true); raiz.traverse(m => {
@@ -28,10 +30,10 @@ function regua() {
   window.REGUA = {
     pontos, oculto,
     /** O mapa do que está parado numa área [x0, x1, z0, z1]: em cada faixa de altura, a distância até o ponto mais perto. */
-    mapa(area, fora) {
-      const nx = Math.ceil((area[1] - area[0]) / L) + 1, nz = Math.ceil((area[3] - area[2]) / L) + 1, f = Array.from({length: 14}, () => new Float32Array(nx * nz).fill(99)), D = Math.SQRT2; pontos(V3.cena, area, m => oculto(m) || fora(m), p => { f[Math.floor(p.y * 2)][Math.round((p.z - area[2]) / L) * nx + Math.round((p.x - area[0]) / L)] = 0; });
+    mapa(area, fora, passo = 0.1, F = 2) {
+      L = passo; const T = 7 * F, nx = Math.ceil((area[1] - area[0]) / L) + 1, nz = Math.ceil((area[3] - area[2]) / L) + 1, f = Array.from({length: T}, () => new Float32Array(nx * nz).fill(99)), D = Math.SQRT2; pontos(V3.cena, area, m => oculto(m) || fora(m), p => { f[Math.floor(p.y * F)][Math.round((p.z - area[2]) / L) * nx + Math.round((p.x - area[0]) / L)] = 0; }); L = 0.1;
       for (const c of f) { for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { const e = k * nx + i; let v = c[e]; if (i) v = Math.min(v, c[e - 1] + 1); if (k) { v = Math.min(v, c[e - nx] + 1); if (i) v = Math.min(v, c[e - nx - 1] + D); if (i < nx - 1) v = Math.min(v, c[e - nx + 1] + D); } c[e] = v; } for (let k = nz - 1; k >= 0; k--) for (let i = nx - 1; i >= 0; i--) { const e = k * nx + i; let v = c[e]; if (i < nx - 1) v = Math.min(v, c[e + 1] + 1); if (k < nz - 1) { v = Math.min(v, c[e + nx] + 1); if (i) v = Math.min(v, c[e + nx - 1] + D); if (i < nx - 1) v = Math.min(v, c[e + nx + 1] + D); } c[e] = v; } }
-      return (x, y, z) => { const i = Math.round((x - area[0]) / L), k = Math.round((z - area[2]) / L), b = Math.floor(y * 2); return b < 0 || b > 13 || i < 0 || k < 0 || i >= nx || k >= nz ? 99 : f[b][k * nx + i] * L; };
+      return (x, y, z) => { const i = Math.round((x - area[0]) / passo), k = Math.round((z - area[2]) / passo), b = Math.floor(y * F); return b < 0 || b >= T || i < 0 || k < 0 || i >= nx || k >= nz ? 99 : f[b][k * nx + i] * passo; };
     },
   };
 }
@@ -199,6 +201,62 @@ PARTES.parada = async () => {
   // ---------- no painel, só o que é de verdade: a planilha não avisa quando o recebimento para ----------
   pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: Object.assign({painel: ''}, LEVE)}); const pn = await pg.evaluate(() => { let luz = 0; V3.cena.traverse(m => { if (m.name === 'sinaleiro') luz++; }); return {luz, cena: V3.cenas.tocar('parada'), parado: V3.recebimento.parado}; });
   chk('parada: no painel ela não toca, e não há sinaleiro', pn.luz === 0 && pn.cena === null && !pn.parado, pn); await pg.context().close(); chk('parada: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
+};
+
+PARTES.palete = async () => {
+  const g = await abrirGalpao(); let pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); await pg.evaluate(regua); await pg.evaluate(porPedido);
+  const olho = () => {                                                // o que anda com quem recebe: a transpaleteira, o cabo e as duas cargas; e as caixas de cada um, para medir o corpo contra elas
+    const jogo = V3.cena.getObjectByName('transpaleteira'), [corpo, cabo] = jogo.children, paletes = V3.cena.getObjectByName('carga:palete'), caixas = V3.cena.getObjectByName('carga:caixa'), M = new THREE.Matrix4(), v = new THREE.Vector3(), n = caixas.count / 2;
+    window.SOLTAS = m => GENTE(m) || m.name.startsWith('carga:') || m.parent === jogo || m.name === 'volumes'; window.CARGA = i => { paletes.getMatrixAt(i, M); const e = M.elements; let cheias = 0; const m = new THREE.Matrix4(); for (let j = 0; j < n; j++) { caixas.getMatrixAt(i * n + j, m); if (Math.abs(m.determinant()) > 0.01) cheias++; } return {tem: Math.hypot(e[0], e[2]) > 0.99, x: e[12], y: e[13], z: e[14], ry: Math.atan2(-e[2], e[0]), cheias, m: M.clone()}; };
+    window.JOGO = {corpo, cabo, paletes, caixas, n}; const p = V3.quem('recebimento'); window.COMO = () => JSON.stringify([[p.x, p.z, p.ry, p.some, p.pose === p.casa.pose, !!p.em, !!p.presa.D, !!p.presa.E, p.forca], [...corpo.matrix.elements, ...cabo.matrix.elements, ...paletes.instanceMatrix.array, ...caixas.instanceMatrix.array].map(x => +x.toFixed(3))]);
+    /** Cada caixa em volta de quem puxa: {inversa, x0, x1, y0, y1, z0, z1}. */
+    window.EM_VOLTA = () => { const l = [], poe = (m, ...c) => l.push([m.clone().invert(), c]); poe(corpo.matrix, -0.15, 0.19, 0.22, 0.62, -0.62, 0.62); poe(corpo.matrix, -0.41, -0.03, 0, 0.38, -0.26, 0.26); poe(corpo.matrix, 0.1, 2.9, 0, 0.26, 0.24, 0.6); poe(corpo.matrix, 0.1, 2.9, 0, 0.26, -0.6, -0.24); for (const i of [0, 1]) { const q = CARGA(i); if (q.tem) poe(q.m, -1.23, 1.23, 0, 0.375, -1.02, 1.02); } for (let j = 0; j < 2 * n; j++) { caixas.getMatrixAt(j, M); if (Math.abs(M.determinant()) > 0.01) { const e = M.elements, t = [0, 4, 8].map(k => Math.hypot(e[k], e[k + 1], e[k + 2]) / 2); poe(M.clone().scale(v.set(0.5 / t[0], 0.5 / t[1], 0.5 / t[2])), -t[0], t[0], -t[1], t[1], -t[2], t[2]); } } return l; };
+    window.ATE = (l, x, y, z) => { let m = 9; for (const [i, c] of l) { v.set(x, y, z).applyMatrix4(i); const a = Math.max(c[0] - v.x, v.x - c[1]), b = Math.max(c[2] - v.y, v.y - c[3]), d = Math.max(c[4] - v.z, v.z - c[5]), f = Math.max(a, b, d); m = Math.min(m, f <= 0 ? f : Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(d, 0))); } return m; };
+  };
+  await pg.evaluate(olho); await pg.evaluate(() => { window.DIST = REGUA.mapa([17, 57, -40, -28], SOLTAS); }); await pg.evaluate(medidor);
+  const r = await pg.evaluate(async () => {
+    const p = V3.quem('recebimento'), d = V3.cenas.diario, C = V3.CASA, r = {folga: {carga: [9], garfo: [9], cabo: [9]}, mao: [0], salto: [0], deita: [90, 0], cortes: []}, v = new THREE.Vector3(), u = new THREE.Vector3(), era = COMO(); let t = 0, antes = null, volta = null, quando = -1, vendo = true;
+    const anota = (k, x, y, z) => { if (x > C.X1 + 3) return; const e = DIST(x, y, z); if (e < r.folga[k][0]) r.folga[k] = [+e.toFixed(2), +t.toFixed(1), +x.toFixed(1), +y.toFixed(1), +z.toFixed(1)]; };
+    V3.animar(dt => {
+      if (!vendo) return; t += dt; const {corpo, cabo} = JOGO; for (const [x, z] of [[-0.41, 0], [-0.1, 0.62], [-0.1, -0.62], [1.5, 0.6], [1.5, -0.6], [2.9, 0.6], [2.9, -0.6]]) { v.set(x, 0.4, z).applyMatrix4(corpo.matrix); anota('garfo', v.x, 0.4, v.z); } for (const e of [0.4, 0.7, 1]) { v.set(-0.9 * e, 1.82 * e, 0).applyMatrix4(cabo.matrix); anota('cabo', v.x, v.y, v.z); }
+      for (const i of [0, 1]) { const q = CARGA(i); if (q.tem) for (const y of [0.4, 1.4]) for (let a = -1; a <= 1; a += 0.25) for (const [x, z] of [[a * 1.23, 1.02], [a * 1.23, -1.02], [1.23, a * 1.02], [-1.23, a * 1.02]]) { v.set(x, 0, z).applyMatrix4(q.m); anota('carga', v.x, y, v.z); } }
+      if (p.presa.D && p.presa.D.k >= 1 && !p.some) { const e = V3.palma(p, 'D', v).distanceTo(u.set(-0.9, 1.82, 0).applyMatrix4(cabo.matrix)); if (e > r.mao[0]) r.mao = [+e.toFixed(3), +t.toFixed(1)]; const g = Math.acos(Math.min(1, u.set(-0.9, 1.82, 0).transformDirection(cabo.matrix).y)) * 180 / Math.PI; r.deita = [Math.min(r.deita[0], g), Math.max(r.deita[1], g)]; }
+      const e = corpo.matrix.elements; if (antes && e[12] < C.X1 + 3 && antes[0] < C.X1 + 3) { const s = Math.hypot(e[12] - antes[0], e[14] - antes[1]) / dt; if (s > r.salto[0]) r.salto = [+s.toFixed(2), +t.toFixed(1)]; } antes = [e[12], e[14]];
+    }, true);
+    d.length = 0; TOCAR('recebimento', {ensaio: true}).then(ok => { r.foi = ok; r.voltou = COMO() === era; }); let fila = null, dentro = 0, fora = false; V3.animar(() => { if (!vendo) return; if (p.some) fora = true; else if (fora && p.x < C.X1 && !dentro) dentro = [+p.z.toFixed(2), CARGA(1).tem, CARGA(1).cheias]; const s = d.length && d[d.length - 1].texto; if (/volta com/.test(s) && !fila) { const q = CARGA(0); fila = [q.x, q.z, q.ry, q.y]; } }, true);
+    r.roca = await MEDIR.roca([p], (x, y, z) => { if (quando !== V3.agora()) { quando = V3.agora(); volta = EM_VOLTA(); } return Math.min(x < 52 ? DIST(x, y, z) : 9, ATE(volta, x, y, z)); }, 66, 1 / 20); vendo = false; r.fila = fila; r.dentro = dentro; r.passos = d.filter(q => q.cena === 'recebimento').map(q => q.texto);
+    V3.cena.visible = false; for (const seg of [1.5, 6, 10, 15, 18, 21, 23.5, 27, 31, 34, 38, 42, 47, 50]) { let fim = null; TOCAR('recebimento', {ensaio: true}).then(ok => { fim = ok; }); await V3.adiantar(seg, 0.1); const onde = [seg, +p.x.toFixed(1), +p.z.toFixed(1), p.some]; V3.cenas.parar('recebimento'); await V3.adiantar(1, 0.05); if (COMO() !== era || fim !== false) { const a = JSON.parse(era), b = JSON.parse(COMO()); r.cortes.push([onde, fim, a[0], b[0], a[1].map((x, i) => [i, x, b[1][i]]).filter(q => q[1] !== q[2]).slice(0, 6)]); } } return r;
+  });
+  chk('palete: a volta inteira acontece, e no fim tudo está como na primeira cena', r.foi === true && r.voltou === true && r.passos.length === 5, r); chk('palete: ele entra pela passagem do Recebimento, cheio', r.dentro && r.dentro[0] > -35 && r.dentro[0] < -30.2 && r.dentro[1] && r.dentro[2] >= 4, r.dentro);
+  chk('palete: a carga, os garfos e o cabo não encostam em nada, e andam sem salto', Object.values(r.folga).every(f => f[0] >= 0.5) && r.salto[0] < 3.2, [r.folga, r.salto]); chk('palete: a mão fica no cabo, que deita como quem puxa', r.mao[0] < 0.3 && r.deita[0] > 5 && r.deita[1] < 50, [r.mao, r.deita]);
+  chk('palete: para alinhado na fila, com o palete no chão', r.fila && Math.abs(r.fila[2]) < 0.06 && r.fila[3] < 0.01, r.fila); chk('palete: quem puxa não atravessa nada: nem o palete, nem a transpaleteira, nem gente', inteiro(r.roca, 0.1) && r.roca.gente[0] > 3, r.roca); chk('palete: parado em qualquer momento, tudo volta ao lugar', !r.cortes.length, r.cortes); await pg.context().close();
+  // ---------- como no ar: de longe, um palete depois do outro; de perto, nada some; e com o recebimento parado, ninguém traz mais ----------
+  pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); const [ar, perto] = await Promise.all([pg, await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE})].map(async (pg, k) => { await pg.evaluate(() => { window.GENTE = () => false; }); await pg.evaluate(olho); return pg.evaluate(async k => {
+    V3.cena.visible = false; V3.naVista = () => !!k; V3.longeDaCamera = () => (k ? 10 : 200); const p = V3.quem('recebimento'), r = {entrou: 0, parado: 0, sumiu: 0}, cheias = [0, 1].map(i => CARGA(i).cheias); let era = p.some; const vai = async seg => { for (let t = 0; t < seg; t += 0.5) { await V3.adiantar(0.5, 0.1); if (era && !p.some) r.entrou++; era = p.some; r.sumiu = Math.max(r.sumiu, ...[0, 1].map(i => cheias[i] - CARGA(i).cheias)); } };
+    await vai(k ? 60 : 125); r.x = p.x; if (!k) { const n = r.entrou; V3.recebimento.parar(true); await vai(60); r.parado = r.entrou - n; r.ocupado = V3.cenas.ocupado(); } r.saiu = d(); function d() { return V3.cenas.diario.some(q => q.cena === 'recebimento' && /volta com/.test(q.texto)); } return r;
+  }, k); }));
+  chk('palete: de longe, chega um depois do outro, sem ocupar a vez das cenas do bip', ar.entrou >= 2 && ar.entrou <= 3 && ar.sumiu > 3 && !ar.ocupado, ar); chk('palete: com o recebimento parado, no máximo termina o que estava fazendo', ar.parado <= 1, ar); chk('palete: com alguém olhando de perto, nenhum volume some no ar, e quem recebe segue conferindo', perto.sumiu === 0 && perto.entrou === 0 && !perto.saiu && perto.x > 38, perto);
+  chk('palete: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
+};
+
+PARTES.etiqueta = async () => {
+  const g = await abrirGalpao(); let pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); chk('etiqueta: tudo montou', (await g.naoMontou(pg)).length === 0, await g.naoMontou(pg)); await pg.evaluate(regua); await pg.evaluate(porPedido);
+  await pg.evaluate(() => { window.VOLUME = V3.cena.getObjectByName('volume-ps'); window.DIST = REGUA.mapa([-23.6, -16.4, -37.7, -32.9], m => GENTE(m) || m === VOLUME || m.parent === VOLUME, 0.05, 4); }); await pg.evaluate(medidor);
+  const r = await pg.evaluate(async () => {
+    const p = V3.quem('area-ps'), d = V3.cenas.diario, como = () => [p.x, p.z, p.ry, p.pose === p.casa.pose, !p.em, VOLUME.visible, !!p.presa.D, !!p.presa.E, Object.keys(p.mao).join()].join(' '), era = como(), r = {mao: {D: [0], E: [0]}, foge: {D: [0], E: [0]}, salto: [0], cortes: []}, v = new THREE.Vector3(), antes = {}; let t = 0, vendo = true;
+    V3.animar(dt => {
+      if (!vendo) return; t += dt; const e = VOLUME.matrix.elements; if (VOLUME.visible && antes.v) { const s = v.set(e[12], e[13], e[14]).distanceTo(antes.v) / dt; if (s > r.salto[0]) r.salto = [+s.toFixed(1), +t.toFixed(1)]; } antes.v = VOLUME.visible ? new THREE.Vector3(e[12], e[13], e[14]) : null;
+      for (const m of ['D', 'E']) { const h = p.presa[m]; V3.palma(p, m, v); if (h && h.k >= 1 && h.kv > 0) { const c = h.coisa, q = h.pega.p, a = Math.cos(c.ry), b = Math.sin(c.ry), s = Math.hypot(v.x - c.x - q[0] * a - q[2] * b, v.y - c.y - q[1], v.z - c.z + q[0] * b - q[2] * a); if (s > r.mao[m][0]) r.mao[m] = [+s.toFixed(3), +t.toFixed(1)]; } v.x -= p.x; v.z -= p.z; if (antes[m]) { const s = v.distanceTo(antes[m]) / dt; if (s > r.foge[m][0]) r.foge[m] = [+s.toFixed(1), +t.toFixed(1)]; } antes[m] = v.clone(); }
+    }, true);
+    d.length = 0; TOCAR('area-ps').then(ok => { r.foi = ok; r.voltou = como() === era; }); r.roca = await MEDIR.roca([p], DIST, 25, 1 / 15); vendo = false; r.passos = d.filter(q => q.cena === 'area-ps').map(q => q.texto);
+    for (let seg = 0.6; seg < 17; seg += 1.3) { let fim = null; TOCAR('area-ps').then(ok => { fim = ok; }); await V3.adiantar(seg, 0.05); V3.cenas.parar('area-ps'); await V3.adiantar(1, 0.05); if (como() !== era || fim !== false) r.cortes.push([+seg.toFixed(1), fim, como()]); } return r;
+  });
+  chk('etiqueta: a volta inteira acontece, até a impressora e de volta, e a pessoa termina na pose dela', r.foi === true && r.voltou === true && r.passos.length === 5, r); chk('etiqueta: o corpo não encosta na mesa, na caixa nem na gaiola', inteiro(r.roca, 0.04), r.roca); chk('etiqueta: as duas mãos ficam no volume, e ele anda sem salto', r.mao.D[0] < 0.13 && r.mao.E[0] < 0.13 && r.salto[0] < 4.6, [r.mao, r.salto]);
+  chk('etiqueta: nenhuma mão dá salto, nem ao trocar de ponto, nem ao soltar', r.foge.D[0] < 9 && r.foge.E[0] < 9, r.foge); chk('etiqueta: parada em qualquer momento, tudo volta ao lugar', !r.cortes.length, r.cortes); await pg.context().close();
+  // ---------- como no ar, no galpão e no painel; e o volume que já veio com etiqueta só é conferido ----------
+  const [ar, painel] = await Promise.all([LEVE, Object.assign({painel: 1}, LEVE)].map(async busca => { const pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca}); return pg.evaluate(async () => { V3.cena.visible = false; const d = V3.cenas.diario, n = {}, r = Math.random; let i = 0; const vai = async seg => { for (let t = 0; t < seg; t++) { await V3.adiantar(1, 0.1); for (; i < d.length; i++) n[d[i].cena + d[i].n] = (n[d[i].cena + d[i].n] || 0) + 1; if (i >= 300) i = d.length = 0; } }; await vai(70); const com = {...n}; Math.random = () => 0.9; await vai(30); for (const k in n) delete n[k]; await vai(40); Math.random = r; return {com, sem: n, ocupado: V3.cenas.ocupado(), erros: V3.erros}; }); }));
+  for (const [onde, q] of [['galpão', ar], ['painel', painel]]) chk(`etiqueta: no ${onde}, ela se repete sozinha, o palete também anda, e nada ocupa a vez das cenas do bip`, q.com['area-ps1'] >= 2 && q.com.recebimento1 === 1 && q.com.recebimento2 >= 1 && q.sem['area-ps1'] >= 2 && q.sem['area-ps3'] >= 2 && !q.sem['area-ps4'] && !q.ocupado && !q.erros.length, q);
+  chk('etiqueta: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
 };
 
 (async () => {

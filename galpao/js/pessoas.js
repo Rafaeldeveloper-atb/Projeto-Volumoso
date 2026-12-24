@@ -216,7 +216,7 @@ V3.modulo('pessoas', V3 => {
   // Numa troca de pose (p.de → p.pose, na proporção p.k) cada parte do corpo tem o seu tempo: a cabeça sai na frente, depois o tronco e as
   // pernas, e por fim as mãos, que recuam um pouco antes de ir (antes), fazem um arco e passam um pouco do ponto antes de assentar (depois).
   const poseDe = x => (typeof x === 'string' ? POSES[x] : x) || POSES.parado, peso = m => (m.w === undefined ? 1 : m.w), curva = (k, antes, depois) => { k = de01(k); const s = Math.sin(Math.PI * k); return suave(k) + s * s * (depois * k - antes * (1 - k)); };
-  const novaMao = () => ({p: [0, 0, 0], f: [0, 0, 1], n: [0, -1, 0], r: 0, fecha: 0, treme: 0, w: 0}), AGORA = {t: 0, k: 0, pesa: 0, cE: [0, 0], cD: [0, 0], pega: {}}, MAO = {D: novaMao(), E: novaMao()}, PRESA = {D: novaMao(), E: novaMao()};
+  const novaMao = () => ({p: [0, 0, 0], f: [0, 0, 1], n: [0, -1, 0], r: 0, fecha: 0, treme: 0, w: 0}), AGORA = {t: 0, k: 0, pesa: 0, cE: [0, 0], cD: [0, 0], pega: {}}, MAO = {D: novaMao(), E: novaMao()};
   // gira uma direção na outra; quando são quase opostas, passa por um lado só, sem sumir no meio do caminho
   const girar = (a, b, k, o) => { const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], s = d < -0.5 ? Math.sin(Math.PI * de01(k)) * 0.9 : 0; o[0] = entre(a[0], b[0], k) + s * (a[1] * b[2] - a[2] * b[1] + 0.35 * a[1]); o[1] = entre(a[1], b[1], k) + s * (a[2] * b[0] - a[0] * b[2] - 0.35 * a[0]); o[2] = entre(a[2], b[2], k) + s * (a[0] * b[1] - a[1] * b[0]); return o; };
   function juntarMaos(a, b, k, l, o, arco = 1) {                       // de a para b; uma pode faltar: aí a mão vem do lado do corpo, ou volta para lá
@@ -232,10 +232,10 @@ V3.modulo('pessoas', V3 => {
   const guardar = h => ({p: h.p.slice(), f: h.f.slice(), n: h.n.slice(), r: h.r, fecha: h.fecha, treme: h.treme, abre: h.abre, w: h.w}), copiar = q => { const o = Object.assign({}, q, {cE: q.cE.slice(), cD: q.cD.slice(), pega: {}}); for (const m in q.pega || {}) if (q.pega[m]) o.pega[m] = guardar(q.pega[m]); return o; };
   /** A mão presa num ponto de alguma coisa que pode andar: o ponto dela agora, no espaço da pessoa. */
   function maoPresa(p, m, pose) {
-    const h = p.presa[m]; if (!h) return pose; const g = h.coisa, q = h.pega, o = PRESA[m], cg = Math.cos(g.ry || 0), sg = Math.sin(g.ry || 0), c = Math.cos(p.ry), s = Math.sin(p.ry), x = g.x + q.p[0] * cg + q.p[2] * sg - p.x, z = g.z + q.p[2] * cg - q.p[0] * sg - p.z, a = (g.ry || 0) - p.ry, ca = Math.cos(a), sa = Math.sin(a);
+    const h = p.presa[m]; if (!h) return pose; if (h.solta) return juntarMaos(pose || null, h.solta, suave(h.k), m === 'D' ? 1 : -1, h.agora, 0.8); const g = h.coisa, q = h.pega, cg = Math.cos(g.ry || 0), sg = Math.sin(g.ry || 0), c = Math.cos(p.ry), s = Math.sin(p.ry), x = g.x + q.p[0] * cg + q.p[2] * sg - p.x, z = g.z + q.p[2] * cg - q.p[0] * sg - p.z, a = (g.ry || 0) - p.ry, ca = Math.cos(a), sa = Math.sin(a);
     const v = h.vai; v.p[0] = x * c - z * s; v.p[1] = q.p[1] + (g.y || 0) - p.piso - (p.y || 0); v.p[2] = x * s + z * c; for (const e of ['f', 'n']) { v[e][0] = q[e][0] * ca + q[e][2] * sa; v[e][1] = q[e][1]; v[e][2] = q[e][2] * ca - q[e][0] * sa; }
     v.r = q.r || 0; v.fecha = entre(0.14, q.fecha || 0, suave(de01((h.k - 0.74) / 0.26))); v.treme = 0; v.abre = q.abre || 0.5; v.w = 1; if (h.k >= 1) return v;
-    return juntarMaos(h.de || pose || null, v, suave(h.k), m === 'D' ? 1 : -1, o, 0.8);
+    return juntarMaos(h.de || pose || null, v, suave(h.k), m === 'D' ? 1 : -1, h.agora, 0.8);
   }
 
   function mover(p, q, quieto) {                                       // põe as juntas no lugar; devolve a altura do chão onde a pessoa está
@@ -318,9 +318,10 @@ V3.modulo('pessoas', V3 => {
   V3.POSES = POSES; V3.pose = (base, o) => Object.assign({}, poseDe(base), o, {pega: Object.assign({}, poseDe(base).pega, o.pega)});      // uma pose a partir de outra, mudando só o que interessa
   /** Troca de pose aos poucos. antes: quanto a mão recua antes de ir; depois: quanto passa do ponto antes de assentar (0 = nada). */
   V3.posar = (p, pose, seg = 0.4, {antes = 0.3, depois = 0.45} = {}) => { const ja = V3.calmo || !(seg > 0); p.de = ja ? null : p.de ? copiar(poseAgora(p)) : p.pose; p.pose = pose; p.k = 0; p.kv = ja ? 0 : 1 / seg; p.antes = antes; p.depois = depois; p.pronto = false; };
+  const maoAgora = h => (h.k > 0 ? guardar(h.solta && h.k >= 1 ? h.solta : h.k >= 1 ? h.vai : h.agora) : h.de);      // onde a mão presa está agora
   /** Leva as mãos até pontos de uma coisa ({x, z, ry, y}) e as deixa presas ali: a coisa anda e os braços acompanham. pega: {D, E}, no espaço da coisa. */
-  V3.agarrar = (p, coisa, pega, seg = 0.35) => { for (const m of ['D', 'E']) if (pega[m]) { const h = p.presa[m]; p.presa[m] = {coisa, pega: pega[m], k: V3.calmo ? 1 : 0, kv: 1 / Math.max(0.01, seg), de: h ? guardar(h.k >= 1 ? h.vai : PRESA[m]) : null, vai: novaMao()}; } p.pronto = false; };
-  V3.largar = (p, seg = 0.3, maos = 'DE') => { for (const m of maos) { const h = p.presa[m]; if (h) h.kv = -1 / Math.max(0.01, V3.calmo ? 0.01 : seg); } };
+  V3.agarrar = (p, coisa, pega, seg = 0.35) => { for (const m of ['D', 'E']) if (pega[m]) { const h = p.presa[m]; p.presa[m] = {coisa, pega: pega[m], k: V3.calmo ? 1 : 0, kv: 1 / Math.max(0.01, seg), de: h ? maoAgora(h) : null, vai: novaMao(), agora: novaMao()}; } p.pronto = false; };
+  V3.largar = (p, seg = 0.3, maos = 'DE') => { for (const m of maos) { const h = p.presa[m]; if (!h) continue; if (h.de && h.k < 1) { h.solta = maoAgora(h); h.k = 1; } h.de = null; h.kv = -1 / Math.max(0.01, V3.calmo ? 0.01 : seg); } };      // de onde está para a pose, sem passar de novo pelo ponto de antes
   /** Olha para um ponto ({x, y, z}, que pode andar). null: volta a olhar para onde a pose manda. */
   V3.olhar = (p, alvo, seg = 0.3) => { if (alvo) p.alvo = alvo; p.av = (alvo ? 1 : -1) / Math.max(0.01, seg); };
   /** Como a mão fica quando o objeto que ela segura está em `lugar` (matriz no espaço da pessoa): monta a pose pelo objeto, e não pela mão. */
