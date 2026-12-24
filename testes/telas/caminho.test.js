@@ -109,10 +109,10 @@ async function avisos(d) {
 }
 
 /** Com a ficha aberta, os avisos mais compridos do sistema: {cobre: os botões da esquerda que ficaram embaixo de algum, fora: os que saem da tela, encostam na ficha ou têm texto cortado}. */
-async function avisoLivre(ver, espera) {
+async function avisoLivre(ver) {
   await ver(() => { document.body.classList.add('m4d-vivo'); }); const r = {cobre: [], fora: []};      // com o botão das vistas também, como no mapa 4D
   for (const [msg, botao] of [['VS8 em Rua 3 · Lado B · lugar 5 · pelo coletor 1', 'Ver'], ['VS8 mudou de lugar: Rua 3 · Lado B · Sombra · lugar 12', 'Desfazer'], ['VC14 a caminho da vaga · saiu da Rua 3 · Lado B · sombra', 'Expedição']]) {
-    await ver(([m, b]) => { toast(m, b, () => {}); }, [msg, botao]); await espera(450);
+    await ver(([m, b]) => { toast(m, b, () => {}); return Promise.all(['#toast', '.panel'].flatMap(q => document.querySelector(q).getAnimations()).map(a => a.finished.catch(() => {}))).then(() => {}); }, [msg, botao]);      // o aviso e a ficha já pararam
     const v = await ver(() => { const t = document.querySelector('#toast').getBoundingClientRect(), p = document.querySelector('.panel').getBoundingClientRect(), m = document.querySelector('#tmsg'), l = [...document.querySelectorAll('.zoom>button')].filter(b => b.offsetWidth); return {n: l.length, cobre: l.filter(b => { const c = b.getBoundingClientRect(); return t.left < c.right && t.right > c.left && t.top < c.bottom && t.bottom > c.top; }).map(b => b.id), dentro: t.left >= 0 && t.right <= innerWidth && t.top >= 0 && t.bottom <= p.top && m.scrollWidth <= m.clientWidth + 1}; });
     if (v.n !== 4 || v.cobre.length) r.cobre.push([v.n, ...v.cobre]); if (!v.dentro) r.fora.push(msg);
   }
@@ -125,7 +125,7 @@ async function telaPequena(d) {
     const cabe = await ver(() => { const q = document.querySelector('#q'), e = getComputedStyle(q), c = document.createElement('canvas').getContext('2d'); c.font = `500 ${e.fontSize} ${e.fontFamily}`; return [Math.ceil(c.measureText(q.placeholder).width), q.clientWidth, q.placeholder]; }); chk(`${width}: a dica da busca cabe inteira`, cabe[0] <= cabe[1], cabe);
     await ver(() => { verNoMapa(''); }); await espera(700); const faixa = await ver(() => { const c = s => document.querySelector(s).getBoundingClientRect(), f = c('#falta'), p = c('#faltaT'), x = c('#falta .xb'); return {mesma: Math.abs((p.top + p.bottom) / 2 - (x.top + x.bottom) / 2) < 6, dentro: f.left >= 0 && f.right <= innerWidth && x.right <= f.right && p.right <= x.left + 1, texto: document.querySelector('#faltaT').textContent}; }); chk(`${width}: na faixa do "Ver no mapa", o texto e o × ficam na mesma linha`, faixa.mesma && faixa.dentro, faixa);
     await ver(id => { abrirGaiola(S.cages.find(c => c.id === id), abrirDoMapa); }, g.fora6.id); chk(`${width}: o primeiro toque aproxima o lado da gaiola tocada`, igual(await onde(), ['falta', 'A', '']), await onde()); await ver(id => { abrirGaiola(S.cages.find(c => c.id === id), abrirDoMapa); }, g.fora6.id); chk(`${width}: o segundo abre a rota dela`, igual(await onde(), ['route', '', 'VS6']) && await ver(() => selId) === g.fora6.id, [await onde(), await ver(() => selId)]);
-    const av = await avisoLivre(ver, espera); chk(`${width}: com a ficha aberta, o aviso não tapa nenhum botão da esquerda`, !av.cobre.length, av.cobre); chk(`${width}: e cabe inteiro, entre a borda e a ficha`, !av.fora.length, av.fora);
+    const av = await avisoLivre(ver); chk(`${width}: com a ficha aberta, o aviso não tapa nenhum botão da esquerda`, !av.cobre.length, av.cobre); chk(`${width}: e cabe inteiro, entre a borda e a ficha`, !av.fora.length, av.fora);
     await toca('#bBack'); chk(`${width}: e o Voltar traz de volta`, igual(await onde(), ['falta', 'A', '']), await onde()); await pg.context().close();
   }
   // ---------- a barra de cima: todos os botões na tela, sem um em cima do outro, no início e com o Voltar ----------
