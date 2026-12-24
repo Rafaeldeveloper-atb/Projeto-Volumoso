@@ -67,10 +67,12 @@ window.V3 = (() => {
   });
 
   // ===================== registro dos módulos e do quadro a quadro =====================
-  const modulos = [], animacoes = [], finais = [];
+  const modulos = [], animacoes = [], finais = [], noQuadro = [];
   V3.modulo = (nome, fn, ordem = 50) => modulos.push({nome, fn, ordem});
   // fn(dt, t, agora) a cada quadro. fim: depois de tudo já ter andado; vital: sem ela o mapa mostraria coisa errada
   V3.animar = (fn, fim, vital) => (fim ? finais : animacoes).push({fn, vital, falhas: 0});
+  /** Roda na hora de desenhar, com a câmera já no lugar: é onde se escolhe o que vai para a placa de vídeo (V3.naVista já vale para este quadro). */
+  V3.aoDesenhar = fn => noQuadro.push({fn, vital: true, falhas: 0});
   V3.picaveis = [];                                                              // {objetos: [mesh], resolver(hit) → coisa clicada}
 
   // ===================== texturas e materiais =====================
@@ -337,22 +339,24 @@ window.V3 = (() => {
     obras.clear();
   }
 
-  // O que a câmera vê, com folga dos lados (o quadro seguinte já está coberto). naVista(x, y, z, raio): dá para ver alguma coisa ali?
-  const vista = new THREE.Frustum(), _p = new THREE.Matrix4(), _b = new THREE.Sphere(), _v = new THREE.Vector3(); V3.naVista = (x, y, z, r = 1) => { _b.center.set(x, y, z); _b.radius = r + 3.5; return vista.intersectsSphere(_b); };
+  // O que a câmera vê, com folga dos lados. naVista(x, y, z, raio): dá para ver alguma coisa ali, ou quase? justo: true, para quem escolhe o que vai
+  // para a placa de vídeo a cada quadro: a folga é só o que a câmera anda sem que nivelar() refaça a escolha.
+  const vista = new THREE.Frustum(), justa = new THREE.Frustum(), _p = new THREE.Matrix4(), _b = new THREE.Sphere(), _v = new THREE.Vector3(); V3.naVista = (x, y, z, r = 1, justo) => { _b.center.set(x, y, z); _b.radius = r + (justo ? 0.6 : 3.5); return (justo ? justa : vista).intersectsSphere(_b); };
   V3.olhou = 0;                                                                  // muda a cada vez que a câmera saiu do lugar e a escolha foi refeita
-  /** Uma malha que troca de geometria quando a área dela inteira, [x0, z0, x1, z1], está longe: 16 pontos da tela ou menos para cada 40 cm. */
+  V3.ermo = 1e9;                                                                 // a partir desta distância (V3.longeDaCamera), 40 cm têm 16 pontos da tela ou menos: basta a peça mais simples
+  /** Uma malha que troca de geometria quando a área dela inteira, [x0, z0, x1, z1], está além de V3.ermo. */
   const trocas = []; V3.porLonge = (im, perto, longe, area) => { trocas.push({im, perto, longe, area}); };
   V3.regioes = regioes; V3.nivelar = () => { olho = ''; nivelar(); };             // de novo, mesmo com a câmera parada
   function nivelar() {                                                           // quem está perto da câmera passa para a peça completa, quem está longe para a leve, e quem está fora da tela não se desenha
-    const c = V3.cam, e = c.quaternion, w = c.view && c.view.enabled ? c.view : {offsetX: 0, offsetY: 0}, k = [c.position.x, c.position.y, c.position.z, c.fov, e.x * 30, e.y * 30, e.z * 30, e.w * 30, c.aspect * 5, w.offsetX / 30, w.offsetY / 30].map(v => v.toFixed(1)).join() + (V3.detalhe || 1); if (k === olho) return; olho = k; V3.olhou++;
-    c.updateMatrixWorld(); _p.copy(c.projectionMatrix); for (const q of [0, 4, 8, 12]) { _p.elements[q] *= 0.8; _p.elements[q + 1] *= 0.8; } vista.setFromProjectionMatrix(_p.multiply(c.matrixWorldInverse));
-    const ermo = innerHeight * V3.nitidez * 0.09 * (V3.detalhe || 1); for (const {im, perto, longe, area: [x0, z0, x1, z1]} of trocas) { const g = V3.longeDaCamera(Math.min(x1, Math.max(x0, c.position.x)), 1, Math.min(z1, Math.max(z0, c.position.z))) > ermo ? longe : perto; if (im.geometry !== g) im.geometry = g; }
+    const c = V3.cam, e = c.quaternion, w = c.view && c.view.enabled ? c.view : {offsetX: 0, offsetY: 0}, k = [c.position.x, c.position.y, c.position.z, c.fov, e.x * 30, e.y * 30, e.z * 30, e.w * 30, c.aspect * 5, c.near, w.offsetX / 30, w.offsetY / 30].map(v => v.toFixed(1)).join() + (V3.detalhe || 1); if (k === olho) return; olho = k; V3.olhou++;
+    c.updateMatrixWorld(); for (const [f, k] of [[vista, 0.8], [justa, 0.94]]) { _p.copy(c.projectionMatrix); for (const q of [0, 4, 8, 12]) { _p.elements[q] *= k; _p.elements[q + 1] *= k; } f.setFromProjectionMatrix(_p.multiply(c.matrixWorldInverse)); }
+    const ermo = V3.ermo = innerHeight * V3.nitidez * 0.09 * (V3.detalhe || 1); for (const {im, perto, longe, area: [x0, z0, x1, z1]} of trocas) { const g = V3.longeDaCamera(Math.min(x1, Math.max(x0, c.position.x)), 1, Math.min(z1, Math.max(z0, c.position.z))) > ermo ? longe : perto; if (im.geometry !== g) im.geometry = g; }
     const menor = 1.5 * Math.tan(c.fov * Math.PI / 360) / innerHeight / (V3.detalhe || 1);      // de que tamanho é, a um passo de distância, uma peça de um ponto e meio na tela
     for (const {o, raios, ate, c: m, raio, n} of regioes) {
       const d = Math.max(0.1, _v.copy(m).applyMatrix4(o.matrixWorld).distanceTo(c.position) - raio) * menor; let a = 0, b = n; while (a < b) { const q = (a + b) >> 1; if (raios[q] >= d) a = q + 1; else b = q; } o.geometry.setDrawRange(0, a ? ate[a - 1] : 0);
     }
     for (const {l, por, perto, raio} of niveis) {
-      let a = 0, b = 0, mudou = false; for (let i = 0; i < perto.length; i++) { const e = l.ms[i].elements, p = !V3.naVista(e[12], e[13], e[14], raio) ? 3 : !l.leve || V3.longeDaCamera(e[12], e[13], e[14]) < l.lim * (perto[i] === 1 ? 1.1 : 1) * (V3.detalhe || 1) ? 1 : 0; if (p !== perto[i]) { perto[i] = p; mudou = true; } }
+      let a = 0, b = 0, mudou = false; for (let i = 0; i < perto.length; i++) { const e = l.ms[i].elements, p = !V3.naVista(e[12], e[13], e[14], raio, true) ? 3 : !l.leve || V3.longeDaCamera(e[12], e[13], e[14]) < l.lim * (perto[i] === 1 ? 1.1 : 1) * (V3.detalhe || 1) ? 1 : 0; if (p !== perto[i]) { perto[i] = p; mudou = true; } }
       if (!mudou) continue; for (let i = 0; i < perto.length; i++) if (perto[i] !== 3) por(perto[i] ? l.im : l.leve, perto[i] ? a++ : b++, i);
       for (const [im, n] of l.leve ? [[l.im, a], [l.leve, b]] : [[l.im, a]]) { im.count = n; im.visible = n > 0; const M = im.instanceMatrix; M.updateRange.count = n * 16; M.needsUpdate = n > 0; if (im.instanceColor) { im.instanceColor.updateRange.count = n * 3; im.instanceColor.needsUpdate = n > 0; } if (im.geometry.attributes.pele) im.geometry.attributes.pele.needsUpdate = n > 0; }
     }
@@ -454,7 +458,7 @@ window.V3 = (() => {
     sombraMacia();
     F.sombra(ren, silhuetas);                                                     // a do que está parado fica guardada; só a de quem anda se refaz
     F.cuidar(ren, async () => {                                                   // a placa de vídeo soltou a página e voltou vazia: refaz o que só existia nela
-      F.sombra(ren, silhuetas); if (cena.environment) { cena.environment.dispose(); cena.environment = reflexos(ren); } await F.aquecer(ren, cena, cam, V3.imagem && V3.imagem.ligada ? V3.imagem.alvo() : null); V3.sombra();
+      F.sombra(ren, silhuetas); if (cena.environment) { cena.environment.dispose(); cena.environment = reflexos(ren); } await preparar(); V3.sombra();
     });
     ren.shadowMap.autoUpdate = false;                                             // a sombra só é refeita quando algo muda de lugar
     aniso = Math.min(V3.fraco ? 4 : 8, ren.capabilities.getMaxAnisotropy());
@@ -478,6 +482,18 @@ window.V3 = (() => {
     if (V3.imagem && !V3.cfg.semAO) V3.imagem.iniciar(ren, cena, cam);
     ajustar();
     addEventListener('resize', ajustar);
+    /** Atrás da tela de carregamento, a placa de vídeo recebe tudo o que vai usar: primeiro os programas (F.aquecer) e, num quadro só, as peças e as
+     *  pinturas, até as que ainda estão escondidas ou longe da câmera. De cada uma basta um triângulo. Assim nada estreia no meio de um voo. */
+    async function preparar() {
+      const alvo = V3.imagem && V3.imagem.ligada ? V3.imagem.alvo() : null, volta = [], faixas = new Map(); await F.aquecer(ren, cena, cam, alvo); if (V3.cfg.rapido) return;      // rapido: os testes sem placa de vídeo
+      cena.traverse(o => {
+        if (o.isLight || silhuetas.includes(o)) return; const g = o.geometry; volta.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh) o.count = 1;
+        if (g && !faixas.has(g)) { faixas.set(g, [g.drawRange.start, g.drawRange.count, g.instanceCount]); g.setDrawRange(0, 3); if (g.isInstancedBufferGeometry) g.instanceCount = 1; }
+      });
+      ren.shadowMap.needsUpdate = false;                                          // a sombra não entra nesta: ela é guardada, e tem de sair inteira
+      try { ren.setRenderTarget(alvo); ren.render(cena, cam); } catch (e) { /* cada coisa sobe quando aparecer, como sempre foi */ }
+      finally { ren.setRenderTarget(null); for (const [o, v, f, n] of volta) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; } for (const [g, [de, n, k]] of faixas) { g.setDrawRange(de, n); if (g.isInstancedBufferGeometry) g.instanceCount = k; } }
+    }
     /** Uma parte da tela, à direita ou embaixo (0 a 1), fica ocupada: o galpão se centra no que sobra. V3.espaco() devolve tudo. */
     V3.espaco = (direita = 0, embaixo = 0) => { ocupado.ax = direita; ocupado.ay = embaixo; };
     /** A parte da tela que o painel não cobre, em pixels. */
@@ -504,7 +520,7 @@ window.V3 = (() => {
       V3.andamento = i / lista.length; aoAndar(V3.andamento); if (performance.now() - t > 40) { await new Promise(r => setTimeout(r, 0)); t = performance.now(); }
       try { lista[i].fn(V3); } catch (e) { V3.erros.push(`${lista[i].nome}: ${e.message}`); }
     }
-    fecharTudo(); F.montado(); await F.aquecer(ren, cena, cam, V3.imagem && V3.imagem.ligada ? V3.imagem.alvo() : null); V3.andamento = 1; aoAndar(1);
+    fecharTudo(); F.montado(); await preparar(); V3.andamento = 1; aoAndar(1);
 
     if (V3.cfg.regiao) enquadrar(V3.cfg.regiao, V3.cfg.angulo);
     const relogio = new THREE.Clock();
@@ -527,8 +543,8 @@ window.V3 = (() => {
       F.passar(agora, bruto, () => { for (let t = Math.min(0.25, bruto), k = Math.max(1, Math.ceil(t / 0.05)), i = 0; i < k; i++) andar(t / k); }, desenhar);      // aparelho lento: mais passos por quadro, para ninguém andar em câmera lenta
     };
     const desenhar = () => {
-      const agora = V3.agora(); nivelar(); F.horaDaSombra(agora);
-      const longe = cam.position.distanceTo(ctl.target), perto = Math.min(14, Math.max(0.22, longe * 0.035)); if (Math.abs(perto - cam.near) > cam.near * 0.12) { cam.near = perto; cam.updateProjectionMatrix(); }
+      const agora = V3.agora(), longe = cam.position.distanceTo(ctl.target), perto = Math.min(14, Math.max(0.22, longe * 0.035)); if (Math.abs(perto - cam.near) > cam.near * 0.12) { cam.near = perto; cam.updateProjectionMatrix(); }
+      nivelar(); for (const a of noQuadro) rodar(a, 0, agora); F.horaDaSombra(agora);
       cena.fog.near = 90 + longe * 1.35; cena.fog.far = 260 + longe * 2.6; cena.fog.color.copy(V3.FUNDO); if (V3.imagem && V3.imagem.ligada) cena.fog.color.convertLinearToSRGB();      // no quadro à parte a névoa entra com a cor já pronta
       if (V3.imagem && V3.imagem.ligada) V3.imagem.desenhar(); else { ren.render(cena, cam); F.contar(); }
       V3.quadros++;

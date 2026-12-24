@@ -15,7 +15,7 @@ V3.ponte = (() => {
     caiu: avisar('caiu'),                                              // o galpão não montou ou parou: o motivo
     montou: avisar('montou'),                                          // tudo no lugar: o painel manda o dia, que já entra no primeiro quadro
     // ---------- do painel para cá ----------
-    estado(d) { if (V3.dia.receber) V3.dia.receber(d); },              // {ini, agora, cages, ev}, no formato da planilha
+    estado(d) { if (V3.dia && V3.dia.receber) V3.dia.receber(d); },    // {ini, agora, cages, ev}, no formato da planilha. Pode chegar com os arquivos do galpão ainda carregando: em montou o painel manda de novo
     retrato: () => (V3.dia.retrato ? V3.dia.retrato() : []),           // o que está na tela, gaiola por gaiola
     cobrir(on) { if (V3.dia.cobrir) V3.dia.cobrir(on); },              // uma janela cheia do painel abriu ou fechou por cima
     /** Para onde olhar: uma vista de V3.vistas ou {tipo: 'gaiolas', ids}. */
