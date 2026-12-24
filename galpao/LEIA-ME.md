@@ -131,13 +131,9 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 - Mudou o caminho, a velocidade ou um objeto do chão? `node telas/entorno.test.js goleiro reprocesso vez`, na pasta `testes`, mede tudo de novo.
 - Mudou quem entra ou sai por uma passagem? `node telas/entorno.test.js horas` deixa o galpão andando três horas e acusa quem ficar preso esperando a vez.
 
-## 6. Bancada do Flow · `cenas/bancada.js`
+## 6. Bancada do Flow
 
-**O que tem de acontecer:** um gesto específico de quem trabalha na bancada.
-
-**Já existe:** tirar a etiqueta da impressora, virar para o volume e mandar para a esteira, em marcação.
-
-**Falta:** nada de novo. O dono aprovou a bancada e o Flow como estão, em 23/12/2026: gente viva, em volta sem fim, e só.
+**Pronta.** O dono aprovou a bancada e o Flow como estão, em 23/12/2026: gente viva, em volta sem fim, e só. Não tem cena própria: quem trabalha ali se mexe por `js/pessoas.js`.
 
 ## 7. As outras áreas · `cenas/areas.js`
 
@@ -185,7 +181,10 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 **Pronto.** Uma volta só e rápida, de 25 segundos, por dentro de cada setor: pico de velocidade, freada, pico de velocidade, freada. O dono trocou por ela o vídeo comprido, em 23/12/2026. No modo standby, ela se repete.
 
-O vídeo comprido, `cenas/passeio.js`, ficou sem uso: está desligado (`pronta: false`).
+- **Nada estreia no meio da volta.** Atrás da tela de carregamento, `V3.fluidez.subir()` manda para a placa de vídeo tudo o que existe no galpão. Uma peça que só aparece no meio de uma cena, como a prancheta, se declara com `V3.prever(() => [malhas])`.
+- **A nitidez se ajusta antes.** Na primeira volta, cada meio segundo aprende quanto a placa aguenta. Nas outras, a imagem já chega ajustada ao pedaço pesado e volta a ser inteira logo depois. Fica lembrado no aparelho (`V3.fluidez.passeio`, em `js/fluidez.js`).
+- **Só se desenha o que a câmera vê.** Quem põe muita peça que anda escolhe, em `V3.aoDesenhar`, as que vão para a placa: `V3.naVista(x, y, z, raio, true)`.
+- **Sair no meio:** mexeu o mouse, para no mesmo quadro e volta ao ponto exato. Depois de mexer em qualquer uma destas quatro coisas, rode `node telas/galpao.test.js sair`.
 
 ## 10. A abertura · `cenas/abertura.js`
 

@@ -136,13 +136,14 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2, e continua valendo.
 - Cena de demonstração: a do guia (a gaiola, o QR atrás da prancheta e só então outra pessoa).
 - **Pronto quando:** um teste solta gaiolas de todos os tipos de lugar com o mapa cheio e nenhuma encosta em outra, na carretilha, na esteira ou em pessoa parada.
 
-**B7 · Passeio e recebimento para** (`cenas/passeio.js`, `parada.js`, `replica.js`, `replica/`) · peso 8
+**B7 · Passeio e recebimento para** (`js/app.js`, `cenas/parada.js`, `replica.js`, `replica/`) · peso 8
+- *O vídeo comprido deu lugar à volta de 25 segundos (decisão 16), e `cenas/passeio.js` saiu em 24/12/2026.*
 - **No painel:** o Passeio mostra só o que é real. No stage, vai às ruas que estão sendo bipadas; na expedição, acompanha a gaiola que sai; parado, percorre o galpão como está. As barras do painel somem (`V3.ponte.filme(true)`) e voltam no fim.
 - **Na página do galpão:** o vídeo completo do guia, com o turno de exemplo.
 - A cena `parada` (a bancada para o recebimento) é só desse vídeo: no painel ela não toca.
 - Um toque, a roda do mouse ou Esc param.
 
-**B8 · A parte de cima** (`cenas/bancada.js`, `cenas/topo.js`, `js/areas-topo.js`, `js/esteira.js`) · peso 4
+**B8 · A parte de cima** (`cenas/topo.js`, `js/areas-topo.js`, `js/esteira.js`) · peso 4
 - A bancada e quem abastece a esteira ficam como estão (o dono aprovou). Área PS e recebimento: um gesto simples, em volta sem fim.
 
 **B9 · Testes e guia do galpão** (`testes/telas/galpao.test.js`, `testes/telas/galpao.js`, `testes/foto-galpao.js`, `galpao/LEIA-ME.md`) · peso 4
@@ -154,7 +155,7 @@ O seu total é 54. O da Frente A também é 54: a ponte com o painel, os lugares
 **Seus** (só você muda):
 - `galpao/index.html`, `galpao/css/galpao.css`, `galpao/LEIA-ME.md`, `galpao/replica/*`
 - `galpao/js/`: `app.js`, `tempo.js`, `pessoas.js`, `esteira.js`, `areas-topo.js`, `camera.js` (novo), `diretor.js` (novo)
-- `galpao/cenas/`: `motor.js`, `poses.js`, `replica.js`, `pedestres.js`, `stage.js`, `saida.js`, `parada.js`, `bancada.js`, `passeio.js`, `abertura.js` (novo), `topo.js` (novo)
+- `galpao/cenas/`: `motor.js`, `poses.js`, `replica.js`, `pedestres.js`, `stage.js`, `saida.js`, `parada.js`, `abertura.js` (novo), `topo.js` (novo)
 - `testes/foto-galpao.js`, `testes/telas/galpao.js`, `testes/telas/galpao.test.js` (novo)
 - `equipe/PLANO-B.md` e `equipe/ESTADO-B.md`
 

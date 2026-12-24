@@ -139,7 +139,7 @@ O dono pediu fluidez e consertos na hora, com a outra sessão fechada: `nucleo.j
 ## Preciso do A
 
 1. **Registrar no `PROTOCOLO.md`**, na seção 2, as decisões 14 a 17 de cima.
-2. **Painel da direita (A5):** o item 8 de cima. O modelo aprovado pelo dono já aparece nas cenas de demonstração, ao lado do galpão. É a própria ficha de `js/painel/lateral.js`, sem o resto da página. O quadradinho que mudou dá um pulo e acende em amarelo (`galpao/replica/planilha.js`, `acende`): vale fazer igual no painel. Se a ficha ficar mais alta, avise: o quadro das cenas tem 440 por 440, e o teste do galpão acusa.
+2. **Painel da direita (A5):** o item 8 de cima. O modelo aprovado pelo dono já aparece nas cenas de demonstração, ao lado do galpão. É a própria ficha de `js/painel/lateral.js`, sem o resto da página. O quadradinho que mudou dá um pulo e acende em amarelo: hoje quem faz isso é a própria ficha (`js/painel/lateral.js`). Se a ficha ficar mais alta, avise: o quadro das cenas tem 440 por 440, e o teste do galpão acusa.
 3. **Área BIG e Tintas e Pneus (A9):** o item 5 de cima.
 4. **A ponte e as gaiolas de verdade no `main`** (os dois commits do `frente-a`): a sessão 2 desta frente depende delas.
 
