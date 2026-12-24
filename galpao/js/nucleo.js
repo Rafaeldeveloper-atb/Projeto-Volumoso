@@ -113,6 +113,7 @@ window.V3 = (() => {
   }
 
   // Material de quem atravessa uma passagem: do lado de fora da parede cada ponto vai se desfazendo, até sumir de vez a 3,7 dela.
+  // frente: e o que está para trás desta linha (z) vai ficando da cor do escuro lá de fora, até sumir nele 8 depois. É de lá que vêm os veículos.
   V3.queSome = (m, frente) => {
     const antes = m.onBeforeCompile, {X0, X1} = V3.CASA; m.customProgramCacheKey = () => 'some ' + frente + antes.toString();
     m.onBeforeCompile = (s, r) => {
@@ -122,8 +123,9 @@ window.V3 = (() => {
           q = instanceMatrix * q;
         #endif
         vMundo = ( modelMatrix * q ).xyz; }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;').replace('#include <clipping_planes_fragment>', `float fora = ( max( ${X0.toFixed(2)} - vMundo.x, vMundo.x - ${X1.toFixed(2)} ) - 0.3 ) / 3.4;${frente === undefined ? '' : ` fora = max( fora, ( ${frente.toFixed(2)} - vMundo.z ) / 8.0 );`}
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;').replace('#include <clipping_planes_fragment>', `float fora = ( max( ${X0.toFixed(2)} - vMundo.x, vMundo.x - ${X1.toFixed(2)} ) - 0.3 ) / 3.4;
         if ( fora > 0.0 && fora > fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;`);
+      if (frente !== undefined) { s.uniforms.noite = {value: V3.fora.color}; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 noite;').replace('#include <encodings_fragment>', `gl_FragColor.rgb = mix( gl_FragColor.rgb, noite, smoothstep( 0.0, 8.0, ${frente.toFixed(2)} - vMundo.z ) );\n#include <encodings_fragment>`); }
     }; return m;
   };
 

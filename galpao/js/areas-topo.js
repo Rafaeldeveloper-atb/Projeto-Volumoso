@@ -113,7 +113,7 @@ V3.modulo('areas-topo', V3 => {
   // ===================== caminhão da entrada (um objeto só, que pode andar na linha do tempo) =====================
   V3.caminhao = (() => {
     const g = new THREE.Group(), LW = 5.1, H0 = 1.0, CL = 4.4, BL = 15, BH = 7.3, zb = -CL - 0.55 - BL / 2, yb = H0 + 0.6 + BH / 2, W = LW + 0.5;
-    const pint = V3.pintar(V3.modelo(V3.fraco ? 'caminhaoLeve' : 'caminhao'), ['#eef0f3', '#0a121c', '#1c1f26', '#d4d8de', '#e8eef6', '#ff9414', '#8d939d', '#3a3f49']), malha = (geo, m) => { const x = new THREE.Mesh(geo, m); x.castShadow = x.receiveShadow = true; g.add(x); };
+    const pint = V3.pintar(V3.modelo('caminhao'), ['#eef0f3', '#0a121c', '#1c1f26', '#d4d8de', '#e8eef6', '#ff9414', '#8d939d', '#3a3f49']), malha = (geo, m) => { const x = new THREE.Mesh(geo, m); x.castShadow = x.receiveShadow = true; g.add(x); };
     malha(V3.so(pint, [0, 2, 3, 4, 5, 6, 7]), M.lustro); malha(V3.so(pint, [1]), V3.mat('#ffffff', {vertexColors: true, roughness: 0.05, metalness: 0.2, envMapIntensity: 1.7}));
     g.add(V3.avulsa(M.lustro, b => {                                             // baú: chapa lisa com perfis de alumínio, rebites e portas atrás; chassi, para-lamas, tanque
       b.cubo('#f3f4f6', 0, yb, zb, W, BH, BL, {b: 0.1, n: 2}); for (const s of [-1, 1]) { for (const y of [yb - BH / 2 + 0.1, yb + BH / 2 - 0.08]) b.cubo('#c5cad2', s * (W / 2 - 0.02), y, zb, 0.13, 0.24, BL + 0.06, {b: 0.04}); for (const z of [zb - BL / 2 + 0.06, zb + BL / 2 - 0.06]) b.cubo('#c5cad2', s * (W / 2 - 0.05), yb, z, 0.18, BH, 0.18, {b: 0.06}); for (let i = 1; i < 12; i++) b.cubo('#e6e9ed', s * (W / 2 + 0.004), yb, zb - BL / 2 + i * BL / 12, 0.035, BH - 0.5, 0.09, {b: 0.015}); }

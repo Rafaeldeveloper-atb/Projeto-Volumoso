@@ -50,7 +50,7 @@ const pedido = () => innerWidth * innerHeight * Math.pow(Math.min(devicePixelRat
 // ===================== a sombra guardada =====================
 // Duas camadas: 1 = o que está parado, desenhado uma vez e guardado; 2 = quem anda. A cada passo de quem anda, os pedaços do mapa de sombras
 // por onde ele passou voltam a ser os guardados, e ele é desenhado por cima. Quem anda diz onde está: V3.vivo(marca => marca(x, y, z, raio)).
-const GRADE = 32, vivos = [], usados = new Uint8Array(GRADE * GRADE), luz = new THREE.Vector4(); let fixaSuja = true, vivaSuja = true, fezFixa = -1e9, fezViva = -1e9, limpou = 0, refazer = true, guarda = null;
+const GRADE = 32, vivos = [], usados = new Uint8Array(GRADE * GRADE), luz = new THREE.Vector3(); let fixaSuja = true, vivaSuja = true, fezFixa = -1e9, fezViva = -1e9, limpou = 0, refazer = true, guarda = null;
 V3.sombra = () => { fixaSuja = vivaSuja = true; };                               // algo parado, que faz sombra, mudou de lugar
 V3.sombraViva = () => { vivaSuja = true; };                                      // só quem está em V3.vivo ou V3.viva andou
 V3.vivo = f => { vivos.push(f); };

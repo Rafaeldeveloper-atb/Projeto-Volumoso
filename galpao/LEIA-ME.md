@@ -17,7 +17,7 @@ Este guia tem duas partes: **como o galpão funciona** e **o escopo do que falta
 |---|---|
 | `index.html`, `css/galpao.css` | A página, os botões e a linha do tempo. |
 | `js/nucleo.js` | Medidas, luz, materiais, câmera, relógio e as passagens (`V3.PASSAGENS`). |
-| `js/planta.js`, `js/modelos.js` | A geometria da planta e as malhas prontas (pessoa e caminhão). Não editar à mão. |
+| `js/planta.js`, `js/modelos.js` | A geometria da planta e as malhas prontas (pessoa, sacos, cabine do caminhão, carro e furgão). Não editar à mão. |
 | `js/predio.js`, `js/chao.js`, `js/letreiros.js`, `js/caixas.js` | Paredes e portões, pintura do piso, placas e volumes. |
 | `js/esteira.js`, `js/gaiolas.js` | A esteira com os pacotes andando e as gaiolas. |
 | `js/areas-topo.js`, `js/areas-esquerda.js`, `js/areas-baixo.js` | Cada área com os objetos dela. |
@@ -137,15 +137,19 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 ## 8. Chegada de veículos · `cenas/veiculos.js`
 
-**O que tem de acontecer**
-1. O veículo entra pela ENTRADA DE VEÍCULOS.
-2. Dobra à direita de quem dirige, que é a **esquerda da imagem**, como a seta pintada no chão.
-3. Segue direto para a expedição e some na passagem.
-4. Em volta sem fim, um por vez, alternando: caminhão, depois carro, depois Fiorino e outros.
+**Pronta.** Roda sozinha, em volta sem fim, no galpão e no mapa do painel.
 
-**Já existe:** o caminho, a curva, o sumiço, o intervalo e três blocos lisos do tamanho certo de cada veículo.
+1. Um por vez, com uma pausa de 6 a 14 segundos: um caminhão, um carro, um furgão, e de novo. O carro volta de outra cor.
+2. Cada um sai do escuro lá de fora, com os faróis acesos, e entra pela ENTRADA DE VEÍCULOS.
+3. Freia, liga a seta e dobra à direita de quem dirige, que é a **esquerda da imagem**, como a seta pintada no chão.
+4. Segue para a expedição e some na passagem.
 
-**Falta:** o desenho dos veículos. Leve, sem marca nem logotipo, mas que não passe despercebido. O caminhão grande de hoje não cabe na curva: usar um de até 13 de comprimento.
+**Como mexer**
+- Medidas, cores, velocidade e caminho de cada um ficam na tabela `TIPOS`. Veículo novo: mais uma linha nela.
+- Quem segue o caminho são as rodas da frente; as de trás vão atrás delas. Por isso o caminhão abre a curva antes de dobrar.
+- O caminho de cada um foi achado com as peças de verdade em volta. Mudou alguma medida? `node telas/entorno.test.js veiculos`, na pasta `testes`, mede a folga de novo: nada pode encostar em poste, parede, baliza ou defensa.
+- Se a câmera de quem anda por dentro estiver bem no caminho, o próximo espera ela sair.
+- Quem pede pouco movimento no aparelho não vê os veículos: fica o caminhão parado, como antes.
 
 ## 9. O Passeio vira um vídeo · `cenas/passeio.js`
 
