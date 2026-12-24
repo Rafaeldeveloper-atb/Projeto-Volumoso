@@ -19,7 +19,7 @@ Este guia tem duas partes: **como o galpão funciona** e **o escopo do que falta
 | `js/nucleo.js` | Medidas, luz, materiais, câmera, relógio e as passagens (`V3.PASSAGENS`). |
 | `js/planta.js`, `js/modelos.js` | A geometria da planta e as malhas prontas (pessoa, sacos, cabine do caminhão, carro e furgão). Não editar à mão. |
 | `js/predio.js`, `js/chao.js`, `js/letreiros.js`, `js/caixas.js` | Paredes e portões, pintura do piso, placas e volumes. |
-| `js/esteira.js`, `js/gaiolas.js` | A esteira com os pacotes andando e as gaiolas. |
+| `js/esteira.js`, `js/gaiolas.js` | A esteira com os pacotes andando e as gaiolas. Só vai para a placa de vídeo a gaiola que a câmera vê, com mais ou menos detalhe conforme a distância (`JOGOS`). |
 | `js/areas-topo.js`, `js/areas-esquerda.js`, `js/areas-baixo.js` | Cada área com os objetos dela. |
 | `js/pessoas.js` | As pessoas: corpo, passos, poses, o que vai na mão e quem mora no galpão. |
 | `js/tempo.js` | O turno: que gaiolas estão no galpão em cada hora. A hora só muda pela linha do tempo. |
@@ -189,11 +189,13 @@ O vídeo comprido, `cenas/passeio.js`, ficou sem uso: está desligado (`pronta: 
 
 ## 10. A abertura · `cenas/abertura.js`
 
-**Pronta.** Um voo só, sem corte, de menos de 8 segundos: sai de baixo, do fundo do galpão, onde o Flow etiqueta; recua por cima da esteira, entre as gaiolas; sobe por cima da planta e abre a visão geral.
+**Pronta.** Um voo só, sem corte, de 5 segundos: sai de baixo, do fundo do galpão, onde o Flow etiqueta; recua por cima da esteira, entre as gaiolas; sobe por cima da planta e abre a visão geral.
 
 - As paradas estão em `VOO`. Entre uma e outra, a câmera não para: quem faz a curva é `V3.filmarPor(paradas, espera)`, de `js/camera.js`.
 - Nunca menos de 22 graus de inclinação: abaixo disso o telhado aparece no meio do caminho.
+- As barras do painel entram do topo ao rodapé, `BARRAS` segundos antes do fim, com a câmera ainda chegando.
 - Um toque, um clique, a roda do mouse ou uma tecla levam depressa para o fim, sem abrir nada.
+- Nada aparece pela primeira vez no meio do voo: `preparar()`, de `js/nucleo.js`, manda tudo para a placa de vídeo antes de a tela de carregamento sair.
 - Sem voo: quem pede pouco movimento no aparelho, carga comprida demais e placa de vídeo que não dá conta. O mapa abre direto na visão geral.
 - `?abertura` no endereço pede o voo (é o que o painel faz). `?cena=abertura` ensaia, em volta.
 

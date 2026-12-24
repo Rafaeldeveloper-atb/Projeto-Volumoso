@@ -83,7 +83,7 @@ Combinado com o dono, na mesma data:
 - Saída feita pelo botão do painel: a gaiola some sem o personagem.
 - No painel, o Passeio mostra só o que é real. O vídeo completo fica na página do galpão.
 - Rótulos que não cabem se juntam (`VF4 ×3`).
-- A abertura dura até 8 segundos.
+- A abertura dura 5 segundos (eram quase 8, até o dono pedir mais rápida, em 24/12).
 
 ## 3. Módulos
 
@@ -134,9 +134,9 @@ O dono pediu as duas frentes juntas, cada uma na sua parte, sem uma esperar pela
 
 | Entrega | Frente | O que é |
 |---|---|---|
-| **A-1 · A entrada** | A | Abertura mais rápida, gaiolas só onde a câmera vê (vale também para o passeio), os botões entrando do topo ao rodapé |
+| **A-1 · A entrada** | A | **Pronta em 24/12.** Abertura mais rápida, gaiolas só onde a câmera vê (vale também para o passeio), os botões entrando do topo ao rodapé |
 | **A-2 · A união** | A | O que o mapa de hoje faz e o novo ainda não faz; depois, função por função do painel, nos dois mapas |
-| **B-1 · Os dois consertos** | B | O botão do aviso com uma janela aberta e a barra de cima no celular. As receitas estão em `ESTADO-A.md` |
+| **B-1 · Os dois consertos** | B | **Prontos em 24/12**, conferidos pela Frente A. O botão do aviso com uma janela aberta e a barra de cima no celular. As receitas estão em `ESTADO-A.md` |
 | **B-2 · O passeio e o standby** | B | O próximo setor pronto antes de a câmera chegar, e a saída do standby em qualquer instante. Começa quando a A-1 estiver no `main` |
 | **Revisão cruzada** | A e B | Cada uma confere a entrega da outra logo depois que ela entra no `main` |
 
@@ -245,7 +245,7 @@ A animação começa em até 1 segundo depois que o painel recebe o bip. Como o 
 
 - Uma vez: `npm install` na pasta `testes`.
 - Antes de integrar: `npm test` na pasta `testes`, com tudo certo. Os testes do 3D rodam sozinhos, no fim. Com pressa: os que têm partes (a lista está no começo do arquivo) podem rodar uma parte em cada janela, até quatro ao mesmo tempo.
-- A régua de peso: `node telas/peso.js passeio` ou `abertura`, na pasta `testes`. Diz quantos triângulos vão para a placa de vídeo em cada quadro e quantos deles estão fora da tela. Dá o mesmo número em qualquer computador: medir antes e depois de mexer no galpão.
+- A régua de peso: `node telas/peso.js passeio` ou `abertura`, na pasta `testes`. Diz quantos triângulos vão para a placa de vídeo em cada quadro e quantos deles estão fora da tela. Dá o mesmo número em qualquer computador: medir antes e depois de mexer no galpão. O limite de cada um está em `telas/peso.test.js`, que também confere se nada some da tela.
 - Zero erro e zero aviso no console.
 - Se um teste falhar, conserta-se a causa. Nunca se pula, apaga ou afrouxa um teste.
 
