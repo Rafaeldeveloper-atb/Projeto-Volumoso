@@ -12,7 +12,7 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
 
 (async () => {
   const {sujeira, aceitar, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 60, args: EM_3D});
-  const abrir = async (nome, busca, antes) => { const pg = await d.abrir(nome, 'computador', 'about:blank', TELA); aceitar.set(pg, DO_SOFTWARE); if (antes) await antes(pg); await pg.goto(`${d.PAINEL}${busca}`); return pg; };
+  const abrir = async (nome, busca, antes) => { const pg = await d.abrir(nome, 'computador', 'about:blank', TELA); aceitar.set(pg, DO_SOFTWARE); if (antes) await antes(pg); await pg.goto(`${d.PAINEL}${busca}`, {waitUntil: 'domcontentloaded'}); return pg; };
   const noStage = () => d.gaiolas().filter(c => c.st === 'arm').map(c => [c.id, c.r, c.side, c.rua, c.area, c.pos]).sort((a, b) => a[0] - b[0]);
   const daTela = pg => pg.evaluate(() => { const V = document.querySelector('iframe').contentWindow.V3; return V.ponte.retrato().map(c => [c.id, c.r, c.side, c.rua, c.area, c.pos]).sort((a, b) => a[0] - b[0]); });
   const vivo = async (pg, ms = 60000) => { const sim = await esperar(pg, () => MAPA4D.vivo(), null, ms); if (sim) await pg.evaluate(() => { document.querySelector('iframe').contentWindow.V3.ren.setPixelRatio(0.25); }); return sim; };      // a imagem não é conferida aqui: com menos pontos, o 3D por software anda três vezes mais rápido
@@ -26,6 +26,9 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
     document.querySelector('iframe').contentWindow.eval(f);
   }), f);
   d.noStage(1, 'VF1', rua('B', 1)); d.noStage(2, 'VF2', rua('B', 1)); d.noStage(3, 'VC4', rua('A', 1)); d.aCaminho(4, 'VF1', rua('B', 1));
+
+  // rede muito lenta: um arquivo do galpão chega a cada 6 segundos. Ele abre lá atrás, enquanto o resto se confere (o fim dele está mais abaixo)
+  const devagar = abrir('rede muito lenta', '&mapa=4d&rapido&semao', async pg => { let n = 0; for (const f of ['js/camera', 'js/rotulos', 'cenas/saida']) { const espera = ++n * 6000; await pg.route(`**/galpao/${f}.js*`, async r => { await new Promise(ok => setTimeout(ok, espera)); await r.continue(); }); } });
 
   // ---------- abrir ----------
   const pg = await abrir('painel 4D', '&mapa=4d&rapido&semao', pg => pg.addInitScript(() => { window.enviado = []; }));
@@ -92,6 +95,13 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   // rede lenta: a planilha responde quando só uma parte dos arquivos do galpão chegou
   const lenta = await abrir('rede lenta', '&mapa=4d&rapido&semao', pg => pg.route('**/galpao/js/dia.js*', async r => { await new Promise(ok => setTimeout(ok, 2500)); await r.continue(); }));
   chk('os arquivos chegam devagar, com a planilha já respondendo: o galpão abre assim mesmo, com o dia certo', await vivo(lenta) && await esperar(lenta, n => document.querySelector('iframe').contentWindow.V3.ponte.retrato().length === n, noStage().length, 5000), await lenta.evaluate(() => MAPA4D.motivo)); await lenta.close();
+  const chegou = await devagar; chk('um arquivo a cada 6 segundos: rede lenta não é galpão parado, e ele abre', await vivo(chegou, 40000) && await chegou.evaluate(() => MAPA4D.motivo) === '', await chegou.evaluate(() => MAPA4D.motivo)); await chegou.context().close();
+  // um arquivo que não chega: nada de galpão pela metade
+  for (const [oque, f] of [['da câmera', 'js/camera'], ['do dia', 'js/dia'], ['de uma cena', 'cenas/saida']]) {
+    let n = 0; const sem = await abrir('sem o arquivo ' + oque, '&mapa=4d&rapido&semao', async pg => { aceitar.set(pg, /ERR_FAILED|GPU stall|GL Driver Message/); await pg.route(`**/galpao/${f}.js*`, r => (n++ ? r.continue() : r.abort())); });
+    chk(`o arquivo ${oque} não chegou: a planta entra, com as gaiolas do dia`, await reserva(sem, 20000) && await sem.evaluate(() => MAPA4D.motivo) === 'página' && await figuras(sem), await sem.evaluate(() => [MAPA4D.motivo, MAPA4D.vivo()]));
+    chk(`o arquivo ${oque}: o galpão tenta de novo sozinho e abre com o dia certo`, await vivo(sem, 60000) && await esperar(sem, n => document.querySelector('iframe').contentWindow.V3.ponte.retrato().length === n, noStage().length, 5000), await sem.evaluate(() => MAPA4D.motivo)); await sem.context().close();
+  }
   await semGalpao.context().close();
   const outraVersao = await abrir('painel com outro galpão', '&mapa=4d&rapido&semao', pg => pg.route('**/galpao/js/ponte.js*', async r => { const o = await r.fetch(); await r.fulfill({response: o, body: (await o.text()).replace(/versao: \d+/, 'versao: 99')}); }));
   chk('galpão de outra versão: a planta entra', await reserva(outraVersao, 8000) && await outraVersao.evaluate(() => MAPA4D.motivo) === 'versão', await outraVersao.evaluate(() => MAPA4D.motivo));
@@ -102,6 +112,9 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   chk('a réplica abre com a planta, sem galpão dentro', await esperar(replica, () => window.REPLICA && REPLICA.aberta && REPLICA.aberta(), null, 8000) && await replica.evaluate(() => !document.querySelector('iframe') && !MAPA4D.naTela() && document.querySelector('.stage').offsetWidth > 0), null);
   await replica.evaluate(() => { REPLICA.comecar([{r: ['VF1'], side: 'B', rua: 1, area: 'r', pos: 0}, {r: ['VC4'], side: 'A', rua: 1, area: 'r', pos: 0}]); }); chk('e mostra as gaiolas da cena', await figuras(replica) && await replica.evaluate(() => S.cages.length === 2), null);
   await replica.context().close();
+
+  const solta = await d.br.newContext(TELA), semDados = await solta.newPage(); await semDados.route('**/galpao/replica/planilha.js*', r => r.abort()); await semDados.goto(`${d.s.SITE}galpao/replica/index.html?mapa=4d`); await semDados.waitForTimeout(1500);      // fora do vigia: sem os dados, ela reclama no console mesmo
+  chk('a réplica sem os dados de exemplo: nem assim abre um galpão dentro do outro', await semDados.evaluate(() => !!window.REPLICA && !document.querySelector('iframe')), null); await solta.close();
 
   // ---------- sem pedir o 4D, nada muda ----------
   const padrao = await abrir('painel de sempre', ''); await esperar(padrao, () => figurasProntas, null, 12000);

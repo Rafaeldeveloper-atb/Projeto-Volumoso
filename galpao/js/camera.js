@@ -120,7 +120,7 @@ V3.modulo('vistas', V3 => {
     },
     aproximar(passo) { if (V3.cenas.tocando('abertura')) V3.vistas.parar(); if (voo && !firme) soltar(); if (!mexeu) { mexeu = true; V3.ponte.saiu(); } zoom += Math.log(1.35) * passo; ancora = null; },
     /** O voo do drone, que termina na visão geral (cenas/abertura.js). Quem pede pouco movimento no aparelho já começa nela. */
-    abertura() { const voa = V3.cenas.tocar('abertura'), geral = () => V3.vistas.ir({tipo: 'geral'}, {ja: true}); return voa ? voa.then(ate => ate && geral()) : geral(); },
+    abertura() { const voa = V3.cenas.tocar('abertura'), geral = () => V3.vistas.ir({tipo: 'geral'}, {ja: true}); if (!voa) V3.ponte.filme(false); return voa ? voa.then(ate => ate && geral()) : geral(); },      // sem voo, as barras do painel entram já
     /** Abertura: vai depressa para o fim, no embalo em que estava. Passeio: para. Voo comum: fica onde está. */
     parar() { if (V3.cenas.tocando('abertura')) { V3.vistas.ir({tipo: 'geral'}, {ms: 650, preso: true}); return; } V3.pararPasseio(); soltar(); },
     atual: () => atual,

@@ -15,6 +15,7 @@
   const script = (nome, fim) => new RegExp(`<script src="(?:\\.\\./)?js/${nome}\\.js[^>]*></script>${fim || ''}`);
   fetch(casa + 'index.html').then(r => { if (!r.ok) throw new Error('a página do sistema não abriu'); return r.text(); }).then(html => {
     const pagina = html.replace('<head>', `<head>\n<base href="${casa}">`).replace('</head>', (coletor ? '' : FICHA) + '</head>').replace(script('aparelho', '\\s*'), '').replace(script('config', '\\s*'), '').replace(script('api'), `<script src="${raiz}galpao/replica/planilha.js?v=fcdfc4d1"></script>`);
+    window.REPLICA = {};                                               // antes de tudo: se planilha.js não chegar, o painel daqui de dentro ainda sabe que é uma réplica, e não abre outro galpão
     document.open(); document.write(pagina); document.close();
   }).catch(() => { window.REPLICA = {falhou: true}; });               // sem a página, a cena segue sem a tela ao lado
 })();

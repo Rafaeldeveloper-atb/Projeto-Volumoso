@@ -6,10 +6,11 @@
 {
 const $ = s => document.querySelector(s);
 const carga = $('#carga'), cargaT = $('#cargaT'), cargaP = $('#cargaP');
-function falhar(m) { if (window.V3 && V3.ponte) V3.ponte.caiu(m); cargaT.textContent = m; carga.classList.add('erro'); carga.classList.remove('fora'); }
+/** m: o que se lê na tela; motivo: o que o painel recebe, quando vale a pena ele tentar de novo. */
+function falhar(m, motivo) { if (window.V3 && V3.ponte) V3.ponte.caiu(motivo || m); cargaT.textContent = m; carga.classList.add('erro'); carga.classList.remove('fora'); }
 function temWebGL() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (_) { return false; } }
 
-if (!window.THREE || !window.GEO || !window.V3) falhar('Não deu para carregar o 3D. Recarregue a página.');
+if (!window.THREE || !window.GEO || !window.V3 || window.FALTOU) falhar('Não deu para carregar o 3D. Recarregue a página.', 'página');      // faltou um arquivo: js/falta.js
 else if (!temWebGL()) falhar('Este aparelho não mostra 3D: o WebGL está desligado ou não existe nele.');
 else V3.montar(tela, k => { cargaP.style.width = Math.round(6 + k * 94) + '%'; cargaT.textContent = `Montando o galpão… ${Math.round(k * 100)}%`; }).catch(e => falhar('Não deu para montar o galpão (' + e.message + ').'));
 
