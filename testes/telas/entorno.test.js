@@ -159,7 +159,10 @@ PARTES.areas = async () => {
   for (const [nome, folga] of [['area-big', 0.3], ['tintas', 0.7], ['lideres', 0.2]]) { const l = [0, 1, 2].map(k => r[nome + k]); chk(`${nome}: a volta sai do lugar, termina e devolve cada um ao posto, também parada no meio`, l.every(q => q.foi === true && q.voltou && q.cortada && Object.values(q.longe).every(d => d > 3)), l); chk(`${nome}: ninguém atravessa mesa, palete ou volume, nem encosta em gente`, l.every(q => inteiro(q.o, folga) && q.o.gente[0] > 1.3), l.map(q => q.o)); }
   await pg.context().close();
   pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); const ar = await pg.evaluate(async () => { V3.cena.visible = false; const d = V3.cenas.diario, n = {}; let i = 0; for (let t = 0; t < 130; t++) { await V3.adiantar(1, 0.1); for (; i < d.length; i++) if (d[i].n === 1) n[d[i].cena] = (n[d[i].cena] || 0) + 1; if (i >= 300) i = d.length = 0; } return n; });
-  chk('areas: as voltas se repetem sozinhas', ['area-big', 'tintas', 'lideres'].every(k => ar[k] >= 3 && ar[k] <= 9), ar); await pg.context().close(); chk('areas: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
+  chk('areas: as voltas se repetem sozinhas', ['area-big', 'tintas', 'lideres'].every(k => ar[k] >= 3 && ar[k] <= 9), ar);
+  // ---------- o sorteio parado num número só: nenhuma volta sem fim pode ficar sorteando até dar certo, porque a página inteira pararia com ela ----------
+  const presa = await pg.evaluate(async () => { const sempre = [...V3.cenas.lista].filter(([, d]) => d.sempre && d.pronta).map(([nome]) => nome), presa = []; for (const v of [0, 0.5, 0.999]) { let n = 0; Math.random = () => { if (++n > 4000) { presa.push([v, (V3.cenas.diario[V3.cenas.diario.length - 1] || {}).texto]); throw new Error('sorteio sem fim'); } return v; }; sempre.forEach(nome => V3.cenas.parar(nome)); for (let t = 0; t < 60; t++) { n = 0; await V3.adiantar(1, 0.1); } } return {presa, voltas: sempre.length}; });
+  chk('areas: com qualquer sorteio, nenhuma volta prende a página', !presa.presa.length && presa.voltas >= 6, presa); await pg.context().close(); chk('areas: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
 };
 
 (async () => {

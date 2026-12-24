@@ -25,7 +25,7 @@ V3.modulo('cenas-goleiro', V3 => {
     const [ps, gol] = await c.junto([c.chama('ps'), c.chama('goleiro')]), olhos = new Map([[ps, rosto(gol.p)], [gol, rosto(ps.p)]]), encara = (a, seg) => a.mira(olhos.get(a), seg); c.depois(() => { for (const a of [ps, gol]) a.mira(null, 0.4); });
     const concorda = (a, n) => { const o = olhos.get(a); let t = 0; return c.tarefa(dt => { t += dt / 0.44; o.baixa = t < n ? 0.36 * Math.sin(PI * (t % 1)) ** 2 : 0; return t >= n; }); };      // que sim, com a cabeça
     let ultima = -1; const fala = async (a, b, n) => {
-      b.pose(c.sorteia(OUVE), 0.6); for (let i = 0; i < n; i++) { let q = ultima; while (q === ultima) q = Math.floor(c.acaso(0, FALA.length)); ultima = q; await a.pose(FALA[q], c.acaso(0.36, 0.52), {antes: 0.12, depois: 0.35}); await c.espera(c.acaso(0.3, 0.8)); }
+      b.pose(c.sorteia(OUVE), 0.6); for (let i = 0; i < n; i++) { ultima = (ultima + 1 + Math.floor(c.acaso(0, FALA.length - 1))) % FALA.length; await a.pose(FALA[ultima], c.acaso(0.36, 0.52), {antes: 0.12, depois: 0.35}); await c.espera(c.acaso(0.3, 0.8)); }
       concorda(b, c.sorteia([1, 2])); await a.pose('parado', 0.5);
     };
     const mostra = async (a, b, o) => {                                // o olhar vai antes da mão, e quem ouve olha para lá um pouco depois

@@ -79,7 +79,7 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 **Pronto:** o lugar dela em cada rua e no XPT (`V3.frenteDaRua`), o gesto, a luz, o clarão na gaiola e a réplica.
 
-**Falta:** ligar aos bips de verdade, no painel (`js/diretor.js`).
+**No painel:** ligada aos bips de verdade por `js/diretor.js`. Só se anima na rua que está aberta na tela.
 
 ## 2. Simular saída · `cenas/saida.js`
 
@@ -91,7 +91,7 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 **Pronto:** o gesto de virar a prancheta, o QR igual ao de `qr/expedicao.svg`, e o caminho de qualquer gaiola (fileira, ilhota e sombra), com as mãos no tubo e sem encostar em nada (`V3.saida`).
 
-**Falta:** ligar aos bips de verdade, no painel (`js/diretor.js`).
+**No painel:** ligada aos bips de verdade por `js/diretor.js`. Só se anima na rua que está aberta na tela.
 
 ## 3. O recebimento para · `cenas/parada.js`
 
