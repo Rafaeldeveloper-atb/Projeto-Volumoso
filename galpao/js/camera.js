@@ -1,6 +1,7 @@
 // Galpão 4D do volumoso · VISTAS: de onde se vê o galpão. É por aqui que o painel, os botões e as cenas pedem a câmera:
 //   await V3.vistas.ir({tipo: 'rua', lado: 'B', rua: 3})      true quando a câmera chegou, false se foi interrompida; {ja: true}: sem voo
 //   V3.vistas.aproximar(1 ou -1)   V3.vistas.parar()   V3.vistas.atual()   await V3.vistas.abertura()
+//   V3.vistas.sair()   no painel: acaba o passeio ou o "por dentro" e a câmera volta ao ponto exato de onde saiu (js/app.js)
 // Vistas: {tipo: 'geral' | 'planta' | 'ruas' | 'dentro' | 'passeio'} | {tipo: 'lado' | 'xpt', lado: 'A'} | {tipo: 'rua', lado: 'B', rua: 3} | {tipo: 'pontos', pontos: [[x, z], …]}
 // Toda vista cabe inteira na parte livre da tela: a que o painel, os botões e a réplica do sistema não cobrem. Se essa parte muda, ou a janela
 // muda de tamanho, a vista se encaixa de novo sozinha, menos quando a pessoa já mexeu na câmera.

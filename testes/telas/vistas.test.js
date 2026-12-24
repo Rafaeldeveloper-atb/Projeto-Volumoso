@@ -1,0 +1,88 @@
+// As vistas do mapa 4D no painel: o botão da coluna do zoom, a visão geral, a planta de cima, o "por dentro" e o passeio. Nos dois últimos as
+// barras do painel somem, e na saída a câmera volta ao ponto exato de onde a pessoa estava. Com a planta de sempre o botão nem aparece.
+//   node telas/vistas.test.js [lista passeio dentro celular]
+'use strict';
+const {montar, criarVigia, esperar, qrDe} = require('./comum');
+const {cheio} = require('./dia-exemplo');
+const SO = process.argv.slice(2), faz = p => !SO.length || SO.includes(p);
+let ok = 0, falhas = 0;
+const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, (JSON.stringify(got) || '').slice(0, 500)); } };
+const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], DO_SOFTWARE = /GPU stall|GL Driver Message/;
+
+(async () => {
+  const {sujeira, aceitar, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 60, args: EM_3D});
+  const abrir = async (nome, aparelho, busca, extra) => { const pg = await d.abrir(nome, aparelho, 'about:blank', extra); aceitar.set(pg, DO_SOFTWARE); await pg.goto(`${d.PAINEL}${busca}&rapido&semao`); return pg; };
+  const vivo = async pg => { const sim = await esperar(pg, () => MAPA4D.vivo(), null, 60000); if (sim) await pg.evaluate(() => { document.querySelector('iframe').contentWindow.V3.ren.setPixelRatio(0.25); }); return sim; };
+  for (let n = 1; n < 7; n++) d.noStage(n, 'VF' + n, qrDe('rua', 'B', 3));
+
+  if (faz('lista')) { const plana = await abrir('planta', 'computador', '&mapa=2d'); await esperar(plana, () => document.body.classList.contains('ready'), null, 8000);
+  chk('com a planta de sempre o botão das vistas não aparece', await plana.evaluate(() => getComputedStyle(zVer).display === 'none' && vst.hidden && sair4d.hidden)); await plana.close(); }
+
+  const pg = SO.join() !== 'celular' && await abrir('painel', 'computador', '&mapa=4d', {viewport: {width: 960, height: 540}}); if (pg) { chk('o 4D abriu', await vivo(pg), await pg.evaluate(() => MAPA4D.motivo)); await esperar(pg, () => document.querySelector('iframe').contentWindow.V3.ponte.retrato().length === 6, null, 6000); }
+  if (pg) await pg.evaluate(() => { document.querySelector('iframe').contentWindow.Math.random = () => 0.99; });      // o sorteio das ruas fechadas (1 em 12) não entra nesta conferência
+  /** f roda dentro do galpão. */
+  const la = (f, a) => pg.evaluate(([f, a]) => document.querySelector('iframe').contentWindow.eval('(' + f + ')')(a), [String(f), a]), adiante = (s, passo = 0.4) => la(([s, p]) => V3.adiantar(s, p), [s, passo]);      // cada passo pode desenhar um quadro, e o 3D por software é lento
+  const cam = () => la(() => { const g = V3.vistas.guardar(); return {n: [...g.p, ...g.a, V3.cam.fov], vista: g.vista.tipo, naMao: g.naMao, voando: V3.voando()}; }), longe = (a, b) => Math.max(...a.n.map((v, i) => Math.abs(v - b.n[i])));
+  const barras = () => pg.evaluate(() => { const e = s => { const x = $(s); return x.hidden || getComputedStyle(x).visibility === 'hidden' ? 0 : 1; }; return {barra: e('.bar'), zoom: e('.zoom'), busca: e('#search'), ficha: e('#panel'), falta: e('#falta'), aviso: e('#toast'), sair: sair4d.hidden ? '' : $('#sair4d b').textContent}; });
+  const limpa = async quem => { await esperar(pg, q => (sair4d.hidden ? '' : $('#sair4d b').textContent) === q && getComputedStyle($('.bar')).visibility === 'hidden', quem, 5000); const b = await barras(); return !b.barra && !b.zoom && !b.busca && !b.ficha && !b.falta && !b.aviso && b.sair === quem; };
+  const voltou = async () => { await esperar(pg, () => sair4d.hidden && getComputedStyle($('.bar')).visibility === 'visible', null, 5000); await adiante(1.6); const b = await barras(); return !!(b.barra && b.zoom && b.busca && !b.sair); };
+  const parou = async () => { let a = await cam(); for (let n = 0; n < 40; n++) { await adiante(0.4); const b = await cam(); if (!b.voando && longe(a, b) < 1e-4) return b; a = b; } return a; };      // a câmera assentou: ela ainda desliza um pouco depois do arrasto
+  const escolher = v => pg.evaluate(v => { zVer.click(); $(`#vst [data-vista="${v}"]`).click(); }, v), onde = () => pg.evaluate(() => [st.v, st.side || '', st.r || ''].join(' ').trim());
+
+  let c;
+
+  // ---------- a lista ----------
+  if (faz('lista')) {
+  await pg.click('#zVer'); const l = await pg.evaluate(() => ({aberta: !vst.hidden, dito: zVer.getAttribute('aria-expanded'), itens: [...vst.querySelectorAll('button')].map(b => b.textContent), cabe: (r => r.left > 0 && r.right < innerWidth && r.top > 0 && r.bottom < innerHeight)(vst.getBoundingClientRect())}));
+  chk('o botão abre as quatro vistas, dentro da tela', l.aberta && l.dito === 'true' && l.itens.join() === 'Visão geral,Planta de cima,Por dentro,Passeio' && l.cabe, l);
+  await pg.keyboard.press('Escape'); chk('o Esc fecha a lista, sem sair do lugar', await pg.evaluate(() => vst.hidden && zVer.getAttribute('aria-expanded') === 'false') && await onde() === 'home');
+  await pg.click('#zVer'); await pg.click('#q'); chk('um clique fora fecha a lista', await pg.evaluate(() => vst.hidden)); await pg.evaluate(() => { document.activeElement.blur(); });
+  await pg.click('#zVer'); await pg.mouse.click(940, 300); chk('um clique no galpão também fecha', await esperar(pg, () => vst.hidden, null, 3000));
+
+  // ---------- visão geral e planta de cima ----------
+  await pg.evaluate(() => go({v: 'rua', side: 'B', r: 3})); await esperar(pg, () => document.querySelector('iframe').contentWindow.V3.vistas.atual().tipo === 'rua', null, 3000); await escolher('planta'); await adiante(3); c = await cam();
+  chk('planta de cima: o galpão inteiro, e a ficha da rua continua aberta', c.vista === 'planta' && !c.voando && await onde() === 'rua B 3' && await la(() => V3.rotulos.aberta(V3.RUAS.find(r => r.lado === 'B' && r.n === 3))), [c.vista, await onde()]);
+  await pg.click('#zFit'); await adiante(3); chk('o Enquadrar volta para a rua aberta', (await cam()).vista === 'rua');
+  await escolher('geral'); await adiante(3); c = await cam(); chk('visão geral: sai da rua e mostra o galpão', c.vista === 'geral' && await onde() === 'home', [c.vista, await onde()]);
+  }
+
+  // ---------- o passeio ----------
+  if (faz('passeio')) {
+  await pg.evaluate(() => go({v: 'side', side: 'B'})); await adiante(3); await pg.mouse.move(400, 300); await pg.mouse.down(); await pg.mouse.move(330, 250, {steps: 6}); await pg.mouse.up(); const daqui = await parou(); chk('a pessoa arrastou o mapa', daqui.naMao && daqui.vista === 'lado', daqui);
+  await escolher('passeio'); chk('passeio: as barras somem e fica só o Sair', await limpa('Passeio'), await barras()); await adiante(4); c = await cam(); chk('a câmera entrou no galpão', c.vista === 'passeio' && c.n[1] < 10 && longe(c, daqui) > 5, c.n.map(Math.round));
+  chk('parado o mouse, o Sair some', await esperar(pg, () => getComputedStyle(sair4d).opacity === '0', null, 5000)); await pg.mouse.move(500, 320); chk('mexeu o mouse, ele volta', await esperar(pg, () => getComputedStyle(sair4d).opacity === '1', null, 3000));
+  d.noStage(7, 'VF1', qrDe('rua', 'B', 3)); chk('os bips continuam entrando, sem ninguém na frente da câmera', await esperar(pg, () => document.querySelector('iframe').contentWindow.V3.ponte.retrato().length === 7, null, 8000) && await la(() => !V3.diretor.naRua().length && !V3.rotulos.caixas().length), await la(() => [V3.ponte.retrato().length, V3.diretor.naRua(), V3.rotulos.caixas()]));
+  await pg.keyboard.press('Escape'); chk('Esc: as barras voltam', await voltou(), await barras()); c = await cam(); chk('e a câmera, ao ponto exato', longe(c, daqui) < 0.01 && c.naMao && c.vista === 'lado' && await onde() === 'side B', [longe(c, daqui), c.vista, await onde()]);
+  await escolher('passeio'); await limpa('Passeio'); await adiante(3); await pg.mouse.move(500, 300); await pg.click('#sair4d button'); chk('Sair: tudo de volta', await voltou() && longe(await cam(), daqui) < 0.01, await barras());
+  await escolher('passeio'); await limpa('Passeio'); await adiante(3); await pg.mouse.click(480, 300); chk('um toque no meio do passeio também sai, sem abrir nada', await voltou() && longe(await cam(), daqui) < 0.01 && await onde() === 'side B', await onde());
+  await escolher('passeio'); await limpa('Passeio'); await adiante(await la(() => V3.rotaDoPasseio.volta) + 4, 2); chk('uma volta só: acabou, tudo volta sozinho', await voltou() && longe(await cam(), daqui) < 0.01, await barras());
+  await escolher('passeio'); await limpa('Passeio'); await adiante(6); await pg.mouse.move(420, 300); await pg.mouse.down(); await pg.mouse.move(360, 300, {steps: 6}); await pg.mouse.up(); chk('arrastar no meio do passeio: ele para, e a câmera fica ali', await voltou() && await la(() => !V3.noPasseio()) && longe(await cam(), daqui) > 5, await barras());
+  }
+
+  // ---------- por dentro, modo standby e o galpão que cai ----------
+  if (faz('dentro')) {
+  await pg.evaluate(() => go({v: 'rua', side: 'B', r: 3})); await adiante(3); const daRua = await cam(); await escolher('dentro'); chk('por dentro: as barras somem', await limpa('Por dentro'), await barras()); await adiante(3);
+  c = await cam(); chk('a câmera está na altura dos olhos', c.vista === 'dentro' && c.n[1] > 3 && c.n[1] < 5 && !c.voando, c.n.map(Math.round));
+  chk('ele diz como andar, e não some', await pg.evaluate(() => /W A S D/.test($('#sair4d span').textContent) && !sair4d.classList.contains('some')));
+  await pg.keyboard.down('w'); await adiante(0.6); await pg.keyboard.up('w'); let e = await cam(); chk('o teclado anda', longe(e, c) > 2, longe(e, c));
+  const ruaB3 = await la(() => { const v = new THREE.Vector3(V3.cam.position.x, 0, V3.cam.position.z), f = V3.cam.getWorldDirection(new THREE.Vector3()).setY(0).normalize(); v.addScaledVector(f, 9).project(V3.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+  await pg.mouse.click(...ruaB3); await adiante(1.2); const f = await cam(); chk('um clique no chão leva até lá, sem abrir ficha nenhuma', longe(f, e) > 1 && await onde() === 'rua B 3', [longe(f, e), await onde()]);
+  await pg.click('#sair4d button'); chk('Sair: volta para a rua, no ponto exato', await voltou() && longe(await cam(), daRua) < 0.01 && (await cam()).vista === 'rua', await cam());
+  await pg.evaluate(() => { document.querySelector('iframe').contentWindow.V3.fluidez.semToque(600001); }); chk('modo standby: as barras somem, e o Sair não aparece', await esperar(pg, () => getComputedStyle($('.bar')).visibility === 'hidden', null, 5000) && await limpa(''), await barras());
+  d.noStage(8, 'VF8', qrDe('rua', 'B', 3)); chk('um bip durante o standby entra no mapa e não acorda a tela', await esperar(pg, () => document.querySelector('iframe').contentWindow.V3.ponte.retrato().some(c => c.r.includes('VF8')), null, 8000) && await pg.waitForTimeout(500).then(() => la(() => V3.descansando())) && await limpa(''), await barras());
+  await adiante(3); await pg.mouse.move(520, 330); await pg.mouse.move(524, 333); chk('mexeu o mouse: volta ao ponto exato, com a ficha da rua', await voltou() && longe(await cam(), daRua) < 0.01 && await pg.evaluate(() => panel.classList.contains('on')), await barras());
+  await escolher('passeio'); await limpa('Passeio'); await pg.evaluate(() => MAPA4D.caiu('placa')); chk('o 4D caiu no meio do passeio: a planta entra e as barras voltam', await esperar(pg, () => !document.body.classList.contains('m4d') && !document.body.classList.contains('m4d-filme') && sair4d.hidden && getComputedStyle($('.bar')).visibility === 'visible' && getComputedStyle(zVer).display === 'none', null, 5000), await barras());
+  } if (pg) await pg.close();
+
+  // ---------- no celular ----------
+  if (faz('celular')) {
+  const cel = await abrir('celular', 'celular', '&painel&mapa=4d', {viewport: {width: 390, height: 844}, deviceScaleFactor: 1}); chk('o 4D abriu no celular', await vivo(cel));
+  await cel.tap('#zVer'); await cel.tap('#vst [data-vista="dentro"]'); await esperar(cel, () => !sair4d.hidden && getComputedStyle($('.bar')).visibility === 'hidden', null, 5000);
+  const t = await cel.evaluate(() => { const r = sair4d.getBoundingClientRect(), b = $('#sair4d b').getBoundingClientRect(), s = $('#sair4d span').getBoundingClientRect(), W = document.querySelector('iframe').contentWindow, j = W.document.querySelector('#joy').getBoundingClientRect(); return {texto: $('#sair4d span').textContent, cabe: r.left >= 0 && r.right <= innerWidth && r.bottom < 120, separados: s.top >= b.bottom - 1 || s.left >= b.right, controle: [j.left, j.bottom, j.width].map(Math.round), tela: innerHeight, dedo: $('#sair4d button').offsetHeight}; });
+  chk('no celular: o aviso cabe, o texto não encavala e o controle de andar aparece', t.cabe && t.separados && /Toque no chão/.test(t.texto) && t.controle[2] > 60 && t.controle[0] >= 0 && t.controle[1] <= t.tela && t.dedo >= 44, t);
+  await cel.tap('#sair4d button'); chk('no celular: Sair devolve as barras', await esperar(cel, () => sair4d.hidden && getComputedStyle($('.bar')).visibility === 'visible' && !document.querySelector('iframe').contentWindow.V3.andandoPorDentro(), null, 5000));
+  }
+
+  chk('console limpo', sujeira.length === 0, sujeira); await d.fechar();
+  console.log(falhas ? `\n${falhas} falha(s), ${ok} ok` : `${ok} ok`); process.exit(falhas ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -24,8 +24,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 /* .9999: com o mapa opaco, o Chrome deixa de desenhá-lo em volta do painel branco que rola em cima dele (um bloco escuro no celular, uma faixa no computador) */
 .m4d .map iframe{visibility:visible;opacity:.9999}
 .m4d .stage{display:none}
-.m4d :is(.bar,.zoom){transition:opacity .35s,visibility .35s}
-.m4d-filme :is(.bar,.zoom,.panel,.search){opacity:0;visibility:hidden;pointer-events:none}
+.m4d :is(.bar,.zoom,.search,#falta){transition:opacity .35s,visibility .35s}
+.m4d .panel{transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .35s,visibility .35s}
+.m4d-filme :is(.bar,.zoom,.panel,.search,#falta,#toast){opacity:0;visibility:hidden;pointer-events:none}
 .stage{position:absolute;left:0;top:0;transform-origin:0 0;--inv:1;--u:1}
 .stage.fly{transition:transform .7s cubic-bezier(.5,0,.2,1)}
 .stage.glide{transition:transform .7s cubic-bezier(.3,0,.2,1)}
@@ -134,6 +135,25 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 @media(max-width:380px){.bar .plate.home{display:none}}
 .zoom{position:fixed;z-index:7;left:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
 .zoom button{width:46px;height:46px;border-radius:12px;border:0;background:var(--paper);color:var(--ink);font:800 24px/1 var(--cond);box-shadow:0 4px 14px rgba(5,7,30,.3)}
+/* as vistas do 4D (js/painel/vistas.js) */
+#zVer{display:none}
+.m4d #zVer{display:grid;place-items:center}
+#zVer svg{width:25px;height:25px}
+#zVer[aria-expanded=true]{background:var(--navy);color:#fff}
+.vst{position:absolute;left:calc(100% + 10px);bottom:0;width:204px;padding:6px;border-radius:14px;background:var(--paper);box-shadow:0 16px 40px rgba(5,7,30,.45);animation:fadein .15s both}
+.zoom .vst button{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 12px;border-radius:9px;background:transparent;box-shadow:none;font:700 19px/1 var(--cond);text-align:left}
+.zoom .vst button:is(:hover,:focus-visible){background:var(--soft)}
+.vst svg{width:24px;height:24px;flex:none;color:var(--navy)}
+:root[data-theme=dark] .vst svg{color:#8C93E8}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .vst svg{color:#8C93E8}}
+#sair4d{position:fixed;z-index:9;left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px));display:flex;align-items:center;gap:14px;max-width:calc(100% - 32px);padding:6px 6px 6px 18px;border-radius:14px;background:rgba(15,18,56,.86);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.14);transition:opacity .4s;animation:fadein .3s both}
+#sair4d.some:not(:hover):not(:focus-within){opacity:0}
+#sair4d p{display:flex;align-items:center;gap:14px;margin:0;min-width:0}
+#sair4d b{flex:none;font:800 21px/1 var(--cond)}
+@media(max-width:700px){#sair4d p{display:block;padding:5px 0}#sair4d span:not(:empty){display:block;margin-top:4px;font-size:14px}}
+#sair4d span{font-weight:500;font-size:15px;line-height:1.25;opacity:.88}
+#sair4d span:empty{display:none}
+#sair4d button{flex:none;height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--yel);color:var(--blk);font:800 19px/1 var(--cond)}
 body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 .ready .zoom{animation:fadein .6s .5s backwards}
 @media(max-width:899px){.zoom{top:84px;transform:none}}

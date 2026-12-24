@@ -8,8 +8,9 @@ function toast(m, act = '', fn = null, err = false) {
 $('#tact').onclick = () => { const f = tfn; tfn = null; $('#toast').classList.remove('on'); if (f) f(); };
 /** Esc fecha o que estiver por cima; sem nada aberto, volta um lugar no mapa. O Esc de dentro do 4D também chega aqui (mapa4d.js). */
 function escapar() {
+  if (document.body.classList.contains('m4d-filme')) { MAPA4D.sair(); return; }      // no modo standby, a tecla só acorda
   if (!$('#alerta').hidden) fecharAlerta(); else if (!$('#con').hidden) $('#con').hidden = true; else if (!$('#cheg').hidden) fecharChegada(); else if (!$('#vagas').hidden) $('#vagas').hidden = true; else if (!$('#exped').hidden) { if (menuOrd) { menuOrd = false; drawExped(); } else $('#exped').hidden = true; } else if (!$('#stg').hidden) closeStage(); else if (!$('#cons').hidden) $('#cons').hidden = true;
-  else if (!$('#tudo').hidden) closeTudo(); else if (maisDe) abrirMais(false); else if (document.activeElement !== q && st.v !== 'home') back();
+  else if (!$('#tudo').hidden) closeTudo(); else if (!vst.hidden) abrirVistas(false); else if (maisDe) abrirMais(false); else if (document.activeElement !== q && st.v !== 'home') back();
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') escapar(); });
 let rz = 0, booted = false;

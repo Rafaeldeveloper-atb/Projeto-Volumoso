@@ -10,7 +10,7 @@ V3.ponte = (() => {
     // ---------- daqui para o painel ----------
     tocou: avisar('tocou'),                                            // {tipo: 'gaiola', id} | {tipo: 'rua', lado, rua} | {tipo: 'xpt', lado} | {tipo: 'area', nome: 'big' | 'tint'} | {tipo: 'nada'}
     tecla: avisar('tecla'),                                            // 'Escape': o painel decide o que fechar
-    filme: avisar('filme'),                                            // o passeio começou (true) ou terminou (false)
+    filme: avisar('filme'),                                            // quem tomou a tela inteira: true (modo standby), 'passeio' ou 'dentro'; false: acabou
     saiu: avisar('saiu'),                                              // quem está olhando mexeu na câmera
     caiu: avisar('caiu'),                                              // o galpão não montou ou parou: o motivo
     montou: avisar('montou'),                                          // tudo no lugar: o painel manda o dia, que já entra no primeiro quadro

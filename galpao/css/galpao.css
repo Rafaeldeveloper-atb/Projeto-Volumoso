@@ -100,7 +100,8 @@ h1{margin:0;font:800 28px/1.05 var(--cond)}
 .medidor dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;padding-top:10px;border-top:2px solid var(--soft)}.medidor dt{color:var(--mute)}.medidor dd{margin:0;overflow-wrap:anywhere}
 .medidor i{display:block;margin-top:10px;font-style:normal;color:var(--navy)}
 @media (max-width:760px){.fechar{left:10px;top:10px;min-height:44px;padding:0 14px;font-size:17px}}
-.semui .topo,.semui .baixo,.semui .aviso,.semui .info,.semui .joy{display:none!important}
+.semui .topo,.semui .baixo,.semui .aviso,.semui .info,.semui:not(.no-painel) .joy{display:none!important}
+.no-painel .joy{bottom:calc(env(safe-area-inset-bottom,0px) + 34px)!important}
 @media (min-width:1180px){
   .tempo{display:flex;width:min(1280px,100%);gap:14px;padding:8px 14px}
   .trilho{flex:1}
