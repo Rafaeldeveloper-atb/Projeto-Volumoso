@@ -116,6 +116,18 @@ async function telaPequena(d) {
     await ver(id => { abrirGaiola(S.cages.find(c => c.id === id), abrirDoMapa); }, g.fora6.id); chk(`${width}: o primeiro toque aproxima o lado da gaiola tocada`, igual(await onde(), ['falta', 'A', '']), await onde()); await ver(id => { abrirGaiola(S.cages.find(c => c.id === id), abrirDoMapa); }, g.fora6.id); chk(`${width}: o segundo abre a rota dela`, igual(await onde(), ['route', '', 'VS6']) && await ver(() => selId) === g.fora6.id, [await onde(), await ver(() => selId)]);
     await toca('#bBack'); chk(`${width}: e o Voltar traz de volta`, igual(await onde(), ['falta', 'A', '']), await onde()); await pg.context().close();
   }
+  // ---------- a barra de cima: todos os botões na tela, sem um em cima do outro, no início e com o Voltar ----------
+  const {pg, por, ir, ver, espera} = await abrir(d, 'barra', {width: 541, height: 700}, '&painel'); await por(umDia().d); await espera(1500); const ruins = [];
+  for (const width of [900, 700, 620, 541, 540, 520, 480, 430, 412, 390, 375, 360, 345, 330, 320]) {
+    await pg.setViewportSize({width, height: 700});
+    for (const v of [{v: 'home'}, {v: 'side', side: 'B'}, {v: 'rua', side: 'B', r: 3}, {v: 'route', code: 'VS1'}]) {
+      await ir(v); await espera(60); const r = await ver(() => { const n = document.querySelector('#expN'); n.hidden = false; n.textContent = '128'; PCS = 12; setLive(true);
+        const l = [...document.querySelectorAll('.bar button')].filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => ({b, r: b.getBoundingClientRect()})).filter(o => o.r.width > 0), fora = l.filter(o => o.r.left < 0 || o.r.right > innerWidth + 0.5), cima = l.filter(o => { if (o.b.closest('.crumbs')) return false; const e = document.elementFromPoint((o.r.left + o.r.right) / 2, (o.r.top + o.r.bottom) / 2); return !e || !o.b.contains(e); });      // o caminho, no meio da barra, encolhe e corta: é do desenho
+        return {n: l.length, fora: fora.map(o => o.b.id || o.b.textContent), cima: cima.map(o => o.b.id || o.b.textContent), rola: document.documentElement.scrollWidth > innerWidth}; });
+      if (r.n < 5 || r.fora.length || r.cima.length || r.rola) ruins.push([width, v.v, r]);
+    }
+  }
+  chk('barra de cima: de 320 a 900 px, todos os botões dentro da tela e livres para tocar', !ruins.length, ruins); await pg.context().close();
 }
 
 (async () => {
