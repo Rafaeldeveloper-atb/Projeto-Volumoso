@@ -130,6 +130,8 @@ Um arquivo tem um dono só. Precisa de algo num arquivo do outro? Escreva em "Pr
 
 ### Nesta etapa (24/12/2026, tarde)
 
+**Mudança do dono, 24/12, 16h30:** a Frente A parou. A Frente B termina o que já estava fazendo e depois assume o que falta das duas, com os arquivos das duas, até a Frente A voltar. A ordem está no começo de `ESTADO-A.md`.
+
 O dono pediu as duas frentes juntas, cada uma na sua parte, sem uma esperar pela outra.
 
 | Entrega | Frente | O que é |

@@ -2,6 +2,21 @@
 
 **A1 a A9 prontas, o trabalho da Frente B ligado no painel, a abertura, o recebimento que para e a parte de cima feitos, a entrada nova (A-1) e a união (A-2): o mapa 4D faz o que a planta faz, função por função.** 24/12/2026. Junto com o `a5c5d9b` da Frente B, que traz a B-1, a B-2 e a B-3. As animações foram aprovadas pelo dono. O que falta está em "Falta fazer", com a receita e com quem faz.
 
+## Onde esta frente parou: 24/12/2026, 16h30
+
+Por ordem do dono, a Frente B continua daqui, do ponto exato, sem refazer nada. A A-1 e a A-2 estão prontas e no `main`. Os arquivos desta frente ficam com a Frente B até a Frente A voltar.
+
+**O que falta, nesta ordem:**
+
+1. **O que a Frente B já estava fazendo** (o aviso no começo do `ESTADO-B.md`): a luz e a sombra que piscam nas gaiolas, os engasgos no voo de entrada e a saída da vista "Por dentro". Terminar primeiro.
+2. **Juntar com o `main`**, que agora tem a A-2. As duas frentes mexeram em `galpao/js/rotulos.js`, `js/painel/mapa4d.js`, `css/painel.css`, `index.html` e `testes/telas/vistas.test.js`: ficam os dois lados. Conflito só no número `?v=`: aceitar qualquer um e rodar `node testes/versao.js`.
+   - Em `vistas.test.js`, a parte `dentro` guarda também os testes do modo standby. Quando o "Por dentro" sair, eles ficam, com a linha da roda do mouse como está agora: cada aviso leva a hora em que a roda girou (`timeStamp`). Sem isso, o teste falha às vezes, e o defeito é do teste.
+   - Tirar a menção a "por dentro" da tabela da A-2, aqui embaixo, e do `ONDE-MEXER.md`.
+3. **Os dois acertos de "Preciso do B"**, com a receita: dois cliques aproximam o mapa, e o Passeio pedido no último segundo da abertura.
+4. **A conferência inteira** (`testes/todos.js`). Em máquina ocupada, `ponte`, `turno` (parte `quedas`) e `rotulos` podem falhar só por tempo: rodar de dois em dois. `telas.test.js aparelhos` roda sozinho.
+5. **Perguntar ao dono se o 4D vira o mapa padrão.** Só com o "sim" dele: `MAPA_PADRAO` vira `'4d'` em `js/painel/mapa4d.js`, e os testes da planta passam a abrir com `?mapa=2d`.
+6. **O dono confere no computador da operação:** o medidor (Shift + M) e um turno inteiro.
+
 ## Onde está
 
 - Ramo: `frente-a`.
@@ -176,6 +191,8 @@ Dois acertos pequenos, com a receita. Nenhum para o trabalho.
 - **Painel da direita (A5):** pronto, com o quadradinho que pula e acende, igual ao das cenas. A ficha cabe no quadro de 440 por 440.
 - **XPT, as duas fileiras de baixo:** afastadas.
 - **Teste da câmera do celular em máquina de dois núcleos:** consertado. Em máquina ocupada ainda pode falhar: rode sozinho.
+- **Aviso amarelo no celular, com a ficha aberta:** feito. Fica ao lado dos botões da esquerda, nos dois mapas (`css/painel.css`). Quem confere: `caminho.test.js`, parte `telaPequena`.
+- **A régua do peso** conta também `texStorage2D`, e o `ONDE-MEXER.md` já fala da `subir()`, do passeio que aprende e da parte `sair`.
 - **Aviso "a caminho da vaga":** o aviso do painel continua dizendo de onde a gaiola saiu. Na animação, só a rota.
 
 ## Riscos

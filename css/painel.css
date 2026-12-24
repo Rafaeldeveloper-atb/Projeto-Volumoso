@@ -421,9 +421,11 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 #toast.err{background:var(--err);color:#fff}
 #toast button{visibility:hidden;transition:visibility 0s .25s;flex:none;border:0;border-radius:9px;background:var(--blk);color:#fff;font:800 17px/1 var(--cond);height:44px;padding:0 14px}
 @media(max-width:899px){body.pon #toast{bottom:calc(min(56vh,520px) + 12px)}}
+/* em tela estreita ele fica ao lado dos botões da esquerda (16 + 46 + 12 px), mais compacto, e não em cima deles */
+@media(max-width:700px){body.pon #toast{left:74px;right:12px;max-width:calc(100% - 86px);gap:10px;padding:10px 10px 10px 14px;font-size:15px}body.pon #toast button{padding:0 11px;font-size:16px}}
 @media(min-width:900px){body.pon #toast{right:432px;max-width:calc(100% - 464px)}}
 /* com uma janela aberta por cima da rota, o aviso fica no rodapé, no centro: não tapa o título nem o X dela */
-@media(max-width:899px){body.pon:has(.sheet:not([hidden]),.dlg:not([hidden])) #toast{bottom:16px}}
+@media(max-width:899px){body.pon:has(.sheet:not([hidden]),.dlg:not([hidden])) #toast{bottom:16px;left:0;right:0;max-width:calc(100% - 32px)}}
 @media(min-width:900px){body.pon:has(.sheet:not([hidden]),.dlg:not([hidden])) #toast{right:0;max-width:calc(100% - 32px)}}
 /* redesenhar o mesmo lugar (um bip, outra gaiola escolhida): sem repetir as animações de entrada */
 .quieto:not([id=ov]),.quieto:not([id=ov]) *{animation:none!important}   /* [id=ov] e não #ov: o peso fica de classe e as regras de .pisca, mais abaixo, continuam valendo */
