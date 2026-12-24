@@ -1,6 +1,6 @@
 # Estado da Frente A
 
-**A1, A2, A3 e A5 prontas, o trabalho da Frente B ligado no painel e a abertura feita.** 23/12/2026, à noite. Junto com o `23f69a5` da Frente B. A seguir: a A4 (conferência), A6, A7, A8 e A9.
+**A1 a A7 prontas, o trabalho da Frente B ligado no painel e a abertura feita.** 24/12/2026. Junto com o `23f69a5` da Frente B. A seguir: A8, A9, o recebimento para e a parte de cima.
 
 ## Onde está
 
@@ -16,10 +16,10 @@
 | A2 · Lugares e gaiolas | Pronto. O mapa abre cheio, cada gaiola da planilha no lugar certo, e cada bip de coletor ou celular chama o diretor uma vez só |
 | A3 · Rótulos e avisos | Pronto. O mapa abre limpo. Um botão só mostra e esconde as rotas: no início, uma faixa fina por rua com as letras dela (laranja a que está fora do lugar); num lado, numa rua ou no XPT, a rota de cada gaiola. "Ver no mapa" mostra só o que falta expedir, piscando em amarelo. A gaiola que acabou de entrar mostra a rota por 6 segundos. A rua, a gaiola e a rota escolhidas no painel acendem no 4D |
 | Rua fora de uso (pedido do dono) | Pronto nos dois mapas: só o sombreado. A chave fica no botão ⋯ da ficha da rua. Vale no computador em que foi marcada: para valer em todos, precisa de uma mudança no script da planilha, que está congelado |
-| A4 · Troca do mapa no painel | Quase. Lado, rua, rota, sombra, XPT, busca, Ver tudo, Expedição, voltar e zoom já movem o 4D. Falta conferir um por um, no teste da A7 |
+| A4 · Troca do mapa no painel | Pronto. Lado, rua, rota, sombra, XPT, áreas, busca, Ver tudo, Expedição, voltar, endereço e zoom movem o 4D, conferidos um por um |
 | A5 · Painel da direita e botões | Pronto. A ficha é só a placa, os quadradinhos e a sombra; o resto mora no botão ⋯. Um botão na coluna do zoom abre visão geral, planta de cima, por dentro e passeio |
-| A6 · Uso contínuo | Uma parte já feita pela Frente B |
-| A7 · Testes do painel com o 4D | Existem o do dia, o da ponte, o dos rótulos, o do diretor, o das vistas e o da abertura. Falta juntar a conferência da A4 |
+| A6 · Uso contínuo | Pronto. Milhares de bips, três horas de aba escondida, meia hora de standby, a placa de vídeo que solta e o galpão que cai e volta: no fim, a mesma memória e cada gaiola no lugar. O aparelho que passa meio minuto com menos de 5 quadros por segundo, já na imagem mais simples, recebe a planta de reserva, com aviso |
+| A7 · Testes do painel com o 4D | Pronto. São nove: `dia`, `ponte`, `rotulos`, `diretor`, `vistas`, `abertura`, `painel4d` (cada botão, lista, busca e endereço, em quatro tamanhos de tela), `turno` (o uso contínuo) e `caminho` (o voltar e a gaiola certa, na planta e no 4D) |
 | A8 · Veículos | Falta |
 | A9 · Goleiro e áreas | Falta |
 | B2 · Diretor | Pronto, feito por esta frente a partir da receita da Frente B |
@@ -49,9 +49,10 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 | Arquivo | O que mudou |
 |---|---|
 | `galpao/cenas/abertura.js` | O voo inteiro (B4) |
-| `galpao/js/app.js` | Com `?abertura`, o voo começa antes de a tela de carregamento sair; `V3.fluidez.lento`: a placa não deu conta dos primeiros quadros, e não há voo. `V3.noPasseio()`; outra vista pedida para o passeio; no standby, a vista nova fica para a volta. No painel: `V3.vistas.sair()`, o passeio do botão dá uma volta só, e o toque no "por dentro" anda em vez de abrir ficha |
-| `galpao/js/camera.js` | `V3.filmarPor(paradas, espera)`: um voo só por várias paradas, com a curva suave. Parar a abertura leva para a visão geral sem tranco. A vista `ruas` (só as ruas e as sombras dos dois lados, o maior possível) e a opção `xpt: true` nela e em `lado`, para o "Ver no mapa" |
+| `galpao/js/app.js` | Com `?abertura`, o voo começa antes de a tela de carregamento sair; `V3.fluidez.lento`: a placa não deu conta dos primeiros quadros, e não há voo. `V3.noPasseio()`; outra vista pedida para o passeio; no standby, a vista nova fica para a volta. O toque que acorda o standby, ou que cai na volta dele, não abre nada; dois dedos no mapa também não. No painel: `V3.vistas.sair()`, o passeio do botão dá uma volta só, e o toque no "por dentro" anda em vez de abrir ficha |
+| `galpao/js/camera.js` | `V3.filmarPor(paradas, espera)`: um voo só por várias paradas, com a curva suave. Parar a abertura leva para a visão geral sem tranco. A vista `ruas` (só as ruas e as sombras dos dois lados, o maior possível) e a opção `xpt: true` nela e em `lado`, para o "Ver no mapa". `V3.firme()` e `ir(v, {preso: true})`: o voo de volta ao ponto exato, que nenhum gesto interrompe |
 | `galpao/js/diretor.js` | O diretor inteiro (B2) |
+| `galpao/js/fluidez.js`, `testes/ritmo.test.js` | O aparelho que não dá conta nem na imagem mais simples: no painel, chama a planta de reserva (`V3.ponte.caiu('pesado')`) |
 | `galpao/cenas/motor.js` | `V3.cenas.abrir(nome)`: uma rodada sem roteiro, para o diretor; e `espera(seg, ate)`, que larga a espera quando chega serviço |
 | `galpao/cenas/poses.js` | A espera de quem bipou larga na hora quando chega outro bip (`ate`) |
 | `galpao/cenas/stage.js` | `V3.naRua(c, r, o)`: a pessoa pode entrar ainda sem ser vista |
@@ -65,7 +66,9 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 1. **Um bip acordava o modo standby.** Qualquer aviso do painel contava como toque da pessoa, porque o galpão era avisado de "janela aberta ou fechada" a cada mudança da página. Agora só quando muda de verdade (`js/painel/mapa4d.js`, `cobrir`). Está no teste das vistas.
 2. **No passeio e no standby** os rótulos ficavam na tela, e um bip ainda chamava gente para a frente da câmera.
 3. **Um arquivo do painel ia com número de versão fixo** (`js/painel/vistas.js?v=0`): o navegador podia guardar a versão velha. O teste das versões agora acusa qualquer número errado.
-4. **Quem espera escondido a vez de entrar** pelo portão não é mais emprestado para outra cena (`galpao/cenas/motor.js`, `galpao/js/pessoas.js`).
+4. **O botão Voltar perdia o caminho** quando a rota ou a rua aberta deixava de existir, e uma folha escondida ainda recebia toque e teclado. Está no teste do caminho.
+5. **Desfazer que chegava atrasado** deixava a mesma gaiola em dois lugares do 4D (`galpao/js/dia.js`).
+6. **Quem espera escondido a vez de entrar** pelo portão não é mais emprestado para outra cena (`galpao/cenas/motor.js`, `galpao/js/pessoas.js`).
 
 ## Para a Frente B: o que já dá para usar
 
@@ -91,4 +94,4 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 ## Riscos
 
 1. **O computador da operação.** O 4D pede placa de vídeo. O dono ainda não contou como `galpao/` ficou nele.
-2. **Doze horas ligado.** Falta ver de verdade: é o módulo A6.
+2. **Doze horas ligado.** Passou no teste do turno. Falta ver num computador de verdade.

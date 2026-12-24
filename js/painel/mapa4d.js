@@ -1,11 +1,11 @@
 // Painel · o mapa 4D: o galpão (pasta galpao/) aberto num quadro, no lugar da planta. O painel diz a verdade e o galpão mostra: daqui vai o dia
 // da planilha (nunca a chave), e de lá voltam os toques. Se o galpão não abrir, travar ou perder a placa de vídeo, a planta de sempre entra
-// sozinha, como reserva, em até 3 segundos.
+// sozinha, como reserva, em até 3 segundos. Entra também se o aparelho passar meio minuto sem dar conta dele (galpao/js/fluidez.js).
 // No endereço: ?mapa=4d ou ?mapa=2d. Sem nada, vale o MAPA_PADRAO.
 'use strict';
 const MAPA_PADRAO = '2d';
 const MAPA4D = window.MAPA4D = (() => {
-  const GALPAO = 'galpao/index.html?v=283237fc&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
+  const GALPAO = 'galpao/index.html?v=eb12dc5c&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
   const PASSO = 500, PARADO = 4;                                       // olha se o galpão está vivo a cada PASSO ms; PARADO olhadas sem um quadro novo: travou
   const SEM_ANDAR = 15000, NO_MAXIMO = 45000;                          // a paciência com a carga: sem nenhum avanço, e no máximo
   const ERROS = 3, JANELA = 5000;                                      // três erros em 5 s: alguma coisa quebrou de vez
@@ -14,7 +14,7 @@ const MAPA4D = window.MAPA4D = (() => {
   const url = new URLSearchParams(location.search), pedido = url.get('mapa');
   const quer = !window.REPLICA && (pedido === '4d' || pedido === '2d' ? pedido : MAPA_PADRAO) === '4d';      // REPLICA: é o galpão que está mostrando o painel, numa cena
   const deTeste = ['rapido', 'semao'].filter(k => url.has(k)).map(k => '&' + k).join('');                      // imagem simples, para os testes sem placa de vídeo
-  let quadro = null, fase = 'fora', relogio = 0, vigia = null, voltas = 0, abriuUmaVez = false;      // fase: 'fora' | 'montando' | 'vivo'
+  let quadro = null, fase = 'fora', relogio = 0, vigia = null, voltas = 0, pesou = 0, abriuUmaVez = false;      // fase: 'fora' | 'montando' | 'vivo'; pesou: quantas vezes o aparelho não deu conta
   let desde = 0, andou = 0, olhou = 0, ultimo = -1, parado = 0, janelaAnda = false, erros = [], nasceu = 0, mostrado = '', aceso = 'null', coberto = false, cheio = false, abre = false;      // cheio: o passeio ou o "por dentro" está com a tela inteira; abre: o galpão que vai nascer começa com o voo da abertura
   const la = () => { try { return quadro && quadro.contentWindow.V3 || null; } catch (e) { return null; } };      // página de erro do navegador: não dá para olhar dentro
   /** Chama o galpão sem deixar um erro de lá atrapalhar o painel. false: deu erro. */
@@ -52,16 +52,16 @@ const MAPA4D = window.MAPA4D = (() => {
     mostrado = ''; aceso = 'null'; coberto = false; mostrar(); cobrir(); if (st.v !== 'home') ver();
     if (!abrindo()) carregarPlanta();                                  // a reserva fica pronta para entrar. Com o voo da abertura, só quando ele está acabando
   }
-  /** O galpão sai e a planta de sempre entra. motivo: 'placa' (de vídeo) | 'página' | 'versão' | 'demora' | 'parou' | 'erro' | 'montagem' ou o texto da tela dele. */
+  /** O galpão sai e a planta de sempre entra. motivo: 'placa' (de vídeo) | 'página' | 'versão' | 'demora' | 'parou' | 'pesado' | 'erro' | 'montagem' ou o texto da tela dele. */
   function cair(motivo) {
     if (fase === 'fora') return;
     const V = la(), abriu = vivo(), aVista = naTela(); fase = 'fora'; clearInterval(relogio); MAPA4D.motivo = motivo; document.body.classList.remove('m4d-vivo'); abrirVistas(false);
     if (V && V.ren && motivo !== 'placa') try { V.ren.forceContextLoss(); } catch (e) { /* a placa de vídeo já tinha soltado */ }
     quadro.remove(); quadro = null;
-    MAPA4D.filme(false); if (aVista) { document.body.classList.remove('m4d'); usarPlanta(); toast(abriu ? 'O mapa 4D parou. Mostrando o mapa simples.' : 'O mapa 4D não abriu neste aparelho. Mostrando o mapa simples.'); }
-    if (!abriuUmaVez) return;                                          // nunca abriu neste aparelho: fica a planta
+    MAPA4D.filme(false); if (aVista) { document.body.classList.remove('m4d'); usarPlanta(); toast(`O mapa 4D ${motivo === 'pesado' ? 'ficou pesado neste aparelho' : abriu ? 'parou' : 'não abriu neste aparelho'}. Mostrando o mapa simples.`); }
+    if (!abriuUmaVez || (motivo === 'pesado' && pesou++)) return;      // nunca abriu neste aparelho, ou já pesou duas vezes: fica a planta
     if (abriu && performance.now() - nasceu > FIRME) voltas = 0;
-    setTimeout(voltar, VOLTAS[Math.min(document.hidden ? voltas : voltas++, VOLTAS.length - 1)]);      // cair com a página escondida não conta
+    setTimeout(voltar, VOLTAS[motivo === 'pesado' ? VOLTAS.length - 1 : Math.min(document.hidden ? voltas : voltas++, VOLTAS.length - 1)]);      // cair com a página escondida não conta; pesado, só vale tentar bem depois
   }
 
   /** Tenta de novo, só com a página na tela. O galpão só aparece quando já estiver desenhando. */

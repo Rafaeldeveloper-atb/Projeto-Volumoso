@@ -3,6 +3,7 @@
 //   Mexendo         a câmera andando, uma cena ou um bip: 60 quadros por segundo. Se a placa não acompanha, a imagem fica um pouco menos nítida.
 //   Parado          a câmera parou: a nitidez volta inteira, com 30 quadros por segundo. Ninguém tocando há 5 minutos: 20.
 //   Coberto         uma janela do painel por cima do mapa: 5 por segundo, só para não parar.
+//   Sem fôlego      nem na imagem mais simples o galpão anda, por meio minuto: no painel, a planta de reserva entra.
 //   Sombra          a do que está parado fica guardada pronta; só a de quem anda se refaz, por cima.
 //   Placa de vídeo  se ela soltar a página (outro aplicativo na frente, computador que dormiu), tudo se refaz no lugar, do ponto onde estava.
 //   Medidor         Shift + M, ou medidor no fim do endereço: como o galpão está correndo aqui, numa caixa para fotografar.
@@ -15,7 +16,7 @@ const NIVEIS = [                                                       // busca 
   {nome: 'leve', busca: 6, filtro: 13, fino: false, longe: 0.8, cada: 60},
   {nome: 'bom', busca: 8, filtro: 22, fino: true, longe: 1, cada: 30},
   {nome: 'cheio', busca: 10, filtro: 34, fino: true, longe: 1, cada: 0}];
-const PISO = [0.5, 0.6, 0.66, 0.75], FORTE = [1.6, 4.5, 12];           // PISO: a menor nitidez de cada nível; FORTE: quantos bilhões de leituras por segundo pedem os níveis 1, 2 e 3, numa tela de 1920 x 1080
+const PISO = [0.5, 0.6, 0.66, 0.75], FORTE = [1.6, 4.5, 12], ARRASTO = 200;      // PISO: a menor nitidez de cada nível; ARRASTO: mais ms que isto em cada quadro (menos de 5 por segundo) ninguém consegue usar; FORTE: quantos bilhões de leituras por segundo pedem os níveis 1, 2 e 3, numa tela de 1920 x 1080
 const q = new URLSearchParams(location.search), ler = f => { try { return f(); } catch (e) { return null; } };
 // nos ensaios e nas fotos, sempre o mesmo nível. Para ver um deles: nivel=0 a 3 e nitidez=0.5 a 1 no endereço
 const fixo = q.has('nivel') ? Math.max(0, Math.min(3, Number(q.get('nivel')) || 0)) : V3.cfg.passo || V3.cfg.rapido ? 3 : -1, fixa = Math.max(0.4, Math.min(1, Number(q.get('nitidez')) || 1));
@@ -93,7 +94,7 @@ const horaDaSombra = agora => {
 };
 
 // ===================== o ritmo: quando desenhar, e com que nitidez =====================
-let acordado = 0, tocado = 0, ultimo = 0, camera = '', mexeuCamera = -1e9, menorTique = 16.7, tiqueAntes = 0, conta = [], soma = 0, ms = 0, bons = 0, espera = 0, apertado = 0, folgado = 0, teto = 3, tetoAte = 0, desde = 0, salvo = '', subida = null;      // menorTique: de quantos em quantos ms a tela se renova; subida: como estava antes da última tentativa de subir
+let acordado = 0, tocado = 0, ultimo = 0, camera = '', mexeuCamera = -1e9, menorTique = 16.7, tiqueAntes = 0, conta = [], soma = 0, ms = 0, bons = 0, espera = 0, arrasto = 0, apertado = 0, folgado = 0, teto = 3, tetoAte = 0, desde = 0, salvo = '', subida = null;      // menorTique: de quantos em quantos ms a tela se renova; arrasto: há quantos segundos o galpão quase não anda; subida: como estava antes da última tentativa de subir
 const escala = {mexendo: 1, parado: 1};
 /** Alguma coisa vai se mexer: o galpão corre a 60 quadros por segundo pelos próximos segundos. */
 F.acordar = (seg = 1.2) => { acordado = Math.max(acordado, performance.now() + seg * 1000); };
@@ -138,7 +139,8 @@ function ajustar(agora, dt) {
   const r = F.ritmo === 'mexendo' ? 'mexendo' : 'parado', alvo = Math.max(menorTique, 1000 / QUADROS[F.ritmo]), piso = PISO[F.nivel], por = v => { escala[r] = Math.max(piso, Math.min(1, v)); F.gpu = 0; espera = agora; }, tentar = () => { subida = {agora, nivel: F.nivel, mexendo: escala.mexendo, parado: escala.parado}; };
   if (F.ritmo === 'coberto' || dt > 3 || document.hidden) { conta = []; soma = 0; return; }
   conta.push(dt * 1000); soma += dt; if (conta.length < 18 && (soma < 1 || conta.length < 3)) return; if (relogio && !F.gpu && agora - espera < 4000) return;      // mudou há pouco: espera a placa medir de novo
-  const l = conta.sort((a, b) => a - b), n = l.length, meio = n > 8 ? l.slice(2, -3) : n > 3 ? l.slice(0, -1) : l; conta = []; soma = 0; ms = meio.reduce((a, b) => a + b, 0) / meio.length;      // sem os extremos: um engasgo só não conta
+  const l = conta.sort((a, b) => a - b), n = l.length, meio = n > 8 ? l.slice(2, -3) : n > 3 ? l.slice(0, -1) : l, durou = soma; conta = []; soma = 0; ms = meio.reduce((a, b) => a + b, 0) / meio.length;      // sem os extremos: um engasgo só não conta
+  arrasto = ms > ARRASTO ? arrasto + durou : 0; if (arrasto > 30 && V3.cfg.painel) { arrasto = 0; V3.ponte.caiu('pesado'); return; }      // meio minuto seguido assim, mesmo com a imagem mais simples: no painel, melhor a planta do que a tela presa
   const cabe = alvo * 0.74, sabe = relogio && F.gpu > 0, lento = ms > Math.max(alvo * 1.22 + 1, menorTique < 14 ? menorTique * 2.1 : 0), peso = sabe ? F.gpu : lento ? ms : 0, e = escala[r], jsPesa = lento && sabe && F.gpu < cabe * 0.7;      // jsPesa: quem atrasa não é a placa de vídeo, e menos nitidez não resolve
   if (!jsPesa && (sabe ? peso > alvo * 0.9 || (lento && peso > cabe) : lento)) {
     bons = folgado = 0;
