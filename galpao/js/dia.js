@@ -85,7 +85,8 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
   function entrou(onde, de) { const p = doLugar(onde), l = p && lugares.get(chave(p)); if (l && l.c && faz(chave(p)) > 1500) acender(l, l.c, doLugar(de)); }
   /** O primeiro dia que chega com a câmera voando se arruma em partes, dez lugares por quadro: tudo de uma vez, o voo da abertura perdia uns quatro quadros. */
   let fila = []; const umaParte = n => { for (const [k, l, c, saiu] of fila.splice(0, n)) { arrumar(l, c, saiu); if (!c) jaEntrou.delete(k); if (!l.desenhado && !l.c) lugares.delete(k); } };
-  V3.animar(() => { if (fila.length) umaParte(V3.voando() ? 10 : fila.length); });
+  const avisar = () => { for (const f of ouvintes) proteger('aoMudar', f); };
+  V3.animar(() => { if (!fila.length) return; umaParte(V3.voando() ? 10 : fila.length); if (!fila.length) avisar(); });      // só com o último lugar arrumado as letras de cada rua estão certas
   function receber(d) {
     const e = ler(d); if (!e) return; umaParte(fila.length); const outroDia = antes && e.ini !== antes.ini, primeira = !antes || outroDia; desvio = e.agora - Date.now();
     if (outroDia) { jaEntrou.clear(); parar(true); proteger('vistas.parar', () => V3.vistas.parar()); }
@@ -98,7 +99,7 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
     fila = [...lugares].map(([k, l]) => [k, l, noStage.get(k) || null, sairam.has(k)]); if (!primeira || !V3.voando()) umaParte(fila.length);
     for (const v of bips) if (v.tipo === 'stage') for (const id of v.ids) { const c = porId.get(id), l = c && lugares.get(chave(c)); if (!l || l.c !== c) continue; if (daMao(v) || faz(chave(c)) > 30000) acender(l, c, v.veio); if (daMao(v)) diretor('bipouStage', l.g || semFigura(l, c), {dev: v.dev}); }
     visto = e.ev.reduce((m, v) => Math.max(m, v.seq), primeira ? 0 : visto); antes = e; conhecidas = porId; if (primeira) assistir();
-    for (const f of ouvintes) proteger('aoMudar', f);
+    if (!fila.length) avisar();
   }
   V3.animar((dt, t, tempo) => {                                        // quem assumiu uma saída e não terminou: a gaiola some assim mesmo
     if (tempo - vez < 2000) return; vez = tempo;

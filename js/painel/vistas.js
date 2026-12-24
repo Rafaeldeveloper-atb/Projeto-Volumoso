@@ -11,6 +11,10 @@ vst.onclick = e => {
 addEventListener('pointerdown', e => { if (!vst.hidden && !e.target.closest('.zoom')) abrirVistas(false); });
 addEventListener('blur', () => abrirVistas(false));                    // tocar no mapa 4D (outra página, dentro desta) também fecha a lista
 
+// Só com o teclado: no início do mapa 4D, o Tab passa por quatro botões, que abrem um lado ou o XPT dele. Quem usa o mouse não os vê.
+const tec = $('#tec'); tec.onclick = e => { const b = e.target.closest('[data-abre]'), q = b && b.dataset.abre; if (q) go(q[0] === 'x' ? {v: 'xpt', side: q[1]} : {v: 'side', side: q}); };
+function peloTeclado() { tec.hidden = !(st.v === 'home' && MAPA4D.naTela()); }
+
 let sumir = 0;
 /** O passeio tomou a tela inteira ('': acabou). Quem avisa é o galpão, por MAPA4D.filme. */
 function tomouTela(quem) { sair4d.hidden = !quem; mostrarSair(); }

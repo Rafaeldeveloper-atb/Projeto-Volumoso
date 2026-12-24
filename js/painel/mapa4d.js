@@ -5,7 +5,7 @@
 'use strict';
 const MAPA_PADRAO = '4d';
 const MAPA4D = window.MAPA4D = (() => {
-  const GALPAO = 'galpao/index.html?v=2a3bf4cf&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
+  const GALPAO = 'galpao/index.html?v=69dbddb8&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
   const PASSO = 500, PARADO = 4;                                       // olha se o galpão está vivo a cada PASSO ms; PARADO olhadas sem um quadro novo: travou
   const SEM_ANDAR = 15000, NO_MAXIMO = 45000;                          // a paciência com a carga: sem nenhum avanço, e no máximo
   const ERROS = 3, JANELA = 5000;                                      // três erros em 5 s: alguma coisa quebrou de vez
@@ -56,7 +56,7 @@ const MAPA4D = window.MAPA4D = (() => {
   function nascer() {
     fase = 'vivo'; abriuUmaVez = true; nasceu = performance.now(); ultimo = -1; document.body.classList.add('m4d', 'm4d-vivo'); document.body.classList.toggle('m4d-leve', !!la().fraco); figurasProntas = false;
     if (!vigia) { vigia = new MutationObserver(() => { if (vivo()) cobrir(); }); vigia.observe(document.body, {subtree: true, attributes: true, attributeFilter: ['hidden']}); }
-    mostrado = ''; aceso = 'null'; coberto = false; mostrar(); cobrir(); if (st.v !== 'home') ver();
+    mostrado = ''; aceso = 'null'; coberto = false; mostrar(); cobrir(); peloTeclado(); if (st.v !== 'home') ver();
     if (!abrindo()) guardarReserva();                                  // com o voo da abertura, só depois dele
   }
   /** O galpão sai e a planta de sempre entra. motivo: 'placa' (de vídeo) | 'página' | 'versão' | 'demora' | 'parou' | 'pesado' | 'erro' | 'montagem' ou o texto da tela dele. */
@@ -124,7 +124,7 @@ const MAPA4D = window.MAPA4D = (() => {
     ocioso() { const e = document.activeElement; return !$$('.sheet,.dlg').some(j => !j.hidden) && !(e && e.tagName === 'INPUT' && e.value); },
     /** Alguém tomou a tela, e as barras do painel somem enquanto durar: 'abertura', true (modo standby) ou 'passeio'. false: acabou. */
     filme(quem) { const voo = quem === 'abertura', acabou = !voo && abrindo(), c = document.body.classList; cheio = !voo && typeof quem === 'string'; c.toggle('m4d-abre', voo); c.toggle('m4d-filme', !voo && !!quem); tomouTela(cheio ? quem : ''); if (acabou && vivo()) guardarReserva(); },
-    livre() { if (document.body.classList.contains('m4d-filme')) return {x0: 0, y0: 0, x1: innerWidth, y1: innerHeight}; const I = insets(); return {x0: I.l, y0: I.t, x1: innerWidth - I.r, y1: innerHeight - I.b}; },
+    livre() { if (document.body.classList.contains('m4d-filme')) return {x0: 0, y0: 0, x1: innerWidth, y1: innerHeight}; const I = insets(); return {x0: innerWidth < 900 && st.v !== 'home' ? 74 : I.l, y0: I.t, x1: innerWidth - I.r, y1: innerHeight - I.b}; },      // 74, na tela estreita: a coluna de botões do zoom. O que abre não pode ficar atrás dela
     tocou(o) {
       const c = o.tipo === 'gaiola' && S.cages.find(c => c.id === o.id), lado = c ? c.side : o.lado;
       if (o.tipo === 'area') openCons(o.nome); else if (o.tipo === 'xpt') abrirDoMapa({v: 'xpt', side: lado});

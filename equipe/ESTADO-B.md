@@ -30,6 +30,17 @@
 
 **O que a análise de falhas achou, e já está protegido:** um arquivo do galpão que não chega (a planta entra e ele tenta de novo sozinho; antes, abria pela metade); rede muito lenta contada como galpão parado; o dia da planilha chegando no meio do voo (arrumado em partes); o aparelho que leva mais de 3 segundos por quadro, que ficava preso; as barras do painel, que entram mesmo se o voo não acabar; um aviso de erro escondido pelo passeio.
 
+**Um dia inteiro de operação, passo a passo, nos dois mapas** (`testes/telas/dia-inteiro.test.js`): 57 passos no computador e 53 no celular, com as mesmas contas, as mesmas gaiolas e as mesmas telas. O que apareceu no caminho, e já está consertado:
+
+- No início, a gaiola fora do lugar e a rota que acabou de entrar sumiam atrás da placa do lado. Agora aparecem por cima dela, como na planta.
+- Com "Ver rotas no mapa" ligado, a gaiola nova cobria as letras da rua.
+- A placa do XPT e, no celular, a sombra da rua ficavam atrás dos botões do zoom. Agora a câmera conta com eles. Só no 4D: na planta, no celular, continua como era.
+- O mouse em cima de uma gaiola não a acendia, como na planta.
+- Só com o teclado não dava para abrir um lado.
+- Em janela de 1101 a 1300 de largura, o caminho no alto (lado, rua, rota, sombra) cortava o último pedaço, nos dois mapas.
+
+**Propostas para o dono**, nenhuma feita: gaiolas de cenário mais claras quando uma rua abre; as placas do início menores; a visão geral do celular mais de cima; o farol do veículo só perto do portão; e "Sombra da rua 3 · 12 de 2" com um texto mais claro.
+
 **Os dois acertos de "Preciso do B"** (dois cliques aproximam no ponto clicado; o Passeio pedido no último segundo da abertura) também estão prontos, cada um com o seu teste.
 
 **Os arquivos:**
@@ -44,6 +55,8 @@
 | `galpao/js/camera.js`, `galpao/js/app.js`, `galpao/cenas/abertura.js` | O voo medido antes, os dois cliques, o Esc no meio do arrasto, a volta do Passeio |
 | `galpao/js/falta.js` (novo) | Diz qual arquivo do galpão não chegou |
 | `js/painel/lateral.js`, `css/painel.css` | `letrasHTML` e `.lts` |
+| `index.html`, `js/painel/vistas.js` | Os botões que só o teclado encontra (`#tec`) |
+| `testes/telas/dia-inteiro.test.js` (novo) | O dia de operação nos dois mapas |
 
 ## Manhã de 24/12/2026: B-1, B-2 e B-3
 

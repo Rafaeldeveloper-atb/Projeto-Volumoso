@@ -29,7 +29,7 @@ function renderRotulos() {
     $('#faltaT').innerHTML = n ? `${n === 1 ? 'Falta' : 'Faltam'} <b class="${p.c.trim()}" style="${p.s}">${n}</b> ${n === 1 ? 'gaiola' : 'gaiolas'} para expedir` : S.cages.length ? `${CHECK}Todas as gaiolas foram expedidas` : 'Nenhuma gaiola no stage ainda';
     for (const e of $$('#falta [data-lado]')) { e.setAttribute('aria-pressed', e.dataset.lado === st.side); e.querySelector('b').textContent = l.filter(c => c.side === e.dataset.lado).length; }
   }
-  rotular();
+  rotular(); peloTeclado();
 }
 /** Liga e desliga as rotas no mapa. Na tela estreita, num lado, o painel de baixo dá lugar ao mapa. */
 function trocarRotas() { verRotas = !verRotas; render(); if (st.v === 'side' && estreita()) requestAnimationFrame(camera); }

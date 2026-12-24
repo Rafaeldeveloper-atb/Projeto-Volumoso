@@ -27,6 +27,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .m4d :is(.bar,.zoom,.search,#falta){transition:opacity .35s,visibility .35s}
 .m4d .panel{transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .35s,visibility .35s}
 .m4d:not(.m4d-vivo) .zoom{opacity:0;visibility:hidden;pointer-events:none}   /* o galpão ainda está abrindo: o zoom e as vistas esperam por ele */
+/* só para quem anda pelo teclado: aparece quando o Tab chega a um destes botões, no início do mapa 4D (js/painel/vistas.js) */
+.tec{position:fixed;z-index:9;left:50%;top:92px;transform:translateX(-50%);display:flex;gap:8px;padding:8px;border-radius:14px;background:var(--paper);box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.tec:not(:focus-within){opacity:0;pointer-events:none;clip-path:inset(50%)}
+.tec button{border:0;border-radius:9px;background:var(--soft);color:var(--ink);font:700 18px/1 var(--cond);height:44px;padding:0 14px;white-space:nowrap}
+:is(.m4d-filme,.m4d-abre) .tec{visibility:hidden}
 .m4d-filme :is(.bar,.zoom,.panel,.search,#falta,#toast:not(.err)){opacity:0;visibility:hidden;pointer-events:none}      /* um aviso de erro aparece até por cima do passeio */
 /* na abertura do 4D as barras esperam. Quando a câmera está chegando, elas entram de cima para baixo: a barra, os botões um a um e, no rodapé, a busca */
 .m4d-abre :is(.bar,.zoom,.search,#falta){visibility:hidden;pointer-events:none;animation:none;transition:none}
@@ -140,6 +145,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 @keyframes lping{0%{transform:none;opacity:1}70%,100%{transform:scale(2.8);opacity:0}}
 .bdg{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--yel);color:var(--blk);font:800 15px/24px var(--cond);text-align:center;animation:pop2 .35s cubic-bezier(.2,.9,.3,1.4)}
 @media(max-width:1100px){.live span{display:none}.live{padding:0 15px}.crumb:not(:last-child),.crumbs .sep{display:none}}
+/* o caminho comprido (lado, rua, rota e sombra) precisa do lugar do selo: ele fica só com o ícone e o número */
+@media(max-width:1300px){.bar:has(.crumb:nth-of-type(4)) .live span{display:none}}
+@media(max-width:1160px){.bar:has(.crumb:nth-of-type(3)) .live span{display:none}.bar:has(.crumb:nth-of-type(4)) .crumbs{gap:3px}}
 @media(max-width:900px){.btn2 span,.haz span{display:none}.btn2{padding:0 12px}.haz{padding:0 12px}}
 @media(max-width:700px){.live span{display:none}.live{padding:0 15px}.crumb:not(:last-child),.crumbs .sep{display:none}.btn2 span,.haz span{display:none}.bar{gap:8px;padding:12px 12px 26px}.bar .plate{font-size:17px;padding:8px 11px 12px}.btn2{padding:0 12px}.haz{padding:0 12px}.ib{width:44px;height:44px}}
 @media(max-width:540px){.bar{gap:5px;padding:12px 8px 26px;justify-content:flex-end}.bar .plate.home,.crumbs{display:none}#bBack{margin-right:auto}.live{padding:0 9px;gap:6px}.btn2,.haz{padding:0 8px}.btn2{gap:5px}.haz{gap:0}}
@@ -638,6 +646,8 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 .live b{display:none;align-items:center;gap:4px;font:800 16px/1 var(--cond)}
 .live b svg{width:18px;height:18px}
 @media(max-width:1100px){.live b:not(:empty){display:inline-flex}}
+@media(max-width:1300px){.bar:has(.crumb:nth-of-type(4)) .live b:not(:empty){display:inline-flex}}
+@media(max-width:1160px){.bar:has(.crumb:nth-of-type(3)) .live b:not(:empty){display:inline-flex}}
 /* Conectar: coletores conectados (o botão abre a lista, ao vivo) */
 .cx .apsb{width:100%;margin:2px 0 8px;border:2px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:11px 12px;display:flex;align-items:center;gap:10px;font:800 19px/1 var(--cond);text-align:left}
 .cx .apsb>svg:first-child{width:22px;height:22px;color:var(--navy);flex:none}
