@@ -43,7 +43,7 @@ Para abrir cada sessão nova, o dono só escreve: *"No ramo `frente-a`, leia `eq
 - O mapa de hoje fica no código, escondido, como reserva. Chave: `?mapa=4d` ou `?mapa=2d`; sem nada, vale o padrão, que é `2d` até o dono aprovar.
 
 **A5 · Painel da direita e botões das vistas** (`js/painel/lateral.js`, `css/painel.css`) · peso 4
-- O painel da rua entra e sai animado, no canto direito, com letras e rotas. Botões: visão geral, planta de cima, por dentro e Passeio.
+- O painel da rua entra e sai animado, no canto direito, com letras e rotas. Botões: visão geral, planta de cima e Passeio.
 
 **A6 · Uso contínuo** (`galpao/js/nucleo.js`, `galpao/js/imagem.js`) · peso 8
 - Turno de 12 horas sem crescer a memória nem travar; aba escondida; placa de vídeo perdida; computador fraco.

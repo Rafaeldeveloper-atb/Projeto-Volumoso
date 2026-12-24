@@ -22,7 +22,7 @@ O trabalho está dividido em duas frentes, que andam ao mesmo tempo, em cópias 
 |---|---|---|
 | R1 | Animações com acabamento de estúdio, como feitas no Blender. | A e B |
 | R2 | O 4D substitui todo o mapa atual do painel. | A |
-| R3 | Todas as vistas com essa qualidade: planta de cima, visão geral, por dentro e passeio. | B |
+| R3 | Todas as vistas com essa qualidade: planta de cima, visão geral e passeio. (A vista "por dentro" saiu em 24/12/2026, a pedido do dono.) | B |
 | R4 | O Passeio apresenta a operação de agora, conforme o estado do sistema. | B |
 | R5 | Uma linha de base diz o que aparece em cada momento (seção 6). | A e B |
 | R6 | Ao abrir, uma câmera de drone sai do fundo do galpão, sobe por cima da planta e abre a visão geral em perspectiva, em qualquer momento do dia. Tudo se atualiza em tempo real. | B |
@@ -172,10 +172,10 @@ V3.vistas = {
   abertura(),             // Promise: o voo do drone, que termina na visão geral (true: foi até o fim)
   parar(),                // abertura: vai depressa para o fim, sem tranco. Passeio: para e chama V3.ponte.filme(false). Voo comum: fica onde está
   atual(),                // a vista de agora
-  sair()                  // no painel: acaba o passeio ou o "por dentro", e a câmera volta ao ponto exato de onde saiu
+  sair()                  // no painel: acaba o passeio, e a câmera volta ao ponto exato de onde saiu
 }
 V3.filmarPor(paradas, espera)   // um voo só, sem parar, por várias paradas: [segundo, x, y, z, distância, inclinação, giro, lente] em graus, ou [segundo, vista]
-// v = {tipo: 'geral' | 'planta' | 'dentro' | 'passeio'} | {tipo: 'lado' | 'xpt', lado: 'A'} | {tipo: 'rua', lado: 'B', rua: 3} | {tipo: 'pontos', pontos: [[x, z], …]}
+// v = {tipo: 'geral' | 'planta' | 'passeio'} | {tipo: 'lado' | 'xpt', lado: 'A'} | {tipo: 'rua', lado: 'B', rua: 3} | {tipo: 'pontos', pontos: [[x, z], …]}
 ```
 
 **O que a Frente A entrega e a Frente B chama:**
@@ -201,7 +201,7 @@ V3.areaLivre()            // {x0, y0, x1, y1} em pixels: a parte da tela que o p
 // galpao/js/ponte.js
 V3.ponte.tocou(o)         // {tipo: 'gaiola', id} | {tipo: 'rua', lado, rua} | {tipo: 'xpt', lado} | {tipo: 'area', nome: 'big' | 'tint'} | {tipo: 'nada'}
 V3.ponte.tecla('Escape')  // o painel decide o que fechar
-V3.ponte.filme(quem)      // quem tomou a tela inteira: 'abertura', true (modo standby), 'passeio' ou 'dentro'; false: acabou. As barras do painel somem enquanto dura
+V3.ponte.filme(quem)      // quem tomou a tela inteira: 'abertura', true (modo standby) ou 'passeio'; false: acabou. As barras do painel somem enquanto dura
 V3.ponte.saiu()           // a pessoa mexeu na câmera
 V3.ponte.ocioso()         // só o mapa na tela, sem janela aberta: o modo standby pode começar
 V3.ponte.mostrar({lado, rua, rota, ids, escolhida, nomes, falta, contas, sobras, paradas})   // o que fica em foco e o que se lê (js/rotulos.js)

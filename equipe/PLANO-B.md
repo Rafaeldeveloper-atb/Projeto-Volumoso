@@ -54,7 +54,7 @@ Isto é o escopo. **Não acrescente, não troque e não tire nada.** Bug e falha
 |---|---|---|
 | R1 | Animações com acabamento de estúdio, como feitas no Blender. | A e **B** |
 | R2 | O 4D substitui todo o mapa atual do painel. | A |
-| R3 | Todas as vistas com essa qualidade: planta de cima, visão geral, por dentro e passeio. | **B** |
+| R3 | Todas as vistas com essa qualidade: planta de cima, visão geral e passeio. | **B** |
 | R4 | O Passeio apresenta a operação de agora, conforme o estado do sistema. | **B** |
 | R5 | Uma linha de base diz o que aparece em cada momento (seção 7). | A e **B** |
 | R6 | Ao abrir, uma câmera de drone sai do fundo do galpão, sobe por cima da planta e abre a visão geral em perspectiva, em qualquer momento do dia. Tudo se atualiza em tempo real. | **B** |
@@ -109,7 +109,7 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2, e continua valendo.
 - **Pronto quando:** 30 saídas e 20 stages de uma vez não travam, `andando()` volta a 0 e a memória volta ao que era.
 
 **B3 · Câmera e vistas** (`js/camera.js`, `js/app.js`, `galpao/index.html`, `css/galpao.css`) · peso 8
-- Geral, planta de cima, por dentro, lado, rua, XPT e um grupo de pontos, sempre dentro de `V3.areaLivre()`.
+- Geral, planta de cima, lado, rua, XPT e um grupo de pontos, sempre dentro de `V3.areaLivre()`.
 - No modo painel: sem linha do tempo, sem cartão e sem os botões do galpão. Arrastar move, botão direito ou dois dedos gira, roda ou pinça aproxima, toque escolhe e Esc vai para o painel.
 - Bip de outra pessoa **nunca** move a câmera do gestor.
 - No modo painel, o destaque da rua, da gaiola e da rota, e a etiqueta de quem passa o mouse, são da Frente A: desligue ali os de `app.js` (`caixaSel`, `anelSel`, `ruaSel`, `ruaBorda` e `etiquetar`).
@@ -193,7 +193,7 @@ V3.vistas = {
   parar(),                // abertura: pula para o fim. Passeio: para e chama V3.ponte.filme(false). Voo comum: fica onde está
   atual()                 // a vista de agora
 }
-// v = {tipo: 'geral' | 'planta' | 'dentro' | 'passeio'} | {tipo: 'lado' | 'xpt', lado: 'A'} | {tipo: 'rua', lado: 'B', rua: 3} | {tipo: 'pontos', pontos: [[x, z], …]}
+// v = {tipo: 'geral' | 'planta' | 'passeio'} | {tipo: 'lado' | 'xpt', lado: 'A'} | {tipo: 'rua', lado: 'B', rua: 3} | {tipo: 'pontos', pontos: [[x, z], …]}
 ```
 
 **O que a Frente A entrega e você chama:**

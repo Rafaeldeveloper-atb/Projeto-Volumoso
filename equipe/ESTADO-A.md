@@ -32,7 +32,7 @@ Por ordem do dono, a Frente B continua daqui, do ponto exato, sem refazer nada. 
 | A3 · Rótulos e avisos | Pronto. O mapa abre limpo. Um botão só mostra e esconde as rotas: no início, uma faixa fina por rua com as letras dela (laranja a que está fora do lugar); num lado, numa rua ou no XPT, a rota de cada gaiola. "Ver no mapa" mostra só o que falta expedir, piscando em amarelo. A gaiola que acabou de entrar mostra a rota por 6 segundos. A rua, a gaiola e a rota escolhidas no painel acendem no 4D |
 | Rua fora de uso (pedido do dono) | Pronto nos dois mapas: só o sombreado. A chave fica no botão ⋯ da ficha da rua. Vale no computador em que foi marcada: para valer em todos, precisa de uma mudança no script da planilha, que está congelado |
 | A4 · Troca do mapa no painel | Pronto. Lado, rua, rota, sombra, XPT, áreas, busca, Ver tudo, Expedição, voltar, endereço e zoom movem o 4D, conferidos um por um |
-| A5 · Painel da direita e botões | Pronto. A ficha é só a placa, os quadradinhos e a sombra; o resto mora no botão ⋯. Um botão na coluna do zoom abre visão geral, planta de cima, por dentro e passeio |
+| A5 · Painel da direita e botões | Pronto. A ficha é só a placa, os quadradinhos e a sombra; o resto mora no botão ⋯. Um botão na coluna do zoom abre visão geral, planta de cima e passeio |
 | A6 · Uso contínuo | Pronto. Milhares de bips, três horas de aba escondida, meia hora de standby, a placa de vídeo que solta e o galpão que cai e volta: no fim, a mesma memória e cada gaiola no lugar. O aparelho que passa meio minuto com menos de 5 quadros por segundo, já na imagem mais simples, recebe a planta de reserva, com aviso |
 | A7 · Testes do painel com o 4D | Pronto. São doze: `dia`, `ponte`, `rotulos`, `luzes` (o feixe, o arco, o caminho até a sombra, os números e o "+N", com os mesmos toques nos dois mapas), `diretor`, `vistas`, `abertura`, `peso` (o que vai para a placa de vídeo na abertura e no passeio, e se nada some da tela), `entorno` (o que acontece em volta das ruas, sem bip: veículos, goleiro, reprocesso, áreas, o recebimento e a Área PS, com as folgas medidas nas peças de verdade), `painel4d` (cada botão, lista, busca e endereço, em quatro tamanhos de tela), `turno` (o uso contínuo) e `caminho` (o voltar e a gaiola certa, na planta e no 4D) |
 | A8 · Veículos | Pronto. Em volta sem fim, um por vez: um caminhão, um carro, um furgão. Cada um sai do escuro com os faróis acesos, freia, liga a seta, dobra à direita de quem dirige e some na passagem. As rodas giram e esterçam, e nada encosta em nada: a folga é medida com as peças de verdade |
@@ -97,7 +97,7 @@ A conversa entre o painel e o galpão não mudou (`VERSAO` continua 2). Tudo iss
 | Gaiola fora do lugar, em laranja | contorno | rótulo e contorno | `rotulos` |
 | Rua fora de uso | sombreada | sombreada | `rotulos` |
 | Feixe, arco, caminho, números e "+N" | sim | sim | `luzes` |
-| Planta de cima, por dentro, passeio, modo standby e o movimento em volta | | só no 4D | `vistas`, `entorno`, `turno` |
+| Planta de cima, passeio, modo standby e o movimento em volta | | só no 4D | `vistas`, `entorno`, `turno` |
 
 Os dois caminhos que ninguém tinha conferido estão certos: "Ver rotas no mapa" com uma rota aberta não muda nada em nenhum dos dois, e o Passeio começado de dentro do "Ver no mapa" volta ao mesmo lugar.
 
@@ -139,7 +139,7 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 | `galpao/cenas/abertura.js` | O voo inteiro (B4) |
 | `galpao/cenas/parada.js` | A cena inteira (B7), com o sinaleiro da bancada e `V3.recebimento` |
 | `galpao/js/esteira.js` | Os volumes andam em fila: antes, uns entravam nos outros, e nos que estão parados na carretilha. Os da mesa de cima e os que estão nas mãos de quem abastece são soltos (`V3.esteiraCentral.solto`, `mesa` e `fechar`) |
-| `galpao/js/app.js` | Com `?abertura`, o voo começa antes de a tela de carregamento sair; `V3.fluidez.lento`: a placa não deu conta dos primeiros quadros, e não há voo. `V3.noPasseio()`; outra vista pedida para o passeio; no standby, a vista nova fica para a volta. O toque que acorda o standby, ou que cai na volta dele, não abre nada; dois dedos no mapa também não. No painel: `V3.vistas.sair()`, o passeio do botão dá uma volta só, e o toque no "por dentro" anda em vez de abrir ficha. Fechar o stage que já terminou chama o recebimento que para |
+| `galpao/js/app.js` | Com `?abertura`, o voo começa antes de a tela de carregamento sair; `V3.fluidez.lento`: a placa não deu conta dos primeiros quadros, e não há voo. `V3.noPasseio()`; outra vista pedida para o passeio; no standby, a vista nova fica para a volta. O toque que acorda o standby, ou que cai na volta dele, não abre nada; dois dedos no mapa também não. No painel: `V3.vistas.sair()`, o passeio do botão dá uma volta só. Fechar o stage que já terminou chama o recebimento que para |
 | `galpao/js/camera.js` | `V3.filmarPor(paradas, espera)`: um voo só por várias paradas, com a curva suave. Parar a abertura leva para a visão geral sem tranco. A vista `ruas` (só as ruas e as sombras dos dois lados, o maior possível) e a opção `xpt: true` nela e em `lado`, para o "Ver no mapa". `V3.firme()` e `ir(v, {preso: true})`: o voo de volta ao ponto exato, que nenhum gesto interrompe |
 | `galpao/js/diretor.js` | O diretor inteiro (B2) |
 | `galpao/js/fluidez.js`, `testes/ritmo.test.js` | O aparelho que não dá conta nem na imagem mais simples: no painel, chama a planta de reserva (`V3.ponte.caiu('pesado')`). E `V3.viva`, que ninguém tinha usado ainda, parava o desenho no primeiro uso: corrigido |
@@ -176,7 +176,7 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 - `V3.pontoDoQr(g)`: o adesivo do QR existe mesmo na gaiola, nesse ponto.
 - `V3.rotulos.aberta(rua, g)`: a rua está aberta no painel? É a regra de quando animar.
 - `V3.noPasseio()`: a tela é só do galpão agora?
-- `V3.vistas.sair()`: no painel, acaba o passeio ou o "por dentro" e devolve a câmera.
+- `V3.vistas.sair()`: no painel, acaba o passeio e devolve a câmera.
 
 ## Preciso do B
 
