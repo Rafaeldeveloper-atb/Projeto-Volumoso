@@ -39,7 +39,12 @@
 
 **Testes novos:** `telas/caminho.test.js`, partes `avisos` (oito janelas) e `telaPequena` (15 larguras em 4 vistas); `telas/galpao.test.js`, parte `sair`; `ritmo.test.js`, o passeio com e sem o relógio da placa, em placa folgada, pesada e pesada demais. **A conferência inteira: 26 testes, todos certos.**
 
-**Falta:** ver a fluidez numa placa de vídeo de verdade. O dono abre o medidor (Shift + M) no computador da operação, deixa o standby dar duas voltas e manda a foto.
+**A última olhada, com `?mapa=4d`, já com a A-1:** trinta telas em 1366 x 768 e em 390 x 844, com dados: início, lado, rua, rota, sombra, XPT, as janelas, as rotas no mapa, a busca, as quatro vistas, o bip e a saída na rua aberta. Um reparo só, pequeno: o item 3 de "Achei no trabalho do A".
+
+**Falta:**
+
+1. Conferir a A-2 quando ela entrar no `main`.
+2. Ver a fluidez numa placa de vídeo de verdade. O dono abre o medidor (Shift + M) no computador da operação, deixa o standby dar duas voltas e manda a foto.
 
 ## O que já estava pronto
 
@@ -193,6 +198,7 @@ O que esta lista pedia antes já está pronto.
 
 1. **O teste da câmera do celular falha às vezes** em máquina de dois núcleos: `telas.test.js` (parte `aparelhos`) e `imprevistos.test.js` (parte `camera`). O sistema está certo. O vídeo da câmera falsa roda em volta e mostra a mesma gaiola de novo antes de o teste ler o resultado, e o aviso "Essa gaiola já está com VT1" cobre a tela. Não mexi: os arquivos são do A.
 2. **Aviso amarelo do painel:** ainda diz "a caminho da vaga". Conferir com a R7.
+3. **No celular, com a ficha aberta,** o aviso amarelo de três linhas cobre por alguns segundos metade do botão das vistas, o quarto da coluna do zoom (`css/painel.css`). No computador, não.
 
 ## Testes
 
