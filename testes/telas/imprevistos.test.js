@@ -4,7 +4,8 @@
 //  - semrede: saída e chegada da mesma gaiola sem rede, "Outra vaga" sem rede, bipar de novo depois do "Não" e de uma recusa;
 //  - recarga: a página recarregada com a pergunta aberta e no meio da conferência;
 //  - dia:     novo dia com o relógio do aparelho errado, com bips na fila, com janelas abertas e com o painel ainda gravando;
-//  - painel:  a lista e o menu ficam no mesmo ponto quando chega um bip, e o clique vale mesmo com um bip no meio dele.
+//  - painel:  a lista e o menu ficam no mesmo ponto quando chega um bip, e o clique vale mesmo com um bip no meio dele;
+//  - planta:  a rede falha bem na hora de baixar a planta e as figuras das gaiolas.
 // As partes rodam ao mesmo tempo. Uma só: node telas/imprevistos.test.js dia. Falha com qualquer erro ou aviso no console.
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -185,8 +186,17 @@ const PARTES = {
     await pn.click('#chegB [data-corredor="1"]'); await pn.waitForTimeout(500); veio = await clicarComBip('#chegB [data-vaga="20"]', 'VZ3');
     chk('vaga escolhida: também', veio && await pn.evaluate(() => CH && CH.vaga === 20), await texto(pn, '#chegB'));
   },
+
+  // ===================== planta =====================
+  async planta({noStage, abrir, PAINEL}) {
+    noStage(1, 'VF1', RUA3B); const pn = await abrir('planta', 'computador', 'about:blank'), chegou = () => pn.evaluate(() => [$('#base').naturalWidth > 0, /blob:/.test(cg.style.getPropertyValue('--atlas'))].join());
+    let fora = true; aceitar.set(pn, /net::ERR_FAILED/); await pn.route(/\/planta\/(base|gaiolas)\.webp/, r => (fora ? r.abort() : r.continue())); await pn.goto(PAINEL + '&mapa=2d');
+    chk('sem a planta e sem as figuras: o painel abre com o dia', await esperar(pn, () => booted && figurasProntas && S.cages.length === 1, null, 15000) && await chegou() === 'false,false', await chegou());
+    await pn.click('#bExp'); chk('e os botões respondem', await esperar(pn, () => !document.querySelector('#exped').hidden), null); await pn.keyboard.press('Escape'); fora = false;
+    chk('a rede voltou: as duas entram sozinhas, sem recarregar a página', await esperar(pn, () => $('#base').naturalWidth > 0 && /blob:/.test(cg.style.getPropertyValue('--atlas')), null, 15000), await chegou()); aceitar.delete(pn);
+  },
 };
-const LENTIDAO = {camera: 300, dia: 200, painel: 60, recarga: 300, semrede: 300, toques: 300};         // tempo de cada resposta do Google simulado, em ms
+const LENTIDAO = {camera: 300, dia: 200, painel: 60, recarga: 300, semrede: 300, toques: 300, planta: 60};         // tempo de cada resposta do Google simulado, em ms
 
 async function rodar(nome, video) {
   const m = await montar(vigiar, {atraso: LENTIDAO[nome], args: nome === 'camera' ? cameraFalsa(video) : []});

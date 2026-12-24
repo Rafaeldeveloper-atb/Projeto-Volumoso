@@ -52,12 +52,14 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
   // ===================== o que chega da planilha =====================
   const letra = r => r.replace(/\d+$/, ''), nome = r => (r.length > 1 && r.every(x => letra(x) === letra(r[0])) ? letra(r[0]) + r.map(x => x.slice(letra(r[0]).length)).join('·') : r.join('·'));      // gaiola mista: VX6·7·8, como no painel
   const inteiro = (v, max) => Number.isInteger(v) && v >= 0 && v <= max, texto = v => typeof v === 'string' && v.length > 0 && v.length < 13;
+  /** O lugar da gaiola da mesma rota que já estava na rua, quando a nova não coube e foi para a sombra. */
+  const doLugar = p => (p && /^[AB]$/.test(p.side) && inteiro(p.rua, 7) && (!p.rua || /^[ris]$/.test(p.area)) && inteiro(p.pos, 999) ? {side: p.side, rua: p.rua, area: p.rua ? p.area : 'x', pos: p.pos} : null);
   /** Confere o formato: só entra o que é gaiola ou bip da planilha, e só com o que se usa aqui. */
   function ler(d) {
     if (!d || !Array.isArray(d.cages)) return null;
     const cages = d.cages.filter(c => c && /^[AB]$/.test(c.side) && inteiro(c.rua, 7) && (!c.rua || /^[ris]$/.test(c.area)) && inteiro(c.pos, 999) && /^(arm|cam|ok)$/.test(c.st) && Array.isArray(c.r) && c.r.length && c.r.every(texto))
       .map(c => ({id: c.id, r: c.r.slice(), rota: nome(c.r), side: c.side, rua: c.rua, area: c.rua ? c.area : 'x', pos: c.pos, st: c.st, seq: +c.seq || 0, fora: !!c.fora}));
-    const ev = (Array.isArray(d.ev) ? d.ev : []).filter(e => e && +e.seq > 0 && Array.isArray(e.ids)).map(e => ({seq: +e.seq, t: +e.t || 0, tipo: e.tipo, dev: String(e.dev || ''), origem: e.origem, ids: e.ids.slice(), desfeito: !!e.desfeito}));
+    const ev = (Array.isArray(d.ev) ? d.ev : []).filter(e => e && +e.seq > 0 && Array.isArray(e.ids)).map(e => ({seq: +e.seq, t: +e.t || 0, tipo: e.tipo, dev: String(e.dev || ''), origem: e.origem, ids: e.ids.slice(), desfeito: !!e.desfeito, veio: doLugar(e.prev)}));
     return {ini: +d.ini || 0, agora: +d.agora || Date.now(), cages, ev};
   }
 
@@ -86,7 +88,7 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
     for (const v of bips) for (const id of v.ids) { if (v.tipo === 'desfazer') diretor('desfez', id); else if (daMao(v) && (v.tipo === 'saida' || v.tipo === 'chegada')) sair(porId.get(id), v.dev); }
     for (const c of noStage.values()) lugarDe(c);
     for (const [k, l] of lugares) { arrumar(l, noStage.get(k) || null, sairam.has(k)); if (!l.desenhado && !l.c) lugares.delete(k); }
-    for (const v of bips) if (v.tipo === 'stage') for (const id of v.ids) { const c = porId.get(id), l = c && lugares.get(chave(c)); if (!l || l.c !== c) continue; if (l.g) l.g.novo = V3.agora(); if (daMao(v)) diretor('bipouStage', l.g || semFigura(l, c), {dev: v.dev}); }      // novo: a rota dela aparece por uns segundos (js/rotulos.js)
+    for (const v of bips) if (v.tipo === 'stage') for (const id of v.ids) { const c = porId.get(id), l = c && lugares.get(chave(c)); if (!l || l.c !== c) continue; if (l.g) l.g.novo = V3.agora(); if (v.veio) proteger('rotulos.arco', () => V3.rotulos.arco(ponto(v.veio), ponto(c), id)); if (daMao(v)) diretor('bipouStage', l.g || semFigura(l, c), {dev: v.dev}); }      // novo: a rota dela aparece por uns segundos (js/rotulos.js)
     visto = e.ev.reduce((m, v) => Math.max(m, v.seq), primeira ? 0 : visto); antes = e; conhecidas = porId; if (primeira) assistir();
     for (const f of ouvintes) proteger('aoMudar', f);
   }
@@ -115,6 +117,11 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
     aoMudar(f) { ouvintes.push(f); },
     cenario(on) { if (!!on === comCenario) return; comCenario = !!on; for (const l of lugares.values()) vestir(l); },
     onde: ids => ids.map(id => conhecidas.get(id)).filter(Boolean).map(ponto),      // onde estão essas gaiolas: [[x, z], …]
+    /** Da rua até a sombra: {a, b}, em [x, z], da primeira gaiola que está na rua ao meio da fileira de trás das que estão na sombra. null: elas não estão nos dois lugares. */
+    ateASombra(ids) {
+      const l = ids.map(id => conhecidas.get(id)).filter(c => c && c.st === 'arm' && c.rua), som = l.filter(c => c.area === 's').map(ponto), na = l.find(c => c.area !== 's'), xs = som.map(p => p[0]);
+      return som.length && na ? {a: ponto(na), b: [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...som.map(p => p[1]))]} : null;
+    },
     cobrir(on) { if (!!on !== coberto) { coberto = !!on; assistir(); } },      // uma janela cheia do painel abriu (true) ou fechou (false) por cima
     /** O que está na tela, gaiola por gaiola. As da sombra além do desenho entram na conta, sem figura (desenhada: false). */
     retrato: () => cheios().map(({c, g}) => { const v = g && GA.lista[g.i] === g && g.s > 0 ? g : null; return v ? {id: v.id, r: v.rotas, side: v.rua.lado, rua: v.rua.n, area: v.area, pos: v.k, fora: v.fora, desenhada: true, x: v.x, z: v.z} : {id: c.id, r: c.r, side: c.side, rua: c.rua, area: c.area, pos: c.pos, fora: c.fora, desenhada: false}; }),

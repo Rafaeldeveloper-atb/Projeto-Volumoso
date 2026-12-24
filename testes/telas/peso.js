@@ -10,7 +10,8 @@ async function peso({cena, passo = 0.1}) {
   const vista = new THREE.Frustum(), P = new THREE.Matrix4(), M = new THREE.Matrix4(), bola = new THREE.Sphere(), bytes = a => { const d = a[a.length - 1]; return !d ? 0 : d.byteLength === undefined ? (d.width || 0) * (d.height || 0) * 4 : d.byteLength; };
   const no = (nome, f, pinta) => { const de = guardados[nome] = GL[nome]; GL[nome] = function (...a) { if (q) f(a); if (!pinta) return de.apply(this, a); }; };
   for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) no(n, () => { q.desenhos++; }, true);
-  no('texImage2D', a => { if (bytes(a)) { q.novas++; q.mb += bytes(a) / 1e6; } }); no('generateMipmap', () => { q.novas++; }); no('linkProgram', () => { q.novas++; });
+  no('texImage2D', a => { if (bytes(a)) { q.novas++; q.mb += bytes(a) / 1e6; } }); no('texStorage2D', a => { q.novas++; q.mb += a[3] * a[4] * 4 / 1e6; });      // é por esta segunda que o three.js reserva o lugar de cada pintura
+  no('generateMipmap', () => { q.novas++; }); no('linkProgram', () => { q.novas++; });
   no('bufferData', a => { q.novas++; q.mb += (typeof a[1] === 'number' ? a[1] : a[1].byteLength) / 1e6; }); no('bufferSubData', a => { q.refaz += (a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength) / 1e6; });
   const na = (g, m) => { if (!g.boundingSphere) g.computeBoundingSphere(); bola.copy(g.boundingSphere).applyMatrix4(m); return bola.radius > 0.001 && vista.intersectsSphere(bola); };
   const desenhar = ren.renderBufferDirect; ren.renderBufferDirect = (cam, c, g, m, o, grupo) => {
