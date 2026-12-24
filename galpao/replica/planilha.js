@@ -19,12 +19,9 @@
     saida: d => troca(window.preverSaida(dia.cages, emUso(codigo(d.gaiola)), agora())),
     chegada: d => troca(window.preverChegada(dia.cages, emUso(codigo(d.gaiola)), Number(d.vaga), agora())),
   };
-  // Na ficha da rua, o quadradinho que mudou dá um pulo e acende: a gaiola que entrou, ou a vaga que ficou no lugar da que saiu.
-  const quadradinhos = () => [...document.querySelectorAll('.panel .tl')], PULO = [{transform: 'scale(.7)', boxShadow: '0 0 0 0 #FFD200', zIndex: 2}, {transform: 'scale(1.22)', boxShadow: '0 0 0 5px #FFD200', zIndex: 2, offset: 0.25}, {transform: 'none', boxShadow: '0 0 0 4px #FFD200', zIndex: 2, offset: 0.45}, {transform: 'none', boxShadow: '0 0 0 4px #FFD200', zIndex: 2, offset: 0.85}, {transform: 'none', boxShadow: '0 0 0 0 rgba(255,210,0,0)', zIndex: 2}];
-  const chaveDe = c => (typeof keyOf === 'function' ? keyOf(c) : ''), acende = (c, era) => setTimeout(() => { const l = quadradinhos(), e = l.find(x => x.dataset.k === chaveDe(c)) || (l[era] && l[era].classList.contains('e') ? l[era] : null); if (e && e.animate) e.animate(PULO, {duration: 2200, easing: 'ease-out'}); }, 60);
   function gravar(acao, d) {
     if (!ACOES[acao]) return Object.assign({status: 'ok'}, comum());
-    const antes = quadradinhos().map(x => x.dataset.k), r = ACOES[acao](d); acende(r.cage, antes.indexOf(chaveDe(r.cage))); dia.seq++; dia.ev.push(Object.assign({seq: dia.seq, t: agora(), tipo: acao, ids: [r.cage.id], rotas: r.cage.r, onde: window.ondeEsta(r.cage), prev: null}, QUEM, {msg: r.msg, detalhe: r.detalhe, cage: r.cage, prev: r.prev || null}));
+    const r = ACOES[acao](d); dia.seq++; dia.ev.push(Object.assign({seq: dia.seq, t: agora(), tipo: acao, ids: [r.cage.id], rotas: r.cage.r, onde: window.ondeEsta(r.cage), prev: null}, QUEM, {msg: r.msg, detalhe: r.detalhe, cage: r.cage, prev: r.prev || null}));
     dia.telas.forEach(t => t.atualizar()); return Object.assign({status: 'ok'}, r, comum());
   }
 

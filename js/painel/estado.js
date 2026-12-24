@@ -33,7 +33,7 @@ function ruaInfo(side, r) {
   som.sort((a, b) => a.pos - b.pos || a.seq - b.seq);
   const all = [...cells.flat(), ...ilh.flat(), ...som], codes = [...new Set(all.flatMap(c => c.r))].sort(byCode);
   return {g, cells, ilh, som, all, codes, color: Object.fromEntries(codes.map((c, i) => [c, PAL[i % PAL.length]])),
-    nR: cells.flat().length, nI: ilh.flat().length, nS: som.length, prov: all.filter(c => c.conf === 'prov').length};
+    nR: cells.flat().length, nI: ilh.flat().length, nS: som.length};
 }
 function xptInfo(side) {
   const cells = Array.from({length: 40}, () => []);

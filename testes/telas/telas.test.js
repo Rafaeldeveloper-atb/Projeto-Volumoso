@@ -253,7 +253,7 @@ const PARTES = {
     chk('rota VS1 no mapa', await esperar(pn, () => { const c = document.querySelector('.panel .rc'); return c && c.textContent === 'VS1' && document.querySelector('.panel').innerText.includes('chegou'); }), await txt(pn, '.panel'));
     await irPara(pn, '#lado-a'); await irPara(pn, '#lado-b');
     await pn.click('.rr[data-r="3"]');
-    chk('rua 3 no painel', await esperar(pn, () => document.querySelector('.panel').innerText.includes('2 gaiolas · 2 rotas')), await txt(pn, '.panel'));
+    chk('rua 3 no painel', await esperar(pn, () => /Faltam 2 gaiolas\s*1 expedida$/m.test(document.querySelector('.panel').innerText)), await txt(pn, '.panel .where'));
     await pn.fill('#q', 'VS2'); await pn.keyboard.press('Enter');
     chk('busca VS2', await esperar(pn, () => { const c = document.querySelector('.panel .rc'); return c && c.textContent === 'VS2'; }), await txt(pn, '.panel'));
     chk('botão "saiu para a vaga"', (await txt(pn, '[data-act=baixa]')).toLowerCase().includes('saiu para a vaga'), await txt(pn, '[data-act=baixa]'));
@@ -286,14 +286,14 @@ const PARTES = {
     // ===================== 6. stage pelo painel =====================
     await irPara(pn, '#lado-a'); await irPara(pn, '#lado-b');
     await pn.click('.rr[data-r="4"]');
-    await pn.click('[data-stage="r"]');
+    await pn.click('[data-mais]'); await pn.click('[data-stage="r"]');
     await pn.waitForSelector('#stg:not([hidden]) #s2q');
     chk('sem rotas inventadas no painel', await pn.locator('#stgB [data-chip]').count() === 0);
     await pn.fill('#s2q', 'VU2'); await pn.keyboard.press('Enter');
     chk('stage pelo painel: a gaiola cai na hora', await esperarToast(pn, 'VU2 → Rua 4', 1500) && await esperarMapa(pn, 3), await txt(pn, '#tmsg'));
     chk('e o script confirma o lugar', await esperarToast(pn, 'VU2 → Rua 4 · Lado B · fileira de cima, posição 2 a partir da esteira'), await txt(pn, '#tmsg'));
     // rota que já está em outra rua: tela de alerta; stageada mesmo assim, a gaiola ganha o contorno laranja
-    await pn.click('[data-stage="r"]');
+    await pn.click('[data-mais]'); await pn.click('[data-stage="r"]');
     await pn.waitForSelector('#stg:not([hidden]) #s2q');
     await pn.fill('#s2q', 'VS1'); await pn.keyboard.press('Enter');
     chk('painel: rota em outra rua abre a tela de alerta, com o "não" marcado', await esperar(pn, () => !document.querySelector('#alerta').hidden) && await texto(pn, '#alT') === 'Essa rota já está em outra rua'
@@ -303,9 +303,11 @@ const PARTES = {
     await pn.click('#alB [data-sim]');
     chk('stagear mesmo assim: a VS1 cai na rua 4', await esperarToast(pn, 'VS1 → Rua 4'), await txt(pn, '#tmsg'));
     chk('a gaiola fora do lugar ganha o contorno laranja no mapa', await esperar(pn, () => document.querySelectorAll('#ov .anel').length === 1), await pn.$$eval('#ov .anel', es => es.length));
-    chk('e o aviso no painel da rua', (await txt(pn, '.panel .dg')).includes('VS1 fora do lugar: A VS1 já está na Rua 3 · Lado B. Leve para lá.'), await txt(pn, '.panel .dg'));
+    await pn.click('[data-mais]');
+    chk('e o aviso no diagnóstico da rua', (await txt(pn, '.panel .mm:not([hidden]) .dg')).includes('VS1 fora do lugar: A VS1 já está na Rua 3 · Lado B. Leve para lá.'), await txt(pn, '.panel .dg'));
+    await pn.keyboard.press('Escape');
     chk('o quadradinho dela fica na grade, do tamanho dos outros, com o contorno laranja', await pn.evaluate(() => { const f = document.querySelector('.panel .tl.fora'), o = document.querySelector('.panel .rg .tl:not(.fora)');
-      return !!f && !!o && getComputedStyle(f).position !== 'absolute' && Math.abs(f.getBoundingClientRect().width - o.getBoundingClientRect().width) < 1 && getComputedStyle(f).outlineColor === 'rgb(255, 122, 0)'; }), null);
+      return !!f && !!o && getComputedStyle(f).position !== 'absolute' && f.offsetWidth === o.offsetWidth && f.offsetHeight === o.offsetHeight && getComputedStyle(f).outlineColor === 'rgb(255, 122, 0)'; }), null);
     await pn.waitForTimeout(500);
     await print(pn, 'x9_fora_do_lugar');
     await pn.click('#tact');
@@ -460,8 +462,9 @@ const PARTES = {
     await pn.click('.rr[data-r="3"]');
     chk('rua 3: o feixe passa na rua e continua na sombra dela', await esperar(pn, () => document.querySelectorAll('#fx .feixe').length === 2, null, 4000), null);
     chk('painel: 25 gaiolas e 20 rotas na rua 3', await esperar(pn, () => document.querySelector('.panel').innerText.includes('25 gaiolas · 20 rotas')), await txt(pn, '.panel'));
-    t = await txt(pn, '.panel');
+    await pn.click('[data-mais]'); t = await txt(pn, '.panel .mm:not([hidden])');
     chk('painel: diagnóstico da rua', t.includes('5 rotas repetidas') && t.includes('Sombra com 5: o desenho tem 4 vagas'), t);
+    await pn.keyboard.press('Escape');
     chk('o aviso some sozinho', await esperar(pn, () => !document.querySelector('#toast').classList.contains('on'), null, 10000));
     await print(pn, 'g11_rua3');
     // muitas gaiolas a caminho: a Expedição filtra pela letra e depois pela rota, sempre em ordem

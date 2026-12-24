@@ -1,5 +1,5 @@
 // Painel · rua fora de uso: um sombreado em cima da rua e da sombra dela, só para avisar. As gaiolas, a placa e as contas continuam iguais.
-//   Quem liga e desliga é a chave no fim do painel da rua. Fica guardado neste computador até alguém desligar; "Começar novo dia" não mexe nisso.
+//   Quem liga e desliga é a chave no ⋯ da ficha da rua. Fica guardado neste computador até alguém desligar; "Começar novo dia" não mexe nisso.
 // No mapa 4D quem sombreia é o galpão (o mapa4d.js diz a ele quais são). Aqui fica a planta.
 'use strict';
 const FORA_DE_USO = 'vol-ruas-fora-de-uso';

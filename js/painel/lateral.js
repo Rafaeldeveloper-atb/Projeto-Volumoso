@@ -1,17 +1,34 @@
 // Painel · painel lateral: lado, rua, XPT e rota, com os botões de saída para a vaga e de stagear.
+// A ficha da rua é só a placa, um quadradinho por lugar e a sombra: colorido é a gaiola que está ali, claro com ✓ é a que já foi expedida e
+// tracejado é lugar livre. Stagear, a rua fora de uso e o diagnóstico ficam atrás do botão ⋯, no canto.
 'use strict';
 // ================= painel =================
-let selId = 0, painelDe = '', FORA = new Map();                         // FORA: gaiolas fora do lugar (foraDoLugar, em estado.js)
+let selId = 0, painelDe = '', painelDia = '', maisDe = '', FORA = new Map();            // maisDe: a rua com o ⋯ aberto ('B3'); FORA: gaiolas fora do lugar (foraDoLugar, em estado.js)
 const AVISO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.7 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 16.5v.5"/></svg>';
+// O quadradinho que mudou (entrou, saiu ou foi desfeito) dá um pulo e acende em amarelo na hora do bip. Se a ficha se redesenha no meio, a luz
+// continua de onde estava.
+const PULO = [[.7, 0], [1.22, 5, .25], [1, 4, .45], [1, 4, .85], [1, 0]].map(([k, luz, offset]) => Object.assign({boxShadow: `0 0 0 ${luz}px ${luz ? '#FFD200' : 'rgba(255,210,0,0)'}`, zIndex: 2}, RM ? {} : {transform: `scale(${k})`}, offset ? {offset} : {})), LUZ = 2200;
+const acesos = new Map(), quadradinhos = () => [...panel.querySelectorAll('.tl[data-p]')];      // acesos: lugar → quando mudou
+function acenderMudancas(antes) {
+  const agora = performance.now();
+  for (const e of quadradinhos()) {
+    const k = e.dataset.p; if (antes.has(k) && antes.get(k) !== e.dataset.s) acesos.set(k, agora);
+    const t = acesos.get(k); if (t === undefined) continue; if (agora - t > LUZ) { acesos.delete(k); continue; }
+    if (e.animate) e.animate(PULO, {duration: LUZ, easing: 'ease-out'}).currentTime = agora - t;
+  }
+}
 // Redesenhar o mesmo lugar (um bip de outro aparelho, outra gaiola escolhida) não volta ao topo nem repete as animações.
 function setPanel(html) {
   const on = !!html; document.body.classList.toggle('pon', on);
   if (on) {
-    const k = JSON.stringify([st.v, st.side, st.r, st.code]), mesmo = k === painelDe && panel.classList.contains('on'), y = panel.scrollTop;
+    const k = JSON.stringify([st.v, st.side, st.r, st.code]), aberto = panel.classList.contains('on'), mesmo = k === painelDe && aberto, y = panel.scrollTop, alto = panel.offsetHeight, antes = new Map(painelDia === S.dia ? quadradinhos().map(e => [e.dataset.p, e.dataset.s]) : []);      // o dia que acabou de carregar não é novidade
     panel.innerHTML = `<div class="pc${mesmo ? ' quieto' : ''}">${html}</div>`;
-    if (mesmo) { panel.scrollTop = y; for (const b of panel.querySelectorAll('[data-n]')) b.textContent = b.dataset.n; }
-    else { panel.scrollTop = 0; countUp(panel); }
-    painelDe = k;
+    if (mesmo) { panel.scrollTop = y; for (const b of panel.querySelectorAll('[data-n]')) b.textContent = b.dataset.n; acenderMudancas(antes); }
+    else { panel.scrollTop = 0; acesos.clear(); countUp(panel); }
+    if (aberto && !RM && panel.animate && panel.offsetHeight !== alto) {      // o cartão cresce ou encolhe até a altura nova
+      panel.classList.add('cresce'); panel.animate([{height: alto + 'px'}, {height: panel.offsetHeight + 'px'}], {duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)'}).onfinish = () => panel.classList.remove('cresce');
+    }
+    painelDe = k; painelDia = S.dia;
   } else painelDe = '';
   panel.classList.toggle('on', on);
 }
@@ -34,15 +51,31 @@ function sgrid(g) {
   const xs = [...new Set(g.sslots.map(b => b[0].toFixed(3)))].sort((a, b) => a - b);
   return g.sslots.map(b => [Math.abs(b[1] - g.slots[0][1]) < Math.abs(b[1] - g.slots[9][1]) ? 1 : 2, xs.indexOf(b[0].toFixed(3)) + 1]);
 }
-const confBadge = I => I.all.length === 0 ? '' : I.prov === 0 ? '<span class="conf"><i></i>Posições conferidas · folha A3</span>' : I.prov === I.all.length ? '<span class="conf p"><i></i>Posições prováveis (ordem de chegada)</span>' : `<span class="conf p"><i></i>${I.all.length - I.prov} conferidas · ${I.prov} prováveis</span>`;
-function tileHTML(cs, i, kind, I, RMp, extra = '') {
-  if (!cs.length) return `<button type="button" class="tl e" data-add="1" style="--d:${90 + i * 10}ms" aria-label="Vaga livre: stagear aqui"></button>`;
-  const c = cs[0], R = RMp.get(c.r[0]), mx = c.r.length > 1;
-  const sub = cs.length > 1 ? `<small>×${cs.length}</small>` : !mx && R.N > 1 ? `<small>${nOf(R, c)}/${R.N}</small>` : mx ? '<small>mista</small>' : '';
-  const L = lbl(c), sz = L.length > 8 ? ' xxl' : L.length > 6 ? ' xl' : L.length > 4 ? ' lg' : '';
-  return `<button type="button" class="tl${kind === 's' ? ' sm' : ''}${c.conf === 'prov' ? ' pv' : ''}${FORA.has(c.id) ? ' fora' : ''}${sz}${extra}" data-code="${esc(c.r[0])}" data-k="${keyOf(c)}" style="--c:${I.color[c.r[0]]};--d:${90 + i * 10}ms" aria-label="${esc(lbl(c))}"><b>${esc(lbl(c))}</b>${sub}</button>`;
+/** As gaiolas de uma rua (0: o XPT) que já foram expedidas hoje: quantas, quantas da sombra e, em cada lugar, a última que saiu dele. */
+function jaForam(side, r) {
+  const l = S.cages.filter(c => c.st !== 'arm' && c.side === side && c.rua === r).sort((a, b) => a.seq - b.seq);
+  return {n: l.length, som: l.filter(c => c.area === 's').length, em: new Map(l.map(c => [c.area + c.pos, c]))};
 }
+/** Ao lado da placa: quantas gaiolas há e, depois da primeira saída, quantas faltam e quantas já foram. */
+function contaHTML(n, foram, outra) {
+  const falta = n ? `<span class="y">Falta${n > 1 ? 'm' : ''} ${gaiolasTxt(n)}</span><span class="ja">${CHECK}${foram} expedida${foram > 1 ? 's' : ''}</span>` : `<span class="ja">${CHECK}Tudo expedido · ${gaiolasTxt(foram)}</span>`;
+  return foram ? `<div class="where">${falta}</div>` : `<div class="sub"><b data-n="${n}">0</b> ${n === 1 ? 'gaiola' : 'gaiolas'} · ${outra}</div>`;
+}
+/** Um quadradinho. cs: as gaiolas deste lugar ('r3', 'i0', 's1', 'x12'); foi: a última que saiu dele hoje. */
+function tileHTML(cs, i, lugar, I, RMp, foi, extra = '') {
+  const onde = `data-p="${lugar}" style="--d:${90 + i * 10}ms`;
+  if (!cs.length && !foi) return `<button type="button" class="tl e" data-add="1" data-s="" ${onde}" aria-label="Vaga livre: stagear aqui"></button>`;
+  const c = cs[0] || foi, L = lbl(c), sz = (lugar[0] === 's' ? ' sm' : '') + (L.length > 8 ? ' xxl' : L.length > 6 ? ' xl' : L.length > 4 ? ' lg' : ''), qual = `data-code="${esc(c.r[0])}" data-k="${keyOf(c)}"`;
+  if (!cs.length) return `<button type="button" class="tl e foi${sz}" ${qual} data-s="foi ${esc(L)}" ${onde}" aria-label="${esc(L)}, expedida"><b>${esc(L)}</b>${CHECK}</button>`;
+  const R = RMp.get(c.r[0]), mx = c.r.length > 1, sub = cs.length > 1 ? `<small>×${cs.length}</small>` : !mx && R.N > 1 ? `<small>${nOf(R, c)}/${R.N}</small>` : mx ? '<small>mista</small>' : '';
+  return `<button type="button" class="tl${FORA.has(c.id) ? ' fora' : ''}${sz}${extra}" ${qual} data-s="${esc(cs.map(lbl).join())}" ${onde};--c:${I.color[c.r[0]]}" aria-label="${esc(L)}"><b>${esc(L)}</b>${sub}</button>`;
+}
+/** O ⋯ do canto da ficha: o que não é a rua em si. */
+const maisHTML = (r, dg) => { const on = maisDe === st.side + r; return `<button type="button" class="mais" data-mais aria-haspopup="true" aria-expanded="${on}" aria-label="Mais opções da rua ${r}"><i></i><i></i><i></i></button>
+  <div class="mm"${on ? '' : ' hidden'}><button type="button" class="add" data-stage="r">${PLUS}Stagear nesta rua</button>${chaveDeUso(st.side, r)}${dg ? `<div class="dg"><h4>Diagnóstico da rua</h4>${dg}</div>` : ''}</div>`; };
+function abrirMais(on) { maisDe = on ? st.side + st.r : ''; const b = panel.querySelector('.mais'); if (!b) return; b.setAttribute('aria-expanded', String(on)); b.nextElementSibling.hidden = !on; }
 function renderPanel() {
+  if (st.v !== 'rua' || maisDe !== st.side + st.r) maisDe = '';
   if (st.v === 'home' || st.v === 'falta' || (st.v === 'side' && verRotas && estreita())) { setPanel(''); return; }
   const RMp = routes(); FORA = foraDoLugar();
   if (st.v === 'side') {
@@ -57,28 +90,27 @@ function renderPanel() {
     return;
   }
   if (st.v === 'xpt') {
-    const X = xptInfo(st.side), B = st.side === 'B';
+    const X = xptInfo(st.side), B = st.side === 'B', foi = jaForam(st.side, 0);
     let rows = '';
     for (let row = 0; row < 4; row++) {
       let cells = '', col = 0;
       while (col < 9) { const i = B ? col : 8 - col, p = row * 10 + i;
-        if (G.xpt[st.side].slots[p]) { cells += tileHTML(X.cells[p], row * 9 + col, 'x', X, RMp); col++; continue; }
+        if (G.xpt[st.side].slots[p]) { cells += tileHTML(X.cells[p], row * 9 + col, 'x' + p, X, RMp, foi.em.get('x' + p)); col++; continue; }
         let k = col; while (k < 9 && !G.xpt[st.side].slots[row * 10 + (B ? k : 8 - k)]) k++;
         const span = k - col, label = row === 1 ? 'carretilha do goleiro' : B && row === 3 ? 'reprocesso' : !B && row === 0 ? 'quadro' : '';
         cells += `<span class="xs${label === 'reprocesso' ? ' rp' : label === 'quadro' ? ' q' : label ? '' : ' n'}" style="grid-column:span ${span}">${label}</span>`; col = k; }
       rows += `<div class="xr"><em>X${row + 1}</em>${cells}</div>`;
     }
-    setPanel(`<div class="stg"><div class="rtop"><div class="decal x"><small>&nbsp;</small><b>XPT</b></div><div><div class="ttl">${SIDE[st.side]}</div><div class="sub"><b data-n="${X.all.length}">0</b> gaiolas · ${X.cap - X.cells.filter(x => x.length).length} vagas livres</div></div></div>
+    setPanel(`<div class="stg"><div class="rtop"><div class="decal x"><small>&nbsp;</small><b>XPT</b></div><div><div class="ttl">${SIDE[st.side]}</div>${contaHTML(X.all.length, foi.n, `${X.cap - X.cells.filter(x => x.length).length} vagas livres`)}</div></div>
       <div class="ends"><span>${B ? '◀ corredor' : '◀ esteira'}</span><span>${B ? 'esteira ▶' : 'corredor ▶'}</span></div>
-      <div>${rows}</div>
-      <button type="button" class="add" data-stage="x">${PLUS}Stagear no XPT</button></div>`);
+      <div>${rows}</div></div>`);
     return;
   }
   if (st.v === 'rua') {
-    const I = ruaInfo(st.side, st.r), A = st.side === 'A';
-    const row = k => { const a = I.cells.slice(k * 9, k * 9 + 9).map((cs, i) => tileHTML(cs, k * 9 + i, 'r', I, RMp)); if (A) a.reverse(); return `<div class="rg">${a.join('')}</div>`; };
+    const I = ruaInfo(st.side, st.r), A = st.side === 'A', foi = jaForam(st.side, st.r), um = (cs, i, lugar, extra) => tileHTML(cs, i, lugar, I, RMp, foi.em.get(lugar), extra);
+    const row = k => { const a = I.cells.slice(k * 9, k * 9 + 9).map((cs, i) => um(cs, k * 9 + i, 'r' + (k * 9 + i))); if (A) a.reverse(); return `<div class="rg">${a.join('')}</div>`; };
     let aisle;
-    if (I.nI) { const il = I.ilh.map((cs, k) => tileHTML(cs, 20 + k, 'i', I, RMp)), car = '<span><em>carretilha</em></span>';
+    if (I.nI || I.ilh.some((_, k) => foi.em.has('i' + k))) { const il = I.ilh.map((cs, k) => um(cs, 20 + k, 'i' + k)), car = '<span><em>carretilha</em></span>';
       aisle = A ? car + il.reverse().join('') : il.join('') + car; }
     else aisle = A ? '<span><em>carretilha</em></span>' + '<i></i>'.repeat(5) : '<i></i>'.repeat(5) + '<span><em>carretilha</em></span>';
     const D = diag(I); let dg = '';
@@ -87,14 +119,13 @@ function renderPanel() {
     for (const [c, n] of D.noFil.slice(0, 2)) dg += `<p><span><b>${esc(c)}</b>: ${n} gaiolas e nenhuma na fileira</span></p>`;
     for (const c of D.mix) dg += `<p><span><b>Gaiola mista</b>: ${esc(lbl(c))} (${c.area === 'i' ? 'ilhota' : c.area === 's' ? 'sombra' : 'fileira'})</span></p>`;
     if (D.over > 0) dg += `<p class="r"><span><b>Sombra com ${I.som.length}</b>: o desenho tem ${I.g.sslots.length} ${I.g.sslots.length === 1 ? 'vaga' : 'vagas'}</span></p>`;
-    const sg = sgrid(I.g), sombra = I.som.map((c, k) => tileHTML([c], 30 + k, 's', I, RMp, c.pos >= I.g.sslots.length ? ' ov' : '')).join('');
-    setPanel(`<div class="stg"><div class="rtop"><div class="decal"><small>RUA</small><b>${st.r}</b></div><div><div class="ttl">${SIDE[st.side]}</div><div class="sub"><b data-n="${I.all.length}">0</b> ${I.all.length === 1 ? 'gaiola' : 'gaiolas'} · ${I.codes.length} ${I.codes.length === 1 ? 'rota' : 'rotas'}</div>${confBadge(I)}</div></div>
+    // a sombra: os lugares do desenho e, contornadas, as gaiolas que passaram dele
+    const n = I.g.sslots.length, sombra = Array.from({length: Math.max(n, ...I.som.map(c => c.pos + 1))}, (_, k) => [I.som.filter(c => c.pos === k), k]).filter(([cs, k]) => k < n || cs.length).map(([cs, k]) => um(cs, 30 + k, 's' + k, k < n ? '' : ' ov')).join('');
+    const naSombra = foi.n && (I.nS || foi.som) ? [I.nS ? `falta${I.nS > 1 ? 'm' : ''} ${I.nS}` : '', foi.som ? `${foi.som} expedida${foi.som > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') : `${I.nS}${n ? ` de ${n}` : ''}`;
+    setPanel(`<div class="stg"><div class="rtop"><div class="decal"><small>RUA</small><b>${st.r}</b></div><div><div class="ttl">${SIDE[st.side]}${ruaParada(st.side, st.r) ? '<small>fora de uso</small>' : ''}</div>${contaHTML(I.all.length, foi.n, `${I.codes.length} ${I.codes.length === 1 ? 'rota' : 'rotas'}`)}</div>${maisHTML(st.r, dg)}</div>
       <div class="ends"><span>${A ? '◀ esteira' : '◀ corredor'}</span><span>${A ? 'corredor ▶' : 'esteira ▶'}</span></div>
       <div>${row(0)}<div class="aisle">${aisle}</div>${row(1)}</div>
-      <div class="slbl">Sombra da rua ${st.r}<span>${I.g.sslots.length ? `${I.som.length} de ${I.g.sslots.length}` : I.som.length ? `${I.som.length}` : ''}</span></div>
-      ${I.som.length ? `<div class="sgr">${sombra}</div>` : `<p class="none">${I.g.sslots.length ? 'Sombra vazia.' : 'Esta rua não tem área de sombra desenhada.'}</p>`}
-      ${dg ? `<div class="dg"><h4>Diagnóstico da rua</h4>${dg}</div>` : ''}
-      <button type="button" class="add" data-stage="r">${PLUS}Stagear nesta rua</button>${chaveDeUso(st.side, st.r)}</div>`);
+      ${sombra ? `<div class="slbl">Sombra da rua ${st.r}<span>${naSombra}</span></div><div class="sgr">${sombra}</div>` : ''}</div>`);
     return;
   }
   const R = RMp.get(st.code), list = R.N ? viewList(R) : [];
@@ -124,8 +155,10 @@ function renderPanel() {
 panel.addEventListener('click', e => {
   const rr = e.target.closest('.rr'); if (rr) { if (rr.dataset.x) go({v: 'xpt', side: st.side}); else go({v: 'rua', side: st.side, r: +rr.dataset.r}); return; }
   if (e.target.closest('[data-rotas]')) { trocarRotas(); return; }
+  if (e.target.closest('[data-mais]')) { abrirMais(!maisDe); return; }
   if (e.target.closest('[data-uso]')) { trocarUso(st.side, st.r); return; }
-  const ad = e.target.closest('[data-add],[data-stage]'); if (ad) { if (st.v === 'xpt') { openCons('xpt'); return; } openStage(st.v === 'xpt' ? {side: st.side, rua: 0} : {side: st.side, rua: st.r}); return; }
+  if (maisDe) abrirMais(false);
+  if (e.target.closest('[data-add],[data-stage]')) { if (st.v === 'xpt') openCons('xpt'); else openStage({side: st.side, rua: st.r}); return; }
   const tl = e.target.closest('.tl[data-code]'); if (tl) { const c = cageByKey(tl.dataset.k, tl.dataset.code); selId = c ? c.id : 0; go({v: 'route', code: tl.dataset.code}); return; }
   const ck = e.target.closest('.ck'); if (ck) { selId = +ck.dataset.id; const c = S.cages.find(x => x.id === selId), R = routes().get(st.code);
     if (c.area === 's' && st.v === 'route' && R.inRua.length) go({v: 'som', code: st.code}); else if (c.area !== 's' && st.v === 'som') go({v: 'route', code: st.code}); else { renderPanel(); peekCage(c); } return; }
@@ -140,6 +173,8 @@ panel.addEventListener('pointerover', e => {
   if (e.pointerType !== 'mouse') return;
   const rr = e.target.closest('.rr'); if (rr) setLit(st.side, rr.dataset.x ? 0 : +rr.dataset.r); else if (st.v === 'side') setLit();
   for (const x of cg.querySelectorAll('.peek')) x.classList.remove('peek');
-  const tl = e.target.closest('.tl[data-k]'), c = tl && cageByKey(tl.dataset.k, tl.dataset.code); if (tl) { const sp = SPR.get(tl.dataset.k); if (sp) sp.classList.add('peek'); } if (!rr) MAPA4D.acender(c ? {id: c.id} : null);
+  const tl = e.target.closest('.tl[data-k]'), c = tl && cageByKey(tl.dataset.k, tl.dataset.code); if (c) { const sp = SPR.get(tl.dataset.k); if (sp) sp.classList.add('peek'); } if (!rr) MAPA4D.acender(c ? {id: c.id} : null);
 });
+addEventListener('pointerdown', e => { if (maisDe && !panel.contains(e.target)) abrirMais(false); });
+addEventListener('blur', () => { if (maisDe) abrirMais(false); });      // tocar no mapa 4D (outra página, dentro desta) também fecha o ⋯
 panel.addEventListener('pointerleave', () => { setLit(); MAPA4D.acender(null); for (const x of cg.querySelectorAll('.peek')) x.classList.remove('peek'); });
