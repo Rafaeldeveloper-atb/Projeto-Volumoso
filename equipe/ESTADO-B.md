@@ -37,6 +37,8 @@
 | `galpao/js/pessoas.js` | A prancheta, o coletor e o resto que vai na mão são montados na partida |
 | `galpao/index.html`, `testes/telas/galpao.test.js`, `equipe/PLANO-B.md`, `galpao/LEIA-ME.md` | Sem as duas cenas que saíram; o guia do passeio |
 
+**Os arquivos emprestados voltam para a Frente A:** `galpao/js/nucleo.js`, `js/painel/aovivo.js`, `js/painel/acoes.js` e a linha da barra de cima em `css/painel.css`. Esta frente não mexe mais neles.
+
 **Testes novos:** `telas/caminho.test.js`, partes `avisos` (oito janelas) e `telaPequena` (15 larguras em 4 vistas); `telas/galpao.test.js`, parte `sair`; `ritmo.test.js`, o passeio com e sem o relógio da placa, em placa folgada, pesada e pesada demais. **A conferência inteira: 26 testes, todos certos.**
 
 **A última olhada, com `?mapa=4d`, já com a A-1:** trinta telas em 1366 x 768 e em 390 x 844, com dados: início, lado, rua, rota, sombra, XPT, as janelas, as rotas no mapa, a busca, as quatro vistas, o bip e a saída na rua aberta. Um reparo só, pequeno: o item 3 de "Achei no trabalho do A".
