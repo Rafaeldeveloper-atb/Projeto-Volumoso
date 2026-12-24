@@ -12,7 +12,7 @@ const LETRAS = ['B', 'A'].flatMap(l => DIA.JUNTAS[l].map((x, i) => l + (i + 1) +
 
 // ================= na planta =================
 async function naPlanta() {
-  const {sujeira, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 40}), pg = await d.abrir('planta', 'computador', d.PAINEL + '&rapido');
+  const {sujeira, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 40}), pg = await d.abrir('planta', 'computador', d.PAINEL + '&mapa=2d&rapido');
   await esperar(pg, () => figurasProntas && document.body.classList.contains('ready'));
   const por = dia => pg.evaluate(o => { o.ini = Date.now() + 9e6; o.seq += 5000; aplicarEstado(o); render(); syncSprites(''); novas.clear(); rotular(); }, dia);
   const ver = f => pg.evaluate(f), espera = ms => pg.waitForTimeout(ms), faixas = () => ver(() => [...document.querySelectorAll('#rot .gl')].map(e => e.dataset.lado + e.dataset.r + ' ' + [...e.querySelectorAll('span')].map(s => s.textContent).filter(t => t !== '–').join(' '))), rotulos = () => ver(() => [...document.querySelectorAll('#rot .gr')].filter(e => e.offsetWidth).map(e => e.textContent));
@@ -60,7 +60,7 @@ async function naPlanta() {
   await pg.evaluate(() => { for (const k of novas.keys()) novas.set(k, 0); rotular(); }); await espera(300); chk('e depois some', igual(await rotulos(), []), await rotulos());
 
   // ---------- no celular ----------
-  const cel = await d.abrir('celular', 'celular', d.PAINEL + '&painel&rapido'); await esperar(cel, () => document.body.classList.contains('ready')); await cel.evaluate(o => { o.ini = Date.now() + 9e6; o.seq += 5000; aplicarEstado(o); render(); }, DIA.varias());
+  const cel = await d.abrir('celular', 'celular', d.PAINEL + '&painel&mapa=2d&rapido'); await esperar(cel, () => document.body.classList.contains('ready')); await cel.evaluate(o => { o.ini = Date.now() + 9e6; o.seq += 5000; aplicarEstado(o); render(); }, DIA.varias());
   const visivel = s => cel.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const b = e.getBoundingClientRect(); return b.width > 0 && b.left >= 0 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1 && b.top >= 0; }, s);
   await cel.waitForTimeout(1300); await esperar(cel, () => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity), null, 8000);      // as barras acabaram de entrar
   chk('celular: o botão cabe ao lado da busca', await visivel('#bRotas') && await visivel('#q'), null); await cel.evaluate(() => { go({v: 'side', side: 'B'}); }); await cel.waitForTimeout(900); chk('num lado, o botão fica no painel', await visivel('[data-rotas]') && await cel.evaluate(() => document.body.classList.contains('pon')), null);

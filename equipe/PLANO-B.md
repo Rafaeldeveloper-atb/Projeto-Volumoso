@@ -345,6 +345,6 @@ Responda o que ele pediu. Escreveu um pedido em "Preciso do A"? Grave em `frente
 **Peça ao dono:** qualquer coisa fora de R1 a R16 e do guia, mudar algo já aprovado, trazer arquivo ou biblioteca de fora, mudar contrato ou divisão.
 **Proibido:** servidor próprio, serviço pago, instalar algo em computador, refazer o que já funciona, mudar o coletor ou o script da planilha.
 
-O mapa novo só vira o padrão do painel depois que o dono aprovar. Até lá, dá para ver em `…/ProjetovolumososSSP025/?mapa=4d`, e a operação continua no mapa de hoje.
+O mapa novo é o padrão do painel desde 24/12/2026, com o "sim" do dono. O de antes ficou de reserva: `?mapa=2d` no fim do endereço.
 
 **No fim de cada sessão**, mande ao dono: o que ficou pronto, o endereço para ver, até 4 fotos e o que falta. Depois pare e espere.

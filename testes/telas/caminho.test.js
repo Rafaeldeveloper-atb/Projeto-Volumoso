@@ -16,7 +16,7 @@ function umDia() {
 }
 /** A página com um dia posto na mão. por: o dia entra direto; chega: ele chega como a planilha manda, com os avisos do que mudou. */
 async function abrir(d, nome, tela, busca = '') {
-  const pg = await d.abrir(nome, 'computador', 'about:blank', {viewport: tela}); await pg.goto(d.PAINEL + '&rapido' + busca); await esperar(pg, () => document.body.classList.contains('ready') && figurasProntas); let soma = 0;
+  const pg = await d.abrir(nome, 'computador', 'about:blank', {viewport: tela}); await pg.goto(d.PAINEL + '&mapa=2d&rapido' + busca); await esperar(pg, () => document.body.classList.contains('ready') && figurasProntas); let soma = 0;
   const jeito = o => { soma += 5000; return Object.assign({}, o, {ini: 9e15, seq: o.seq + soma, ev: o.ev.map(e => Object.assign({}, e, {seq: e.seq + soma}))}); }, ver = (f, x) => pg.evaluate(f, x);
   return {pg, ver, por: o => ver(o => { aplicarEstado(o); render(); syncSprites(''); }, jeito(o)), chega: o => ver(o => { aoMudar(o); }, Object.assign(jeito(o), {ev: jeito(o).ev.slice(-2).map(e => Object.assign(e, {seq: e.seq, cage: o.cages.find(c => c.id === e.ids[0])}))})),
     onde: () => ver(() => [st.v, st.side || '', st.r || st.code || '']), ir: v => ver(v => { go(v); }, v), toca: s => ver(s => { document.querySelector(s).click(); }, s), espera: ms => pg.waitForTimeout(ms),
@@ -90,7 +90,7 @@ async function escondidos(d) {
 
 /** Um bip de outro aparelho chega com uma janela aberta: o botão do aviso leva mesmo para onde ele diz, e nada fica por cima. */
 async function avisos(d) {
-  const pg = await d.abrir('avisos', 'computador', 'about:blank', {viewport: {width: 1440, height: 900}}); await pg.goto(d.PAINEL + '&rapido'); await esperar(pg, () => document.body.classList.contains('ready') && figurasProntas && S && S.seq >= 0);
+  const pg = await d.abrir('avisos', 'computador', 'about:blank', {viewport: {width: 1440, height: 900}}); await pg.goto(d.PAINEL + '&mapa=2d&rapido'); await esperar(pg, () => document.body.classList.contains('ready') && figurasProntas && S && S.seq >= 0);
   const JANELAS = {tudo: () => openTudo(), exped: () => abrirExped(), vagas: () => abrirVagas(), con: () => abrirConectar(), stg: () => openStage({side: 'B', rua: 4}), cheg: () => abrirChegada(S.cages.find(c => c.st === 'cam')), alerta: () => abrirAlerta({motivo: 'outra-rua', msg: 'Teste'}, () => {}), cons: () => openCons('xpt')};
   let n = 20; const abertas = () => pg.evaluate(() => [...document.querySelectorAll('.sheet,.dlg')].filter(j => !j.hidden).map(j => j.id)), chega = async () => { await pg.evaluate(() => { document.querySelector('#toast').classList.remove('on'); agendar(0); }); return esperar(pg, () => document.querySelector('#toast').classList.contains('on') && !document.querySelector('#tact').hidden, null, 6000); };
   const porCima = id => pg.evaluate(id => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!e && !!e.closest('#' + id); }, id);

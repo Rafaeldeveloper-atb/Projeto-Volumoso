@@ -1,9 +1,9 @@
-// Painel · o mapa 4D: o galpão (pasta galpao/) aberto num quadro, no lugar da planta. O painel diz a verdade e o galpão mostra: daqui vai o dia
+// Painel · o mapa 4D, o padrão do painel: o galpão (pasta galpao/) aberto num quadro, no lugar da planta. O painel diz a verdade e o galpão mostra: daqui vai o dia
 // da planilha (nunca a chave), e de lá voltam os toques. Se o galpão não abrir, travar ou perder a placa de vídeo, a planta de sempre entra
 // sozinha, como reserva, em até 3 segundos. Entra também se o aparelho passar meio minuto sem dar conta dele (galpao/js/fluidez.js).
-// No endereço: ?mapa=4d ou ?mapa=2d. Sem nada, vale o MAPA_PADRAO.
+// No endereço: ?mapa=2d abre com a planta de antes, que ficou de reserva; ?mapa=4d ou nada, com o galpão (o MAPA_PADRAO).
 'use strict';
-const MAPA_PADRAO = '2d';
+const MAPA_PADRAO = '4d';
 const MAPA4D = window.MAPA4D = (() => {
   const GALPAO = 'galpao/index.html?v=2a3bf4cf&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
   const PASSO = 500, PARADO = 4;                                       // olha se o galpão está vivo a cada PASSO ms; PARADO olhadas sem um quadro novo: travou

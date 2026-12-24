@@ -164,7 +164,7 @@ const ritmo = async (co, nome, n) => {
     await cel.context().close();
 
     // ===================== 9. novo dia: tudo volta ao começo, em todos os aparelhos =====================
-    const pn = await abrir('painel', 'computador', PAINEL), pn2 = await abrir('painel 2', 'computador', PAINEL);
+    const pn = await abrir('painel', 'computador', PAINEL + '&mapa=2d'), pn2 = await abrir('painel 2', 'computador', PAINEL + '&mapa=2d');
     for (const [n, r, z] of [[70, 'VS3', RUA4B], [71, 'VB3', RUA5B], [72, 'VB3', RUA5B]]) { outro('stage', {raw: r, gaiola: QRG(n), zona: z, confirmar: true}); outro('saida', {gaiola: QRG(n), expedicao: EXPED}); }
     for (const p of [pn, pn2]) await esperar(p, () => S && S.cages.filter(c => c.r[0] === 'VB3' && c.st === 'cam').length === 2);
     // computador 1: letra escolhida, uma chegada confirmada (o corredor fica lembrado) e o Ver tudo em "Expedidas"

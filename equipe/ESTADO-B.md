@@ -1,15 +1,51 @@
 # Estado da Frente B
 
-**B-1, B-2 e B-3 prontas e no `main`.** 24/12/2026. Junto com a A-1 da Frente A. O que veio antes está mais abaixo.
+**O mapa 4D é o padrão do painel. Tudo o que as duas frentes criaram está junto e no `main`.** 24/12/2026, noite. Por ordem do dono, desde as 17h22 esta frente responde pelo projeto inteiro e pelos arquivos das duas.
 
-> **Em andamento, pedido do dono em 24/12 às 15h17. Para a Frente A não mexer ao mesmo tempo:**
-> 1. **Luz e sombra que piscam nas gaiolas com a câmera andando:** `galpao/js/nucleo.js` (`sombraMacia`, `longeDaCamera`, o relógio dos quadros), `galpao/js/gaiolas.js` (a escolha da peça de cada gaiola), `galpao/js/fluidez.js`, `galpao/js/imagem.js`.
-> 2. **Pequenos engasgos no voo de entrada:** `galpao/js/nucleo.js`, `galpao/cenas/abertura.js`, `galpao/js/camera.js`.
-> 3. **A vista "Por dentro" sai**, do botão, do código e dos testes: `index.html` (só a lista das vistas), `js/painel/vistas.js`, `js/painel/mapa4d.js` (só `vista` e os comentários), `css/painel.css` (`#sair4d`), `galpao/index.html`, `galpao/css/galpao.css`, `galpao/js/app.js`, `camera.js`, `rotulos.js` (só `deFora`), `predio.js` (a parte alta), `testes/telas/vistas.test.js`. Ficam Visão geral, Planta de cima e Passeio.
->
-> Tudo o mais continua livre para a A-2.
+## Onde parou e o que falta
 
-## Etapa de 24/12/2026
+1. **O dono confere no computador da operação:** o medidor (Shift + M), com o standby dando duas voltas, e um turno inteiro. Nada disto foi visto numa placa de vídeo de verdade: aqui o 3D é feito por software.
+2. **O que ele achar nesse turno.** Defeito, consertar direto. Ideia nova, levar a ele como proposta.
+
+## Tarde e noite de 24/12/2026
+
+| Pedido do dono | O que ficou |
+|---|---|
+| **A luz e a sombra piscavam nas gaiolas, no passeio** | A gaiola trocava de peça na frente da câmera (46 trocas por volta nas partes calmas), a peça de longe era mais escura e a beira da sombra tinha um chuvisco preso à tela. Agora: nenhuma troca nas partes calmas, a mesma luz de perto e de longe e a sombra lisa. O peso é o mesmo (485 mil triângulos por quadro na volta; antes, 451 mil) |
+| **Pequenos engasgos no voo de entrada** | A câmera andava pela hora em que a conta começava, e não pela hora da tela: um passo saía até 1,6 vez maior que o outro. Agora a diferença fica abaixo de 3%, e a nitidez não muda no meio do voo |
+| **Tirar a vista "Por dentro"** | Saiu do botão, do código, dos testes e dos documentos. Ficam Visão geral, Planta de cima e Passeio. Endereço antigo com ela abre na visão geral |
+| **As letras de cada rua na lista do lado** | Uma célula dividida, ao lado dos quadradinhos: uma letra ocupa tudo, duas dividem, com quatro ficam três à esquerda e uma à direita. Só no computador |
+| **A animação da sombra com atraso e trava, e as encaixadas nela** | O stage feito no painel esperava a planilha responder para acender no 4D: agora acende na hora. O arco começa 0,05 s depois da gaiola (antes, 0,25 s) e anda sozinho, numa folha só do tamanho dele. A folha dos rótulos, que era da tela inteira, também tem só o tamanho do que está escrito |
+| **O 4D vira o mapa do painel** | `MAPA_PADRAO` é `4d`. A planta de antes ficou de reserva: entra sozinha se o 4D falhar, ou com `?mapa=2d`. Os testes da planta abrem com `?mapa=2d` |
+
+**O trabalho da página em cada quadro, em milissegundos de processador** (tela de 1288 x 676 com o dobro de pontos, imagem de aparelho simples):
+
+| | Antes | Agora |
+|---|---|---|
+| Abrir um lado | 7,1 | 4,1 |
+| Ver rotas no mapa | 6,0 | 3,5 |
+| Abrir uma rua | 7,0 | 4,4 |
+| Um bip que vai para a sombra | 7,5 | 4,4 |
+| Ver sombra | 8,1 | 4,8 |
+
+**O que a análise de falhas achou, e já está protegido:** um arquivo do galpão que não chega (a planta entra e ele tenta de novo sozinho; antes, abria pela metade); rede muito lenta contada como galpão parado; o dia da planilha chegando no meio do voo (arrumado em partes); o aparelho que leva mais de 3 segundos por quadro, que ficava preso; as barras do painel, que entram mesmo se o voo não acabar; um aviso de erro escondido pelo passeio.
+
+**Os dois acertos de "Preciso do B"** (dois cliques aproximam no ponto clicado; o Passeio pedido no último segundo da abertura) também estão prontos, cada um com o seu teste.
+
+**Os arquivos:**
+
+| Arquivo | O que mudou |
+|---|---|
+| `galpao/js/nucleo.js` | `sombraMacia` sem chuvisco; o relógio das animações pela hora da tela (`liso`); `V3.entreQuadros`: o que anda por cima da imagem mesmo quando o galpão descansa |
+| `galpao/js/fluidez.js` | O resumo da sombra; a sombra refeita em fatias; `F.passeio` com as partes da volta; `F.afinar`: a nitidez da abertura acertada antes do voo; `F.agir`: um detalhe se mexendo não baixa a nitidez da imagem |
+| `galpao/js/gaiolas.js` | A escolha da peça de cada gaiola (`escolher`), a peça de longe com a mesma luz, a rota que não se redesenha à toa |
+| `galpao/js/rotulos.js`, `galpao/css/rotulos.css` | As folhas do tamanho do que têm (`caber`), o arco e o caminho (`riscar`, `pintarArco`) |
+| `galpao/js/dia.js`, `galpao/js/ponte.js`, `js/painel/mapa4d.js`, `js/painel/acoes.js` | `entrou`: o stage do painel acende na hora |
+| `galpao/js/camera.js`, `galpao/js/app.js`, `galpao/cenas/abertura.js` | O voo medido antes, os dois cliques, o Esc no meio do arrasto, a volta do Passeio |
+| `galpao/js/falta.js` (novo) | Diz qual arquivo do galpão não chegou |
+| `js/painel/lateral.js`, `css/painel.css` | `letrasHTML` e `.lts` |
+
+## Manhã de 24/12/2026: B-1, B-2 e B-3
 
 | Entrega | O que ficou |
 |---|---|
@@ -44,16 +80,9 @@
 | `galpao/js/pessoas.js` | A prancheta, o coletor e o resto que vai na mão são montados na partida |
 | `galpao/index.html`, `testes/telas/galpao.test.js`, `equipe/PLANO-B.md`, `galpao/LEIA-ME.md` | Sem as duas cenas que saíram; o guia do passeio |
 
-**Os arquivos emprestados voltam para a Frente A:** `galpao/js/nucleo.js`, `js/painel/aovivo.js`, `js/painel/acoes.js` e a linha da barra de cima em `css/painel.css`. Esta frente não mexe mais neles.
-
 **Testes novos:** `telas/caminho.test.js`, partes `avisos` (oito janelas) e `telaPequena` (15 larguras em 4 vistas); `telas/galpao.test.js`, parte `sair`; `ritmo.test.js`, o passeio com e sem o relógio da placa, em placa folgada, pesada e pesada demais. **A conferência inteira: 26 testes, todos certos.**
 
-**A última olhada, com `?mapa=4d`, já com a A-1:** trinta telas em 1366 x 768 e em 390 x 844, com dados: início, lado, rua, rota, sombra, XPT, as janelas, as rotas no mapa, a busca, as quatro vistas, o bip e a saída na rua aberta. Um reparo só, pequeno: o item 3 de "Achei no trabalho do A".
-
-**Falta:**
-
-1. Conferir a A-2 quando ela entrar no `main`.
-2. Ver a fluidez numa placa de vídeo de verdade. O dono abre o medidor (Shift + M) no computador da operação, deixa o standby dar duas voltas e manda a foto.
+**A última olhada, já com a A-1:** trinta telas em 1366 x 768 e em 390 x 844, com dados: início, lado, rua, rota, sombra, XPT, as janelas, as rotas no mapa, a busca, as quatro vistas, o bip e a saída na rua aberta. Um reparo só, pequeno: o item 3 de "Achei no trabalho do A".
 
 ## O que já estava pronto
 
@@ -199,7 +228,7 @@ O dono pediu fluidez e consertos na hora, com a outra sessão fechada: `nucleo.j
 2. **`ONDE-MEXER.md`:** na linha do peso do mapa, o que sobe antes de o mapa aparecer é `V3.fluidez.subir()`, em `galpao/js/fluidez.js` (`preparar()` só a chama). Na do `ritmo.test.js`, entrou o passeio: a volta que aprende e as outras, que já chegam ajustadas. Na do `telas/galpao.test.js`, a parte `sair`.
 3. **`testes/telas/peso.js`:** contar também `texStorage2D`. É por ela que o three.js reserva o lugar de cada pintura nova: sem isso, uma pintura que estreasse no meio do voo só apareceria pela metade na régua. A parte `sair` do meu teste já conta.
 
-O que esta lista pedia antes já está pronto.
+**Tudo desta lista está pronto.**
 
 ## Achei no trabalho do A
 

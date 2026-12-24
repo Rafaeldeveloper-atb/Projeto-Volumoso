@@ -40,7 +40,7 @@ Para abrir cada sessão nova, o dono só escreve: *"No ramo `frente-a`, leia `eq
 **A4 · Troca do mapa no painel** (`index.html`, `js/painel/*`) · peso 8
 - Tudo o que hoje mexe no mapa passa a mexer no 4D: lado, rua, rota, sombra, XPT, Área Big, Tintas e pneus, busca, Ver tudo, Expedição, voltar, endereço com #, botões de zoom, destaques e o aviso ao vivo.
 - As áreas de toque ficam em `V3.picaveis` e já devolvem o objeto de `V3.ponte.tocou`. No início, tocar numa rua abre o lado.
-- O mapa de hoje fica no código, escondido, como reserva. Chave: `?mapa=4d` ou `?mapa=2d`; sem nada, vale o padrão, que é `2d` até o dono aprovar.
+- O mapa de antes fica no código, escondido, como reserva. Chave: `?mapa=4d` ou `?mapa=2d`; sem nada, vale o padrão, que é `4d` desde 24/12/2026, com o "sim" do dono.
 
 **A5 · Painel da direita e botões das vistas** (`js/painel/lateral.js`, `css/painel.css`) · peso 4
 - O painel da rua entra e sai animado, no canto direito, com letras e rotas. Botões: visão geral, planta de cima e Passeio.
@@ -65,7 +65,7 @@ Também são desta frente `README.md`, `ONDE-MEXER.md` e `equipe/PROTOCOLO.md`, 
 1. **Fundação**, o primeiro commit no `main`: os documentos desta pasta; os arquivos novos das duas frentes, já registrados na página e funcionando no mínimo; `V3.gaiolas.lugar` e `V3.gaiolas.desviar`; o modo painel (`?painel`); as cenas da parte de cima em `topo.js`; o galpão dentro de `versao.js`, `compat.test.js` e `todos.js`. Foi a única vez que esta frente mexeu em arquivos da Frente B, fora os números `?v=`.
 2. A1, a ponte e a reserva.
 3. A2, os lugares e as gaiolas.
-- **No fim:** `?mapa=4d` abre o painel com o galpão cheio e as gaiolas de verdade no lugar certo.
+- **No fim:** o painel abre com o galpão cheio e as gaiolas de verdade no lugar certo.
 
 **Sessão 2 · o painel**
 1. Revisar a sessão 1 da Frente B (gestos, saída e stage).
@@ -76,7 +76,7 @@ Também são desta frente `README.md`, `ONDE-MEXER.md` e `equipe/PROTOCOLO.md`, 
 **Sessão 3 · a resistência**
 1. Revisar a sessão 2 da Frente B (diretor, vistas, abertura, saída e stage ao vivo) já dentro do painel.
 2. A6, o uso contínuo. 3. A7, os testes. 4. A8, os veículos. 5. A9, o goleiro e as áreas.
-6. A revisão final é de quem terminar por último: junta tudo, roda `npm test`, o turno simulado e as fotos, e registra. Quem termina primeiro encerra, sem esperar. O dono aprova e só então o padrão vira `4d`.
+6. A revisão final é de quem terminar por último: junta tudo, roda `npm test`, o turno simulado e as fotos, e registra. Quem termina primeiro encerra, sem esperar. O dono aprovou em 24/12/2026, e o padrão virou `4d`.
 
 Se a sessão 3 não bastar, sobram para uma quarta, curta, só BIG, Tintas e líderes. Nunca se corta teste.
 

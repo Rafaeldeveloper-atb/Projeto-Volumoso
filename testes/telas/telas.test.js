@@ -135,7 +135,7 @@ const PARTES = {
   async dia({s, br, abertas, abrir, fechar, print, estadoPlanilha, contar}) {
     let r, m, t;
     // ===================== 1. painel no computador do coordenador =====================
-    const pn = await abrir('painel', 'computador', `${s.SITE}?k=${s.chave()}`);
+    const pn = await abrir('painel', 'computador', `${s.SITE}?k=${s.chave()}&mapa=2d`);
     await pn.waitForSelector('body.ready', {timeout: 30000});
     chk('painel ao vivo', await esperar(pn, () => /^Ao vivo/.test(document.querySelector('#liveT').textContent)), await txt(pn, '#liveT'));
     chk('a chave sai da barra de endereço do painel', !pn.url().includes('k='), pn.url());
@@ -430,7 +430,7 @@ const PARTES = {
   // rua cheia, Expedição (ordem, só a letra), Chegou com a vaga, Vagas, Ver tudo e sombra do Lado A
   async expedicao({s, abrir, print, estadoPlanilha}) {
     let r, t;
-    const pn = await abrir('painel', 'computador', `${s.SITE}?k=${s.chave()}`);
+    const pn = await abrir('painel', 'computador', `${s.SITE}?k=${s.chave()}&mapa=2d`);
     const co = await abrir('coletor', 'coletor', `${s.SITE}coletor/?k=${s.chave()}`);
     await pn.waitForSelector('body.ready', {timeout: 30000});
     chk('painel e coletor conectados', await conectado(co) && await esperar(pn, () => /^Ao vivo/.test(document.querySelector('#liveT').textContent)), await lerColetor(co));
@@ -629,7 +629,7 @@ const PARTES = {
   // celular com câmera, bloqueios, sem internet, resposta perdida, script fora do ar, dois coletores e as chaves
   async aparelhos({s, abrir, fechar, print, estadoPlanilha, contar, fotoSemQR, fotoGaiola}) {
     let r, m;
-    const pn = await abrir('painel', 'computador', `${s.SITE}?k=${s.chave()}`);
+    const pn = await abrir('painel', 'computador', `${s.SITE}?k=${s.chave()}&mapa=2d`);
     const co = await abrir('coletor', 'coletor', `${s.SITE}coletor/?k=${s.chave()}`);
     await pn.waitForSelector('body.ready', {timeout: 30000});
     chk('painel e coletor conectados', await conectado(co) && await esperar(pn, () => /^Ao vivo/.test(document.querySelector('#liveT').textContent)), await lerColetor(co));
@@ -784,7 +784,7 @@ const PARTES = {
     await pn.keyboard.press('Escape');
     await fechar(co2);
     // um segundo computador com o painel: o selo conta os dois; fechou, volta para um
-    const pnB = await abrir('painel 2', 'computador', `${s.SITE}?k=${s.chave()}`);
+    const pnB = await abrir('painel 2', 'computador', `${s.SITE}?k=${s.chave()}&mapa=2d`);
     await pnB.waitForSelector('body.ready', {timeout: 30000});
     chk('dois computadores com o painel aberto', await esperar(pn, () => document.querySelector('#liveT').textContent === 'Ao vivo · 2 computadores conectados'), await texto(pn, '#liveT'));
     await fechar(pnB);
@@ -823,7 +823,7 @@ const PARTES = {
     let t;
     // ===================== 20. site publicado sem o endereço do script =====================
     s.estado.semEndereco = true;
-    const pn2 = await abrir('painel sem endereço', 'computador', s.SITE);
+    const pn2 = await abrir('painel sem endereço', 'computador', s.SITE + '?mapa=2d');
     await pn2.waitForSelector('body.ready', {timeout: 30000});
     chk('painel sem endereço: selo e aviso', await esperar(pn2, () => document.querySelector('#liveT').textContent === 'Falta configurar') && await esperarToast(pn2, 'Falta o endereço do script em js/config.js.'), await txt(pn2, '#liveT'));
     await pn2.click('#bLive');

@@ -1,4 +1,4 @@
-// O painel com o mapa 4D (?mapa=4d): o galpão abre no lugar da planta e mostra o dia da planilha, gaiola por gaiola, nos lugares da planta; os
+// O painel com o mapa 4D, que é o padrão: o galpão abre no lugar da planta e mostra o dia da planilha, gaiola por gaiola, nos lugares da planta; os
 // toques abrem o que abrem na planta; a chave nunca chega ao galpão; e, quando ele trava, perde a placa de vídeo ou não abre, a planta entra
 // sozinha em até 3 segundos.
 //   node telas/ponte.test.js
@@ -26,9 +26,6 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
     document.querySelector('iframe').contentWindow.eval(f);
   }), f);
   d.noStage(1, 'VF1', rua('B', 1)); d.noStage(2, 'VF2', rua('B', 1)); d.noStage(3, 'VC4', rua('A', 1)); d.aCaminho(4, 'VF1', rua('B', 1));
-
-  // rede muito lenta: um arquivo do galpão chega a cada 6 segundos. Ele abre lá atrás, enquanto o resto se confere (o fim dele está mais abaixo)
-  const devagar = abrir('rede muito lenta', '&mapa=4d&rapido&semao', async pg => { let n = 0; for (const f of ['js/camera', 'js/rotulos', 'cenas/saida']) { const espera = ++n * 6000; await pg.route(`**/galpao/${f}.js*`, async r => { await new Promise(ok => setTimeout(ok, espera)); await r.continue(); }); } });
 
   // ---------- abrir ----------
   const pg = await abrir('painel 4D', '&mapa=4d&rapido&semao', pg => pg.addInitScript(() => { window.enviado = []; }));
@@ -95,7 +92,8 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   // rede lenta: a planilha responde quando só uma parte dos arquivos do galpão chegou
   const lenta = await abrir('rede lenta', '&mapa=4d&rapido&semao', pg => pg.route('**/galpao/js/dia.js*', async r => { await new Promise(ok => setTimeout(ok, 2500)); await r.continue(); }));
   chk('os arquivos chegam devagar, com a planilha já respondendo: o galpão abre assim mesmo, com o dia certo', await vivo(lenta) && await esperar(lenta, n => document.querySelector('iframe').contentWindow.V3.ponte.retrato().length === n, noStage().length, 5000), await lenta.evaluate(() => MAPA4D.motivo)); await lenta.close();
-  const chegou = await devagar; chk('um arquivo a cada 6 segundos: rede lenta não é galpão parado, e ele abre', await vivo(chegou, 40000) && await chegou.evaluate(() => MAPA4D.motivo) === '', await chegou.evaluate(() => MAPA4D.motivo)); await chegou.context().close();
+  const chegou = await abrir('rede muito lenta', '&mapa=4d&rapido&semao', async pg => { let n = 0; for (const f of ['js/camera', 'js/rotulos', 'cenas/saida']) { const espera = ++n * 6000; await pg.route(`**/galpao/${f}.js*`, async r => { await new Promise(ok => setTimeout(ok, espera)); await r.continue(); }); } });
+  chk('um arquivo a cada 6 segundos: rede lenta não é galpão parado, e ele abre', await vivo(chegou, 60000) && await chegou.evaluate(() => MAPA4D.motivo) === '', await chegou.evaluate(() => MAPA4D.motivo)); await chegou.context().close();
   // um arquivo que não chega: nada de galpão pela metade
   for (const [oque, f] of [['da câmera', 'js/camera'], ['do dia', 'js/dia'], ['de uma cena', 'cenas/saida']]) {
     let n = 0; const sem = await abrir('sem o arquivo ' + oque, '&mapa=4d&rapido&semao', async pg => { aceitar.set(pg, /ERR_FAILED|GPU stall|GL Driver Message/); await pg.route(`**/galpao/${f}.js*`, r => (n++ ? r.continue() : r.abort())); });
@@ -116,9 +114,14 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   const solta = await d.br.newContext(TELA), semDados = await solta.newPage(); await semDados.route('**/galpao/replica/planilha.js*', r => r.abort()); await semDados.goto(`${d.s.SITE}galpao/replica/index.html?mapa=4d`); await semDados.waitForTimeout(1500);      // fora do vigia: sem os dados, ela reclama no console mesmo
   chk('a réplica sem os dados de exemplo: nem assim abre um galpão dentro do outro', await semDados.evaluate(() => !!window.REPLICA && !document.querySelector('iframe')), null); await solta.close();
 
-  // ---------- sem pedir o 4D, nada muda ----------
-  const padrao = await abrir('painel de sempre', ''); await esperar(padrao, () => figurasProntas, null, 12000);
-  chk('sem ?mapa=4d, o painel é o de sempre e o galpão nem é baixado', await padrao.evaluate(() => !document.querySelector('iframe') && document.querySelector('.stage').offsetWidth > 0 && !performance.getEntriesByType('resource').some(e => e.name.includes('/galpao/'))), null);
+  // ---------- o 4D é o padrão, e a planta de antes fica de reserva ----------
+  const padrao = await abrir('painel, sem escolher o mapa', '&rapido&semao'); chk('sem nada no endereço, o painel abre com o mapa 4D', await vivo(padrao) && await padrao.evaluate(() => MAPA4D.naTela()), await padrao.evaluate(() => MAPA4D.motivo));
+  const vezes = pg => pg.evaluate(() => JSON.parse(localStorage.getItem('galpao4d.pesado') || '{}').vezes || 0); await padrao.evaluate(() => MAPA4D.caiu('pesado')); chk('ficou pesado: a planta entra, com o aviso, e isso fica anotado', await reserva(padrao, 3000) && await vezes(padrao) === 1 && /pesado/.test(await padrao.evaluate(() => document.querySelector('#tmsg').textContent)), await vezes(padrao)); await padrao.context().close();
+  const antiga = await abrir('painel com a planta', '&mapa=2d'); await esperar(antiga, () => figurasProntas, null, 12000);
+  chk('com ?mapa=2d, o painel é o de antes e o galpão nem é baixado', await antiga.evaluate(() => !document.querySelector('iframe') && document.querySelector('.stage').offsetWidth > 0 && !performance.getEntriesByType('resource').some(e => e.name.includes('/galpao/'))), null); await antiga.context().close();
+  const jaPesou = (ha, vezes) => pg => pg.addInitScript(([ha, vezes]) => localStorage.setItem('galpao4d.pesado', JSON.stringify({dia: new Date(Date.now() - ha * 864e5).toDateString(), vezes})), [ha, vezes]);
+  const cansado = await abrir('aparelho que não deu conta hoje', '&rapido&semao', jaPesou(0, 2)); chk('pesado duas vezes no mesmo dia: naquele dia o painel já abre com a planta, e diz por quê', await esperar(cansado, () => figurasProntas && !document.querySelector('iframe') && /simples por hoje/.test(document.querySelector('#tmsg').textContent), null, 12000), await cansado.evaluate(() => document.querySelector('#tmsg').textContent)); await cansado.context().close();
+  const ontem = await abrir('aparelho que não deu conta ontem', '&rapido&semao', jaPesou(1, 2)); chk('no dia seguinte ele tenta de novo', await vivo(ontem), await ontem.evaluate(() => MAPA4D.motivo)); await ontem.context().close();
 
   chk('nenhum erro nem aviso no console', sujeira.length === 0, sujeira);
   await d.fechar();

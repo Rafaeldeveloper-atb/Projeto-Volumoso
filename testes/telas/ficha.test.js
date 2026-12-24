@@ -19,7 +19,7 @@ const mm = pg => pg.evaluate(() => { const m = document.querySelector('.panel .m
 async function aoVivo() {
   const {sujeira, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 40}); for (let n = 1; n <= 6; n++) d.noStage(n, 'VS' + n, B3); for (let n = 7; n <= 9; n++) d.noStage(n, 'VS1', B3);
   const sai = n => d.outro('saida', {gaiola: QRG(n), expedicao: EXPED}), lugar = n => { const c = d.daGaiola(n); return c.area + c.pos; }, l = Array.from({length: 10}, (_, n) => (n ? lugar(n) : ''));
-  const pg = await d.abrir('ficha', 'computador', d.PAINEL + '&rapido'); await esperar(pg, () => figurasProntas); await esperar(pg, () => S.cages.length === 9); await pg.evaluate(() => go({v: 'rua', side: 'B', r: 3})); await esperar(pg, () => [...document.querySelectorAll('.panel [data-n]')].every(b => b.textContent === b.dataset.n));
+  const pg = await d.abrir('ficha', 'computador', d.PAINEL + '&mapa=2d&rapido'); await esperar(pg, () => figurasProntas); await esperar(pg, () => S.cages.length === 9); await pg.evaluate(() => go({v: 'rua', side: 'B', r: 3})); await esperar(pg, () => [...document.querySelectorAll('.panel [data-n]')].every(b => b.textContent === b.dataset.n));
 
   // ---------- parada ----------
   let v = await olha(pg); const cheios = {[l[1]]: 'VS1', [l[2]]: 'VS2', [l[3]]: 'VS3', [l[4]]: 'VS4', [l[5]]: 'VS5', [l[6]]: 'VS6', [l[7]]: 'VS1', [l[8]]: 'VS1', [l[9]]: 'VS1'}, ordem = o => JSON.stringify(Object.entries(o).sort());
@@ -51,7 +51,7 @@ async function aoVivo() {
   // ---------- tudo expedido, e a página aberta de novo ----------
   for (let n = 1; n <= 11; n++) sai(n); await esperar(pg, () => S.cages.every(c => c.st !== 'arm'), null, 8000); v = await olha(pg); chk('tudo expedido: a ficha diz, e os quadradinhos ficam claros com ✓', v.conta === 'Tudo expedido · 11 gaiolas' && Object.values(v.lugares).length === 11 && Object.values(v.lugares).every(t => t.endsWith('✓')), v);
   await pg.waitForTimeout(2300); await pg.evaluate(() => { const c = S.cages, dia = S.dia; aplicarEstado({cages: [], seq: -1, dia: ''}); render(); aplicarEstado({cages: c, seq: S.seq + 1, dia}); render(); }); v = await olha(pg); chk('a rua já aberta quando a planilha responde: aparece tudo, e nada acende', v.conta === 'Tudo expedido · 11 gaiolas' && !v.acesos.length, v);
-  const pg3 = await d.abrir('calmo', 'computador', d.PAINEL + '&rapido', {reducedMotion: 'reduce'}); await esperar(pg3, () => S.cages.length === 11); await pg3.evaluate(() => go({v: 'rua', side: 'B', r: 3})); d.noStage(12, 'VS9', B3); l[12] = lugar(12); await esperar(pg3, p => document.querySelector(`.panel [data-p="${p}"]`).textContent === 'VS9', l[12], 6000);
+  const pg3 = await d.abrir('calmo', 'computador', d.PAINEL + '&mapa=2d&rapido', {reducedMotion: 'reduce'}); await esperar(pg3, () => S.cages.length === 11); await pg3.evaluate(() => go({v: 'rua', side: 'B', r: 3})); d.noStage(12, 'VS9', B3); l[12] = lugar(12); await esperar(pg3, p => document.querySelector(`.panel [data-p="${p}"]`).textContent === 'VS9', l[12], 6000);
   const q = await pg3.evaluate(p => { const e = document.querySelector(`.panel [data-p="${p}"]`), a = e.getAnimations().find(a => !a.animationName); return a ? a.effect.getKeyframes().map(k => [k.transform || '', /255, 210, 0|rgb\(255/.test(k.boxShadow)]) : null; }, l[12]); chk('com menos movimento ligado: acende, sem pular', !!q && q.every(k => !k[0] || k[0] === 'none') && q.some(k => k[1]), q); await pg3.context().close();
   chk('console limpo', !sujeira.length, sujeira.slice(0, 4)); await d.fechar();
 }
@@ -67,7 +67,7 @@ async function letras() {
       ruim: l.filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2).map(e => e.textContent + ' cortada').concat(c.width && (perto[0].right > c.left + 0.5 || perto[1].left < c.right - 0.5) ? ['encosta no vizinho'] : [], rr.scrollWidth > rr.clientWidth ? ['passa da linha'] : []), larg: Math.round(c.width)}];
   })));
   for (const [w, h] of [[1920, 1080], [1366, 768], [900, 700]]) {
-    const pg = await d.abrir('letras ' + w, 'computador', 'about:blank', {viewport: {width: w, height: h}, reducedMotion: 'reduce'}); await pg.goto(d.PAINEL + '&rapido'); await esperar(pg, () => S.cages.length > 20); await pg.evaluate(() => go({v: 'side', side: 'A'})); const q = await ler(pg), nome = `letras, ${w}×${h} · `;
+    const pg = await d.abrir('letras ' + w, 'computador', 'about:blank', {viewport: {width: w, height: h}, reducedMotion: 'reduce'}); await pg.goto(d.PAINEL + '&mapa=2d&rapido'); await esperar(pg, () => S.cages.length > 20); await pg.evaluate(() => go({v: 'side', side: 'A'})); const q = await ler(pg), nome = `letras, ${w}×${h} · `;
     chk(nome + 'rua vazia: nada', !q[1].letras.length && q[1].dito === 'Rua 1', q[1]); chk(nome + 'uma letra ocupa a célula toda', igual(q[2].letras, ['VS']) && igual(q[2].onde, [[0, 0, 6]]), q[2]); chk(nome + 'duas: uma em cima da outra', igual(q[3].letras, ['VF', 'VX']) && igual(q[3].onde, [[0, 0, 3], [0, 3, 3]]) && q[3].dito === 'Rua 3: VF, VX', q[3]);
     chk(nome + 'três: uma por linha', igual(q[7].letras, ['VM', 'VN', 'VP']) && igual(q[7].onde, [[0, 0, 2], [0, 2, 2], [0, 4, 2]]), q[7]); chk(nome + 'quatro: três à esquerda e a outra, na altura toda, à direita', igual(q[4].letras, ['H', 'L', 'VC', 'VQ']) && igual(q[4].onde, [[0, 0, 2], [0, 2, 2], [0, 4, 2], [1, 0, 6]]), q[4]);
     chk(nome + 'mais de seis: cinco e quantas faltam', igual(q[6].letras, ['VA', 'VB', 'VD', 'VE', 'VG', '+3']) && /VK$/.test(q[6].dito), q[6]); chk(nome + 'nenhuma cortada, nem em cima do vizinho', Object.values(q).every(r => !r.ruim.length), Object.values(q).map(r => r.ruim));
@@ -77,7 +77,7 @@ async function letras() {
     }
     await pg.context().close();
   }
-  const cel = await d.abrir('letras celular', 'computador', d.PAINEL + '&rapido', {viewport: {width: 412, height: 860}}); await esperar(cel, () => S.cages.length > 20); await cel.evaluate(() => go({v: 'side', side: 'A'})); chk('no celular a lista continua como era', Object.values(await ler(cel)).every(r => r.larg === 0), null); chk('letras: console limpo', !sujeira.length, sujeira.slice(0, 4)); await d.fechar();
+  const cel = await d.abrir('letras celular', 'computador', d.PAINEL + '&mapa=2d&rapido', {viewport: {width: 412, height: 860}}); await esperar(cel, () => S.cages.length > 20); await cel.evaluate(() => go({v: 'side', side: 'A'})); chk('no celular a lista continua como era', Object.values(await ler(cel)).every(r => r.larg === 0), null); chk('letras: console limpo', !sujeira.length, sujeira.slice(0, 4)); await d.fechar();
 }
 
 /** Todas as ruas e o XPT cheios, com saídas e rotas compridas, em cinco tamanhos de tela. */
@@ -85,7 +85,7 @@ async function cabeTudo() {
   const {sujeira, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 20}), dia = DIA.cheio(); dia.cages.forEach((c, i) => { if (i % 4 === 1) DIA.sair(dia, c); }); DIA.stagear(dia, 'B', 5, 's', 5, ['VW1', 'VW2']); DIA.stagear(dia, 'B', 5, 's', 6, ['VW10', 'VW11']);
   for (const l of ['B', 'A']) DIA.G.xpt[l].slots.forEach((lugar, p) => { if (lugar && p % 3 === 0) DIA.stagear(dia, l, 0, 'x', p, 'XPT' + (p + 1)); });
   for (const [w, h] of [[1920, 1080], [1366, 768], [1024, 768], [412, 860], [360, 640]]) {
-    const pg = await d.abrir(w + 'x' + h, 'computador', 'about:blank', {viewport: {width: w, height: h}, reducedMotion: 'reduce'}); await pg.goto(d.PAINEL + '&rapido'); await esperar(pg, () => document.body.classList.contains('ready'));
+    const pg = await d.abrir(w + 'x' + h, 'computador', 'about:blank', {viewport: {width: w, height: h}, reducedMotion: 'reduce'}); await pg.goto(d.PAINEL + '&mapa=2d&rapido'); await esperar(pg, () => document.body.classList.contains('ready'));
     const r = await pg.evaluate(async o => {
       o.ini = Date.now() + 9e6; o.seq += 5000; aplicarEstado(o); render(); const P = document.querySelector('.panel'), ruins = [], cx = e => e.getBoundingClientRect();
       for (const side of ['B', 'A']) for (let r = 0; r <= 7; r++) {

@@ -4,23 +4,12 @@
 
 ## Onde esta frente parou: 24/12/2026, 16h30
 
-Por ordem do dono, a Frente B continua daqui, do ponto exato, sem refazer nada. A A-1 e a A-2 estão prontas e no `main`. Os arquivos desta frente ficam com a Frente B até a Frente A voltar.
-
-**O que falta, nesta ordem:**
-
-1. **O que a Frente B já estava fazendo** (o aviso no começo do `ESTADO-B.md`): a luz e a sombra que piscam nas gaiolas, os engasgos no voo de entrada e a saída da vista "Por dentro". Terminar primeiro.
-2. **Juntar com o `main`**, que agora tem a A-2. As duas frentes mexeram em `galpao/js/rotulos.js`, `js/painel/mapa4d.js`, `css/painel.css`, `index.html` e `testes/telas/vistas.test.js`: ficam os dois lados. Conflito só no número `?v=`: aceitar qualquer um e rodar `node testes/versao.js`.
-   - Em `vistas.test.js`, a parte `dentro` guarda também os testes do modo standby. Quando o "Por dentro" sair, eles ficam, com a linha da roda do mouse como está agora: cada aviso leva a hora em que a roda girou (`timeStamp`). Sem isso, o teste falha às vezes, e o defeito é do teste.
-   - Tirar a menção a "por dentro" da tabela da A-2, aqui embaixo, e do `ONDE-MEXER.md`.
-3. **Os dois acertos de "Preciso do B"**, com a receita: dois cliques aproximam o mapa, e o Passeio pedido no último segundo da abertura.
-4. **A conferência inteira** (`testes/todos.js`). Em máquina ocupada, `ponte`, `turno` (parte `quedas`) e `rotulos` podem falhar só por tempo: rodar de dois em dois. `telas.test.js aparelhos` roda sozinho.
-5. **Perguntar ao dono se o 4D vira o mapa padrão.** Só com o "sim" dele: `MAPA_PADRAO` vira `'4d'` em `js/painel/mapa4d.js`, e os testes da planta passam a abrir com `?mapa=2d`.
-6. **O dono confere no computador da operação:** o medidor (Shift + M) e um turno inteiro.
+Por ordem do dono, a Frente B continuou daqui e responde pelo projeto inteiro. **Tudo o que estava nesta lista foi feito em 24/12 à noite:** a luz e a sombra, os engasgos da entrada e a saída da vista "Por dentro"; a junção com o `main`; os dois acertos de "Preciso do B"; a conferência inteira; e o 4D como mapa padrão. O estado de agora está em `ESTADO-B.md`: é por lá que se continua.
 
 ## Onde está
 
 - Ramo: `frente-a`.
-- Para ver: o painel com `?mapa=4d` no fim do endereço. Sem isso, o painel continua com o mapa de sempre, até o dono aprovar o 4D.
+- Para ver: o painel. O 4D é o mapa padrão desde 24/12/2026; a planta de antes abre com `?mapa=2d`.
 - "Ver rotas no mapa", "Ver no mapa", a rua fora de uso e a ficha nova valem nos dois mapas.
 
 ## Módulos
@@ -107,7 +96,7 @@ Conferidas por esta frente e juntas com a união. B-1: o botão do aviso com uma
 
 ### Depende do dono
 
-1. Dizer "sim" para o 4D virar o mapa padrão, quando a união estiver conferida. Só então `MAPA_PADRAO` vira `'4d'` em `js/painel/mapa4d.js`, e os testes da planta passam a abrir com `?mapa=2d`.
+1. O "sim" para o 4D virar o mapa padrão: dado em 24/12/2026, e feito.
 2. Testar no computador da operação, com o medidor (Shift + M), e num turno inteiro.
 
 ## O que esta frente criou ou mudou: leia por aqui
@@ -180,7 +169,7 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 
 ## Preciso do B
 
-Dois acertos pequenos, com a receita. Nenhum para o trabalho.
+**Os dois foram feitos em 24/12/2026,** cada um com o seu teste (`telas/vistas.test.js`, parte `duplo`).
 
 1. **Dois cliques aproximam do ponto**, como na planta (1,8 vez). Em `galpao/js/camera.js`, ao lado da roda do mouse: o mesmo raio até o chão e `zoom += Math.log(1.8)`. Só com a câmera parada: o primeiro clique pode ter aberto uma rua, e aí o voo até ela vem antes.
 2. **O Passeio pedido no último segundo da abertura** volta para o meio do voo, sem as placas do início, até o próximo toque. As barras já entraram e a câmera ainda chega. Em `galpao/js/app.js`, na linha de `V3.vistas.ir`: guardar o ponto de volta só quando `V3.vistas.atual().tipo` não é `'cena'`. Sem ponto guardado, `V3.vistas.sair` já vai para a visão geral.

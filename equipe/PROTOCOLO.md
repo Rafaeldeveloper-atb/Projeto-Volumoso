@@ -46,7 +46,8 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2. Onde o guia discord
 | 23/12/2026 | As duas frentes estão autorizadas a gravar: cada uma no seu ramo e, com os testes certos, no `main`. |
 | 23/12/2026 | Os documentos da divisão ficam nesta pasta, `equipe/`. |
 | 23/12/2026 | O lugar da gaiola que saiu fica **vazio até o novo dia**. |
-| 23/12/2026 | O mapa de hoje continua no código, escondido, como **reserva**. Chave: `?mapa=4d` ou `?mapa=2d`. Sem nada, vale o padrão, que é `2d` até o dono aprovar o 4D. |
+| 23/12/2026 | O mapa de antes continua no código, escondido, como **reserva**. Chave: `?mapa=4d` ou `?mapa=2d`. Sem nada, vale o padrão. |
+| 24/12/2026 | **O 4D é o mapa padrão do painel.** O dono disse sim e autorizou: o painel abre com o desenho novo e com tudo o que as duas frentes criaram. |
 | 23/12/2026 | **Simples de entender, regra fixa das duas frentes:** quem trabalha no volumoso bate o olho e entende, sem treinamento e sem lógica para decorar. |
 | 23/12/2026 | **Fluidez antes de tudo:** abrir rápido, sem engasgo, em qualquer computador. Nada entra em nada. |
 | 23/12/2026 | **Nada se mexe sozinho nas gaiolas:** gaiola só entra ou sai com um bip ou, na página do galpão, quando alguém aperta Simular stage ou Simular saída. A do reprocesso é do cenário e anda sozinha: o dono pediu alguém levando o reprocesso do corredor da expedição até a bancada do Flow. Ela não tem rota, não entra em conta nenhuma e dá a vez para as que saem. |
@@ -130,7 +131,7 @@ Um arquivo tem um dono só. Precisa de algo num arquivo do outro? Escreva em "Pr
 
 ### Nesta etapa (24/12/2026, tarde)
 
-**Mudança do dono, 24/12, 16h30:** a Frente A parou. A Frente B termina o que já estava fazendo e depois assume o que falta das duas, com os arquivos das duas, até a Frente A voltar. A ordem está no começo de `ESTADO-A.md`.
+**Mudança do dono, 24/12:** às 16h30 a Frente A parou, e desde as 17h22 a Frente B responde pelo projeto inteiro. Até a Frente A voltar, **os arquivos das duas são da Frente B**, inclusive os da tabela de cima. O que foi feito e o que falta estão no começo de `ESTADO-B.md`.
 
 O dono pediu as duas frentes juntas, cada uma na sua parte, sem uma esperar pela outra.
 
@@ -287,27 +288,29 @@ No começo da sessão, cada uma revisa a última entrega da outra no que toca os
 |---|---|---|
 | Fundação: os arquivos novos das duas frentes, os contratos no mínimo, o galpão dentro dos testes | A | `galpao/` |
 | Stage e saída com cenas de demonstração, o corpo e as mãos, as vistas da câmera, a ficha da rua ao lado (B1, B3, B5 e B6) | B | `galpao/`, botões Simular stage e Simular saída |
-| A ponte com o painel, o mapa de reserva e as gaiolas de verdade, cada uma no seu lugar (A1 e A2) | A | painel com `?mapa=4d` no fim do endereço |
-| A fluidez, o passeio, o modo standby e a volta da placa de vídeo | B | `galpao/` e o painel com `?mapa=4d` |
+| A ponte com o painel, o mapa de reserva e as gaiolas de verdade, cada uma no seu lugar (A1 e A2) | A | painel |
+| A fluidez, o passeio, o modo standby e a volta da placa de vídeo | B | `galpao/` e o painel |
 | "Ver rotas no mapa", "Ver no mapa", a rua fora de uso, o destaque da rua, da gaiola e da rota (A3) | A | painel, nos dois mapas |
-| O diretor (B2): o bip de coletor ou celular vira animação na rua que está aberta | A e B | painel com `?mapa=4d` |
+| O diretor (B2): o bip de coletor ou celular vira animação na rua que está aberta | A e B | painel |
 | A ficha da rua, à direita, e o botão das vistas do 4D (A5) | A | painel |
-| A abertura (B4): o voo do drone, do Flow até a visão geral | A | painel com `?mapa=4d` |
-| Os veículos (A8): caminhão, carro e furgão, um por vez | A | `galpao/` e o painel com `?mapa=4d` |
-| O goleiro com o PS, o reprocesso até a bancada do Flow, a Área BIG, Tintas e os líderes (A9) | A | `galpao/` e o painel com `?mapa=4d` |
+| A abertura (B4): o voo do drone, do Flow até a visão geral | A | painel |
+| Os veículos (A8): caminhão, carro e furgão, um por vez | A | `galpao/` e o painel |
+| O goleiro com o PS, o reprocesso até a bancada do Flow, a Área BIG, Tintas e os líderes (A9) | A | `galpao/` e o painel |
 | O recebimento para (B7), entre o stage e a saída de exemplo | A | `galpao/`: Simular stage, esperar terminar e Fechar |
-| A parte de cima (B8): o palete que entra pela passagem do Recebimento e a etiqueta da Área PS | A | `galpao/` e o painel com `?mapa=4d` |
-| A entrada (A-1): a abertura em 5 segundos e as barras do topo ao rodapé | A | painel com `?mapa=4d` |
+| A parte de cima (B8): o palete que entra pela passagem do Recebimento e a etiqueta da Área PS | A | `galpao/` e o painel |
+| A entrada (A-1): a abertura em 5 segundos e as barras do topo ao rodapé | A | painel |
 | Os dois consertos (B-1): o botão do aviso com uma janela aberta e a barra de cima no celular | B | painel, nos dois mapas |
-| O passeio e o standby (B-2): cada setor pronto antes de a câmera chegar, e a saída em qualquer instante | B | painel com `?mapa=4d` |
-| A união (A-2): o feixe, o arco, o caminho até a sombra, os números da rota e o "+N" | A | painel com `?mapa=4d` |
+| O passeio e o standby (B-2): cada setor pronto antes de a câmera chegar, e a saída em qualquer instante | B | painel |
+| A união (A-2): o feixe, o arco, o caminho até a sombra, os números da rota e o "+N" | A | painel |
+| A luz e a sombra que não piscam mais, o voo de entrada sem engasgo, e a vista "Por dentro" que saiu | B | painel e `galpao/` |
+| As letras de cada rua na lista do lado, e a animação da sombra que sai na hora | B | painel, com um lado aberto |
+| O 4D como mapa padrão, com a planta de antes de reserva, e a abertura protegida contra rede ruim | B | painel; a planta, com `?mapa=2d` |
 
 ## 12. Pendências de integração
 
-- **Dois acertos pequenos da câmera**, com a receita em `ESTADO-A.md`, "Preciso do B": dois cliques que aproximam, e o Passeio pedido no último segundo da abertura.
-- **O padrão do painel** continua `2d` até o dono aprovar o 4D (`MAPA_PADRAO`, em `js/painel/mapa4d.js`).
+- **No computador da operação:** o medidor (Shift + M) e um turno inteiro. Só o dono pode fazer.
 
 ## 13. Quando está pronto
 
 - **Um módulo:** cumpre o "pronto quando" do plano, está no `main`, com os testes certos, e foi conferido no endereço publicado. Código escrito não é tarefa concluída.
-- **O projeto:** R1 a R16 cumpridos; a revisão final feita por quem terminar por último (junta tudo, roda todos os testes, o turno simulado e as fotos, e registra); e o dono aprova. Só então o padrão do painel vira `4d`.
+- **O projeto:** R1 a R16 cumpridos; a revisão final feita por quem terminar por último (junta tudo, roda todos os testes, o turno simulado e as fotos, e registra); e o dono aprova (o "sim" para o 4D virar o padrão veio em 24/12/2026).

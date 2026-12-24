@@ -1,6 +1,6 @@
 # Levar tudo para o painel principal
 
-**Feito em 24/12/2026:** tudo o que está aqui já funciona dentro do painel, com `?mapa=4d`. O que continua valendo no dia a dia é a parte 5, as regras de peso, e a conferência `testes/telas/encaixe.js`.
+**Feito em 24/12/2026:** tudo o que está aqui já funciona dentro do painel, e o 4D é o mapa padrão. O que continua valendo no dia a dia é a parte 5, as regras de peso, e a conferência `testes/telas/encaixe.js`.
 
 Da Frente B para a Frente A, 23/12/2026. O dono pediu que **tudo** o que esta frente fez, do começo até agora, funcione dentro do painel principal. Aqui está cada peça, onde ela mora, como se liga e como saber que ficou certo.
 
@@ -150,7 +150,7 @@ Cuidados que a receita já toma: a abertura e o passeio são cenas com câmera e
 7. Abertura e o que mais já estiver na sua cópia, passando pelas regras da parte 5.
 8. Conferir em quatro tamanhos de tela, com o painel da direita aberto e fechado.
 9. Coletor e celular: rodar os testes deles. Nada muda neles.
-10. O dono aprova. Só então `MAPA_PADRAO` vira `4d`, em `js/painel/mapa4d.js`.
+10. O dono aprovou em 24/12/2026: `MAPA_PADRAO` é `4d`, em `js/painel/mapa4d.js`.
 
 ## 7. Está pronto quando
 

@@ -143,7 +143,7 @@ const PARTES = {
 
     // "Começar novo dia" enquanto a resposta de uma saída ainda não chegou: as gaiolas de ontem não voltam nem por um instante
     s.estado.atraso = 200; for (const n of [21, 22, 23]) noStage(n, 'VF4', RUA3B);
-    const pn = await abrir('painel', 'computador', PAINEL); await esperar(pn, () => S && S.cages.length === 3 && booted);
+    const pn = await abrir('painel', 'computador', PAINEL + '&mapa=2d'); await esperar(pn, () => S && S.cages.length === 3 && booted);
     await pn.route(u => u.href.startsWith(s.URL_SCRIPT), async r => {                                  // a planilha grava a saída, e a resposta demora a chegar
       if (!/"a":"saida"/.test(r.request().postData() || '')) return r.continue();
       const resposta = await r.fetch(); await pausa(1500); return r.fulfill({response: resposta});
@@ -160,7 +160,7 @@ const PARTES = {
     let n = 0; const LETRAS = ['VA', 'VB', 'VC', 'VD', 'VE', 'VF', 'VG', 'VH', 'VJ', 'VK', 'VL', 'VM', 'VN', 'VP'];
     for (const l of LETRAS) for (let k = 1; k <= 2; k++) aCaminho(++n, l + k, k % 2 ? RUA3B : RUA4B);
     for (let k = 11; k <= 24; k++) aCaminho(++n, 'VF' + k, RUA6B);
-    const pn = await abrir('painel', 'computador', PAINEL), chegaBip = async r => { aCaminho(++n, r, RUA5B); await esperar(pn, q => S.cages.length === q, n); await pn.waitForTimeout(200); };
+    const pn = await abrir('painel', 'computador', PAINEL + '&mapa=2d'), chegaBip = async r => { aCaminho(++n, r, RUA5B); await esperar(pn, q => S.cages.length === q, n); await pn.waitForTimeout(200); };
     await esperar(pn, q => S && S.cages.length === q && booted, n);
     const topo = sel => pn.evaluate(q => Math.round(document.querySelector(q).scrollTop), sel), rolar = async (sel, y) => { await pn.evaluate(([q, y]) => { document.querySelector(q).scrollTop = y; }, [sel, y]); await pn.waitForTimeout(100); return topo(sel); };
     await pn.setViewportSize({width: 1440, height: 520});

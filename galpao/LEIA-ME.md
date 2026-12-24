@@ -3,7 +3,7 @@
 O galpão inteiro em 3D, na hora do turno que a linha do tempo mostrar. Nada se mexe sozinho: gaiola só entra ou sai com os botões Simular stage e Simular saída. A única que anda sem botão é a do reprocesso, que é do cenário, a pedido do dono. Sozinho, ele tem dados de exemplo: nada aqui fala com a planilha.
 
 - **Endereço:** `https://project-rafael-antonio.github.io/ProjetovolumososSSP025/galpao/`
-- **Dentro do painel:** com `?mapa=4d` no endereço do painel, esta mesma pasta vira o mapa e mostra o dia de verdade. Aí não há turno de exemplo nem botões de simular: gaiola só se mexe com bip. O coletor e a página de teste não usam nada daqui.
+- **Dentro do painel:** esta mesma pasta é o mapa do painel e mostra o dia de verdade. Com `?mapa=2d` no endereço do painel, entra a planta de antes, que ficou de reserva. Aí não há turno de exemplo nem botões de simular: gaiola só se mexe com bip. O coletor e a página de teste não usam nada daqui.
 
 Este guia tem duas partes: **como o galpão funciona** e **o escopo do que falta fazer**, cena por cena.
 
@@ -16,6 +16,7 @@ Este guia tem duas partes: **como o galpão funciona** e **o escopo do que falta
 | Pasta ou arquivo | O que é |
 |---|---|
 | `index.html`, `css/galpao.css` | A página, os botões e a linha do tempo. |
+| `js/falta.js` | O primeiro arquivo da página: se um dos outros não chega, o galpão não abre pela metade. |
 | `js/nucleo.js` | Medidas, luz, materiais, câmera, relógio e as passagens (`V3.PASSAGENS`). |
 | `js/planta.js`, `js/modelos.js` | A geometria da planta e as malhas prontas (pessoa, sacos, cabine do caminhão, carro e furgão). Não editar à mão. |
 | `js/predio.js`, `js/chao.js`, `js/letreiros.js`, `js/caixas.js` | Paredes e portões, pintura do piso, placas e volumes. |
