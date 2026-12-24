@@ -5,7 +5,7 @@
 'use strict';
 const MAPA_PADRAO = '2d';
 const MAPA4D = window.MAPA4D = (() => {
-  const GALPAO = 'galpao/index.html?v=2efa34a1&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
+  const GALPAO = 'galpao/index.html?v=1e9ae44f&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
   const PASSO = 500, PARADO = 4;                                       // olha se o galpão está vivo a cada PASSO ms; PARADO olhadas sem um quadro novo: travou
   const SEM_ANDAR = 15000, NO_MAXIMO = 45000;                          // a paciência com a carga: sem nenhum avanço, e no máximo
   const ERROS = 3, JANELA = 5000;                                      // três erros em 5 s: alguma coisa quebrou de vez
@@ -79,7 +79,7 @@ const MAPA4D = window.MAPA4D = (() => {
   /** A câmera do galpão vai para onde o gestor está. */
   function ver(ja) {
     if (!vivo()) return; const rua = (lado, n) => (n ? {tipo: 'rua', lado, rua: n} : {tipo: 'xpt', lado}), R = (st.v === 'route' || st.v === 'som') && routes().get(st.code);
-    const v = R ? (R.N ? {tipo: 'gaiolas', ids: viewList(R).map(c => c.id)} : rua(R.side, R.rua)) : st.v === 'side' ? {tipo: 'lado', lado: st.side} : st.v === 'xpt' ? rua(st.side, 0) : st.v === 'rua' ? rua(st.side, st.r)
+    const v = R ? (R.N ? {tipo: 'gaiolas', ids: (st.v === 'som' ? [...R.som, ...R.inRua] : viewList(R)).map(c => c.id)} : rua(R.side, R.rua)) : st.v === 'side' ? {tipo: 'lado', lado: st.side} : st.v === 'xpt' ? rua(st.side, 0) : st.v === 'rua' ? rua(st.side, st.r)
       : st.v === 'falta' ? Object.assign(st.side ? {tipo: 'lado', lado: st.side} : {tipo: 'ruas'}, {xpt: temNoXpt(st.side)}) : {tipo: 'geral'};
     pedir(V => V.ponte.ver(v, {ja}));
   }

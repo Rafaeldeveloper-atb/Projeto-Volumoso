@@ -19,7 +19,7 @@ V3.ponte = (() => {
     retrato: () => (V3.dia.retrato ? V3.dia.retrato() : []),           // o que está na tela, gaiola por gaiola
     cobrir(on) { if (V3.dia.cobrir) V3.dia.cobrir(on); },              // uma janela cheia do painel abriu ou fechou por cima
     /** Para onde olhar: uma vista de V3.vistas ou {tipo: 'gaiolas', ids}. */
-    ver(v, o) { const p = v.tipo === 'gaiolas' && V3.dia.onde(v.ids); return V3.vistas.ir(!p ? v : p.length ? {tipo: 'pontos', pontos: p} : {tipo: 'geral'}, o); },
+    ver(v, o) { const p = v.tipo === 'gaiolas' && V3.dia.onde(v.ids); if (p) V3.rotulos.olhar(v.ids); return V3.vistas.ir(!p ? v : p.length ? {tipo: 'pontos', pontos: p} : {tipo: 'geral'}, o); },
     /** O que se lê em cima do mapa, e o que fica em foco: ver o começo de js/rotulos.js. */
     mostrar(o) { V3.rotulos.mostrar(o); },
     /** O painel aponta uma rua ({lado, rua}), uma gaiola ({id}) ou nada (null). */

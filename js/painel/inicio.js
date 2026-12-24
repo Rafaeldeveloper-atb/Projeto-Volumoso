@@ -29,9 +29,10 @@ async function fetchAll(urls, onp) {
 // A planta (a base) e as figuras das gaiolas, cada uma baixada uma vez só. Com o mapa 4D elas são a reserva: a planta vem por trás, com o
 // galpão já aberto, e as figuras (2 MB) só se ela precisar entrar.
 let planta = null, figuras = null;
+const DE_NOVO = 5000;                                         // a rede falhou bem na hora de baixar uma delas: tenta de novo até ela chegar
 /** aoAndar: a barra da tela de carregamento; depois: o que já pode começar a baixar quando ela chegar. */
 const carregarPlanta = (aoAndar = () => {}, depois = () => {}) => planta || (planta = fetchAll(['planta/base.webp?v=213a8528'], aoAndar).then(async ([b]) => {
-  depois(); const img = $('#base'); img.src = b; try { await img.decode(); } catch (_) {}
+  depois(); const img = $('#base'); img.src = b; try { await img.decode(); } catch (_) { if (!img.naturalWidth) setTimeout(() => { planta = null; carregarPlanta(); }, DE_NOVO); }
 }));
 function carregarFiguras() {
   const atlas = 'planta/gaiolas.webp?v=74240a74';
@@ -39,7 +40,7 @@ function carregarFiguras() {
     new Promise(ok => setTimeout(() => ok([new URL(atlas, location.href).href]), 20000))])   // rede travada: o navegador busca sozinho
     .then(async ([a]) => {
       cg.style.setProperty('--atlas', `url("${a}")`);
-      const pre = new Image(); pre.src = a; try { await pre.decode(); } catch (_) {}
+      const pre = new Image(); pre.src = a; try { await pre.decode(); } catch (_) { if (!pre.naturalWidth) setTimeout(() => { figuras = null; carregarFiguras(); }, DE_NOVO); }
     }));
 }
 /** O mapa 4D saiu: a planta entra no lugar dele, onde o gestor está. */
