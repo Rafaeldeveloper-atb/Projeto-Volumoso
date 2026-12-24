@@ -28,6 +28,8 @@
 | Um bip que vai para a sombra | 7,5 | 4,4 |
 | Ver sombra | 8,1 | 4,8 |
 
+**A conferência inteira, na versão que está no ar (`3ecad09`): 28 testes, todos certos.** Os 109 arquivos do site foram comparados um a um com os do repositório, e o painel, a planta, o coletor e o galpão abriram no endereço publicado sem nenhum aviso. Em máquina de dois núcleos, `imprevistos` (partes `camera` e `semrede`) pode falhar só por tempo quando roda junto com outra coisa: sozinho, passa.
+
 **O que a análise de falhas achou, e já está protegido:** um arquivo do galpão que não chega (a planta entra e ele tenta de novo sozinho; antes, abria pela metade); rede muito lenta contada como galpão parado; o dia da planilha chegando no meio do voo (arrumado em partes); o aparelho que leva mais de 3 segundos por quadro, que ficava preso; as barras do painel, que entram mesmo se o voo não acabar; um aviso de erro escondido pelo passeio.
 
 **Um dia inteiro de operação, passo a passo, nos dois mapas** (`testes/telas/dia-inteiro.test.js`): 57 passos no computador e 53 no celular, com as mesmas contas, as mesmas gaiolas e as mesmas telas. O que apareceu no caminho, e já está consertado:
