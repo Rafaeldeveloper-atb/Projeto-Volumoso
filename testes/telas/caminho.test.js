@@ -2,7 +2,7 @@
 // acompanham o lugar que acaba sozinho; e nenhum botão que já saiu da tela responde.
 //   node telas/caminho.test.js
 'use strict';
-const {montar, criarVigia, esperar} = require('./comum'), DIA = require('./dia-exemplo');
+const {montar, criarVigia, esperar, qrDe, QRG, EXPED} = require('./comum'), DIA = require('./dia-exemplo');
 let ok = 0, falhas = 0;
 const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, (JSON.stringify(got) || '').slice(0, 700)); } };
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -88,6 +88,26 @@ async function escondidos(d) {
   chk('girou o tablet: a ficha do lado dá lugar ao mapa com as rotas, e volta', larga && !estreita && await ficha(), [larga, estreita, await ficha()]); await pg.context().close();
 }
 
+/** Um bip de outro aparelho chega com uma janela aberta: o botão do aviso leva mesmo para onde ele diz, e nada fica por cima. */
+async function avisos(d) {
+  const pg = await d.abrir('avisos', 'computador', 'about:blank', {viewport: {width: 1440, height: 900}}); await pg.goto(d.PAINEL + '&rapido'); await esperar(pg, () => document.body.classList.contains('ready') && figurasProntas && S && S.seq >= 0);
+  const JANELAS = {tudo: () => openTudo(), exped: () => abrirExped(), vagas: () => abrirVagas(), con: () => abrirConectar(), stg: () => openStage({side: 'B', rua: 4}), cheg: () => abrirChegada(S.cages.find(c => c.st === 'cam')), alerta: () => abrirAlerta({motivo: 'outra-rua', msg: 'Teste'}, () => {}), cons: () => openCons('xpt')};
+  let n = 20; const abertas = () => pg.evaluate(() => [...document.querySelectorAll('.sheet,.dlg')].filter(j => !j.hidden).map(j => j.id)), chega = async () => { await pg.evaluate(() => { document.querySelector('#toast').classList.remove('on'); agendar(0); }); return esperar(pg, () => document.querySelector('#toast').classList.contains('on') && !document.querySelector('#tact').hidden, null, 6000); };
+  const porCima = id => pg.evaluate(id => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!e && !!e.closest('#' + id); }, id);
+  d.aCaminho(19, 'VT9', qrDe('rua', 'B', 4)); await pg.evaluate(() => agendar(0)); await esperar(pg, () => S.cages.some(c => c.st === 'cam'));
+  for (const j of Object.keys(JANELAS)) {
+    const rota = 'VS' + (n - 19); n++; await pg.evaluate(() => { go({v: 'home'}); }); await pg.evaluate(`(${JANELAS[j]})()`); d.noStage(n, rota, qrDe('rua', 'B', 3));
+    let veio = await chega(); await pg.click('#tact'); const ver = {veio, abertas: await abertas(), onde: await pg.evaluate(() => [st.v, st.code || '', location.hash])}; chk(`"Ver" com a janela ${j} aberta: ela fecha, e o mapa fica na rota`, veio && !ver.abertas.length && igual(ver.onde.slice(0, 2), ['route', rota]) && ver.onde[2] !== '#ver-tudo', ver);
+    await pg.evaluate(() => { fecharJanelas(); }).catch(() => pg.evaluate(() => { for (const e of document.querySelectorAll('.sheet,.dlg')) e.hidden = true; })); await pg.evaluate(`(${JANELAS[j]})()`); d.outro('saida', {gaiola: QRG(n), expedicao: EXPED});
+    veio = await chega(); await pg.click('#tact'); const exp = {veio, abertas: await abertas(), cima: await porCima('exped')}; chk(`"Expedição" com a janela ${j} aberta: só ela fica, por cima de tudo`, veio && igual(exp.abertas, ['exped']) && exp.cima, exp);
+    await pg.evaluate(() => { for (const e of document.querySelectorAll('.sheet,.dlg')) e.hidden = true; });
+  }
+  // o mesmo botão, no aviso de uma saída de várias gaiolas feita aqui no painel
+  for (const k of [60, 61]) d.noStage(k, 'VX3', qrDe('rua', 'B', 5)); await pg.evaluate(() => { document.querySelector('#toast').classList.remove('on'); agendar(0); }); await esperar(pg, () => S.cages.filter(c => c.r[0] === 'VX3' && c.st === 'arm').length === 2);
+  await pg.evaluate(() => { saidaAoVivo(S.cages.filter(c => c.r[0] === 'VX3' && c.st === 'arm'), 'VX3'); }); await esperar(pg, () => document.querySelector('#tact').textContent === 'Expedição' && document.querySelector('#toast').classList.contains('on')); await pg.evaluate(() => { abrirVagas(); }); await pg.click('#tact');
+  chk('saída de várias pelo painel: o "Expedição" do aviso também fecha o que está por cima', igual(await abertas(), ['exped']) && await porCima('exped'), await abertas()); await pg.context().close();
+}
+
 async function telaPequena(d) {
   for (const width of [412, 360, 320]) {
     const {pg, por, onde, ver, toca, espera} = await abrir(d, 'pequena' + width, {width, height: 700}, '&painel'), {d: dia, g} = umDia(); for (let k = 0; k < 18; k++) for (const [l, r] of [['B', 5], ['B', 6], ['B', 7], ['A', 2], ['A', 3], ['A', 4], ['A', 6]]) DIA.stagear(dia, l, r, 'r', k, (l === 'B' ? 'VW' : 'VJ') + (k % 9 + 1)); await por(dia);      // mais de cem: o número mais largo que a faixa mostra
@@ -96,10 +116,22 @@ async function telaPequena(d) {
     await ver(id => { abrirGaiola(S.cages.find(c => c.id === id), abrirDoMapa); }, g.fora6.id); chk(`${width}: o primeiro toque aproxima o lado da gaiola tocada`, igual(await onde(), ['falta', 'A', '']), await onde()); await ver(id => { abrirGaiola(S.cages.find(c => c.id === id), abrirDoMapa); }, g.fora6.id); chk(`${width}: o segundo abre a rota dela`, igual(await onde(), ['route', '', 'VS6']) && await ver(() => selId) === g.fora6.id, [await onde(), await ver(() => selId)]);
     await toca('#bBack'); chk(`${width}: e o Voltar traz de volta`, igual(await onde(), ['falta', 'A', '']), await onde()); await pg.context().close();
   }
+  // ---------- a barra de cima: todos os botões na tela, sem um em cima do outro, no início e com o Voltar ----------
+  const {pg, por, ir, ver, espera} = await abrir(d, 'barra', {width: 541, height: 700}, '&painel'); await por(umDia().d); await espera(1500); const ruins = [];
+  for (const width of [900, 700, 620, 541, 540, 520, 480, 430, 412, 390, 375, 360, 345, 330, 320]) {
+    await pg.setViewportSize({width, height: 700});
+    for (const v of [{v: 'home'}, {v: 'side', side: 'B'}, {v: 'rua', side: 'B', r: 3}, {v: 'route', code: 'VS1'}]) {
+      await ir(v); await espera(60); const r = await ver(() => { const n = document.querySelector('#expN'); n.hidden = false; n.textContent = '128'; PCS = 12; setLive(true);
+        const l = [...document.querySelectorAll('.bar button')].filter(b => !b.hidden && getComputedStyle(b).display !== 'none').map(b => ({b, r: b.getBoundingClientRect()})).filter(o => o.r.width > 0), fora = l.filter(o => o.r.left < 0 || o.r.right > innerWidth + 0.5), cima = l.filter(o => { if (o.b.closest('.crumbs')) return false; const e = document.elementFromPoint((o.r.left + o.r.right) / 2, (o.r.top + o.r.bottom) / 2); return !e || !o.b.contains(e); });      // o caminho, no meio da barra, encolhe e corta: é do desenho
+        return {n: l.length, fora: fora.map(o => o.b.id || o.b.textContent), cima: cima.map(o => o.b.id || o.b.textContent), rola: document.documentElement.scrollWidth > innerWidth}; });
+      if (r.n < 5 || r.fora.length || r.cima.length || r.rola) ruins.push([width, v.v, r]);
+    }
+  }
+  chk('barra de cima: de 320 a 900 px, todos os botões dentro da tela e livres para tocar', !ruins.length, ruins); await pg.context().close();
 }
 
 (async () => {
-  const {sujeira, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 20}), partes = {gaiolaCerta, voltar, acaba, escondidos, telaPequena}, so = process.argv.slice(2);
+  const {sujeira, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 20}), partes = {gaiolaCerta, voltar, acaba, escondidos, avisos, telaPequena}, so = process.argv.slice(2);
   await Promise.all(Object.keys(partes).filter(p => !so.length || so.includes(p)).map(p => partes[p](d).catch(e => { falhas++; console.log('FALHA', p, e.message.slice(0, 600)); })));
   chk('console limpo', !sujeira.length, sujeira.slice(0, 4)); await d.fechar(); console.log(falhas ? `${ok} ok, ${falhas} falha(s)` : `caminho: tudo certo · verificações ok: ${ok}`); process.exit(falhas ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

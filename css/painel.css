@@ -141,7 +141,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 @media(max-width:1100px){.live span{display:none}.live{padding:0 15px}.crumb:not(:last-child),.crumbs .sep{display:none}}
 @media(max-width:900px){.btn2 span,.haz span{display:none}.btn2{padding:0 12px}.haz{padding:0 12px}}
 @media(max-width:700px){.live span{display:none}.live{padding:0 15px}.crumb:not(:last-child),.crumbs .sep{display:none}.btn2 span,.haz span{display:none}.bar{gap:8px;padding:12px 12px 26px}.bar .plate{font-size:17px;padding:8px 11px 12px}.btn2{padding:0 12px}.haz{padding:0 12px}.ib{width:44px;height:44px}}
-@media(max-width:380px){.bar .plate.home{display:none}}
+@media(max-width:540px){.bar{gap:5px;padding:12px 8px 26px;justify-content:flex-end}.bar .plate.home,.crumbs{display:none}#bBack{margin-right:auto}.live{padding:0 9px;gap:6px}.btn2,.haz{padding:0 8px}.btn2{gap:5px}.haz{gap:0}}
+@media(max-width:345px){.bar{gap:3px;padding-left:6px;padding-right:6px}.live{padding:0 7px}.btn2,.haz{padding:0 6px}}
 .zoom{position:fixed;z-index:7;left:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
 .zoom button{width:46px;height:46px;border-radius:12px;border:0;background:var(--paper);color:var(--ink);font:800 24px/1 var(--cond);box-shadow:0 4px 14px rgba(5,7,30,.3)}
 /* as vistas do 4D (js/painel/vistas.js) */
