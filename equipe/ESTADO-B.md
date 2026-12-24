@@ -2,6 +2,13 @@
 
 **B-1, B-2 e B-3 prontas e no `main`.** 24/12/2026. Junto com a A-1 da Frente A. O que veio antes está mais abaixo.
 
+> **Em andamento, pedido do dono em 24/12 às 15h17. Para a Frente A não mexer ao mesmo tempo:**
+> 1. **Luz e sombra que piscam nas gaiolas com a câmera andando:** `galpao/js/nucleo.js` (`sombraMacia`, `longeDaCamera`, o relógio dos quadros), `galpao/js/gaiolas.js` (a escolha da peça de cada gaiola), `galpao/js/fluidez.js`, `galpao/js/imagem.js`.
+> 2. **Pequenos engasgos no voo de entrada:** `galpao/js/nucleo.js`, `galpao/cenas/abertura.js`, `galpao/js/camera.js`.
+> 3. **A vista "Por dentro" sai**, do botão, do código e dos testes: `index.html` (só a lista das vistas), `js/painel/vistas.js`, `js/painel/mapa4d.js` (só `vista` e os comentários), `css/painel.css` (`#sair4d`), `galpao/index.html`, `galpao/css/galpao.css`, `galpao/js/app.js`, `camera.js`, `rotulos.js` (só `deFora`), `predio.js` (a parte alta), `testes/telas/vistas.test.js`. Ficam Visão geral, Planta de cima e Passeio.
+>
+> Tudo o mais continua livre para a A-2.
+
 ## Etapa de 24/12/2026
 
 | Entrega | O que ficou |
