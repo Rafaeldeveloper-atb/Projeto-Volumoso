@@ -149,12 +149,20 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 ### A parte de cima · `cenas/topo.js`
 
-- **Área PS:** um gesto próprio, como conferir o que veio na caixa.
-- **Quem abastece a esteira e o recebimento:** o gesto do trabalho de cada um.
+**Pronta,** em volta sem fim, no galpão e no mapa do painel:
 
-**Já existe:** uma volta curta para cada um.
+- **Recebimento:** alguém entra pela passagem, ao lado dos quatro portões vermelhos, puxando um palete cheio. Confere três volumes com o coletor, puxa o palete pelo CAMINHO DO FLOW, deixa na fila ao lado da doca e sai com a transpaleteira vazia para buscar outro.
+- **Área PS:** a pessoa tira um volume da caixa e procura a etiqueta. Quando ela falta, deixa o volume na mesa, busca uma na impressora, cola e devolve o volume para a caixa.
+- **Quem abastece a esteira e quem está nas bancadas:** ficam como estão, por decisão do dono.
 
-**Falta:** o acabamento dos gestos. No recebimento, a pessoa pode entrar pela passagem puxando o palete. Para isso, a transpaleteira precisa virar um objeto solto (`V3.avulsa` com `V3.transpaleteira`).
+**Como mexer**
+- A transpaleteira segue quem a puxa como um reboque: o eixo vai atrás da alça, e os garfos vão atrás do eixo. O corpo e o cabo dela vêm de `V3.transpaleteira`, em `js/areas-topo.js`.
+- O lugar do palete que espera é `FILA`. Mudou? Os pontos do caminho mudam junto: ele tem de parar reto, na linha dos outros.
+- Só dois paletes andam. Os outros, encostados na parede, são fixos.
+- **Os volumes da fila só vão embora quando ninguém está olhando de perto.** Com a câmera perto, o palete fica ali e a pessoa continua conferindo.
+- Com o recebimento parado (parte 3), quem recebe termina o que está fazendo e espera.
+- O volume, a etiqueta e a boca da impressora da Área PS vêm de `V3.naPS`, em `js/areas-topo.js`.
+- `node telas/entorno.test.js palete etiqueta`, na pasta `testes`, mede as folgas, as mãos, os trancos e a parada em qualquer momento.
 
 ## 8. Chegada de veículos · `cenas/veiculos.js`
 

@@ -1,6 +1,6 @@
 // Roda todos os testes e mostra a saída de cada um. Termina com erro se algum falhar.
 // Os testes não dependem um do outro: os rápidos rodam juntos; depois os de tela, dois por vez (um por vez em máquina de poucos
-// núcleos, senão o relógio deles acusa demora); por último, sozinhos, os do 3D (uns 5 minutos).
+// núcleos, senão o relógio deles acusa demora); por último, sozinhos, os do 3D (uns 15 minutos).
 // Na pasta testes: npm install (uma vez), npx playwright install chromium (uma vez) e depois npm test.
 'use strict';
 const {spawn} = require('child_process');

@@ -146,9 +146,9 @@ Para rodar, na pasta `testes`:
 
 1. `npm install` (uma vez).
 2. `npx playwright install chromium` (uma vez).
-3. `npm test` roda todos, vários ao mesmo tempo (uns 3 minutos).
+3. `npm test` roda todos (uns 20 minutos: os do 3D vão um por vez, no fim).
 
-Para rodar um teste só, use `node motor.test.js`, `node telas/fluxo.test.js` e assim por diante. O `telas/telas.test.js` tem quatro partes: `node telas/telas.test.js expedicao` roda só uma (`dia`, `expedicao`, `aparelhos` ou `teste`).
+Para rodar um teste só, use `node motor.test.js`, `node telas/fluxo.test.js` e assim por diante. O `telas/telas.test.js` tem quatro partes: `node telas/telas.test.js expedicao` roda só uma (`dia`, `expedicao`, `aparelhos` ou `teste`). Os testes do 3D que têm partes dizem quais são no começo do arquivo.
 
 | Teste | O que confere |
 |---|---|
@@ -165,6 +165,9 @@ Para rodar um teste só, use `node motor.test.js`, `node telas/fluxo.test.js` e 
 | `telas/ficha.test.js` | A ficha da direita: a placa, os quadradinhos (tem gaiola, já expedida, livre) e a sombra; o quadradinho que acende no bip; o ⋯; e tudo cabendo em cinco tamanhos de tela. |
 | `telas/caminho.test.js` | O caminho dentro do painel: tocar numa gaiola abre a certa (na rua ou na sombra), o Voltar devolve ao lugar de antes, e o lugar que deixa de existir (última gaiola saiu, stage desfeito) leva o mapa junto; o que está escondido não recebe toque nem teclado; e a tela estreita. |
 | `telas/vistas.test.js` | As vistas do mapa 4D: o botão, a planta de cima, o "por dentro" e o passeio; as barras que somem e voltam; a câmera de volta ao ponto exato; o bip que não acorda o modo standby; e o primeiro movimento (mouse, roda ou dedo), que só acorda. |
+| `telas/diretor.test.js` | Quando um bip vira animação no mapa 4D: só na rua que está aberta, na hora do bip, uma pessoa só; o sorteio nas outras ruas; muita coisa junta; desfazer e novo dia no meio. |
+| `telas/entorno.test.js` | O que acontece em volta das ruas, sem bip nenhum: veículos, goleiro, reprocesso, áreas, o recebimento e a Área PS. Mede, com as peças de verdade, que ninguém atravessa nada, que nada some de perto e que tudo volta ao lugar quando é interrompido. |
+| `ritmo.test.js` | O ritmo do 4D: quantas imagens por segundo em cada situação, quando a imagem fica mais simples e quando a planta de reserva entra. |
 | `telas/abertura.test.js` | O voo que abre o mapa 4D: até 8 segundos, sem tranco, sem atravessar nada, terminando na visão geral; as barras que esperam; um bip no meio; pular com um toque, uma tecla ou a roda; e quando não há voo. |
 | `telas/painel4d.test.js` | O painel inteiro com o mapa 4D: cada botão, linha de lista, busca e endereço leva o galpão para o lugar certo, com tudo cabendo na parte livre da tela; stagear, dar saída e desfazer pelo painel; o novo dia; e quatro tamanhos de tela, com a ficha aberta e fechada. |
 | `telas/turno.test.js` | Um turno inteiro em poucos minutos: milhares de bips com todas as telas abrindo e fechando, a planilha fora do ar, a aba escondida por horas, a placa de vídeo que solta, o galpão que cai e volta, o modo standby por meia hora. No fim, cada gaiola no lugar dela e a mesma memória do começo. |

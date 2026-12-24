@@ -221,7 +221,7 @@ A animação começa em até 1 segundo depois que o painel recebe o bip. Como o 
 ## 8. Testes
 
 - Uma vez: `npm install` na pasta `testes`.
-- Antes de integrar: `npm test` na pasta `testes`, com tudo certo. Os testes do 3D rodam sozinhos, no fim.
+- Antes de integrar: `npm test` na pasta `testes`, com tudo certo. Os testes do 3D rodam sozinhos, no fim. Com pressa: os que têm partes (a lista está no começo do arquivo) podem rodar uma parte em cada janela, até quatro ao mesmo tempo.
 - Zero erro e zero aviso no console.
 - Se um teste falhar, conserta-se a causa. Nunca se pula, apaga ou afrouxa um teste.
 
@@ -270,10 +270,11 @@ No começo da sessão, cada uma revisa a última entrega da outra no que toca os
 | Os veículos (A8): caminhão, carro e furgão, um por vez | A | `galpao/` e o painel com `?mapa=4d` |
 | O goleiro com o PS, o reprocesso até a bancada do Flow, a Área BIG, Tintas e os líderes (A9) | A | `galpao/` e o painel com `?mapa=4d` |
 | O recebimento para (B7), entre o stage e a saída de exemplo | A | `galpao/`: Simular stage, esperar terminar e Fechar |
+| A parte de cima (B8): o palete que entra pela passagem do Recebimento e a etiqueta da Área PS | A | `galpao/` e o painel com `?mapa=4d` |
 
 ## 12. Pendências de integração
 
-- **A parte de cima (B8):** esboço, com `pronta: false`. A Frente A faz o que couber na sessão dela e registra no seu `ESTADO`.
+- **`galpao/cenas/bancada.js`** é só um esboço (`pronta: false`): o dono aprovou a bancada como está. As duas frentes decidem juntas se ele sai.
 - **`galpao/cenas/passeio.js`**, o vídeo comprido, ficou sem uso depois da volta de 25 segundos. As duas frentes decidem juntas se ele sai.
 - **O padrão do painel** continua `2d` até o dono aprovar o 4D (`MAPA_PADRAO`, em `js/painel/mapa4d.js`).
 

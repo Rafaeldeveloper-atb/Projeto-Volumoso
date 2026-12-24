@@ -4,7 +4,7 @@
 // bancadas ficam como estão, por decisão do dono.
 'use strict';
 V3.modulo('cenas-topo', V3 => {
-  const {px, pz, mtx, ZERO} = V3, PI = Math.PI, entre = (a, b, k) => a + (b - a) * k, suave = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+  const {pz, mtx, ZERO} = V3, PI = Math.PI, entre = (a, b, k) => a + (b - a) * k, suave = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
   // ===================== a transpaleteira e as cargas: peças soltas, que se apagam do lado de fora da parede =====================
   // Ela segue quem a puxa como um reboque: o eixo (x, z) vai atrás da alça, e as rodas dos garfos (gx, gz) vão atrás do eixo.
