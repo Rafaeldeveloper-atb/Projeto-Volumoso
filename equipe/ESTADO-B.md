@@ -1,6 +1,56 @@
 # Estado da Frente B
 
-**Sessão 1, fluidez e consertos prontos.** 23/12/2026, à noite. Tudo está no `main` e no `frente-b`, em cima do `8c7a5d6`, que já tinha a A1 e a A2.
+**B-1, B-2 e B-3 prontas e no `main`.** 24/12/2026. Junto com a A-1 da Frente A. O que veio antes está mais abaixo.
+
+## Etapa de 24/12/2026
+
+| Entrega | O que ficou |
+|---|---|
+| **B-1 · O botão do aviso** | Com Ver tudo, Expedição, Vagas, Conectar, Stagear, Chegou, o alerta ou o aviso de área em obra abertos, o "Ver" e o "Expedição" do aviso fecham a janela de cima antes de agir. Vale na planta e no 4D |
+| **B-1 · A barra de cima no celular** | Todos os botões dentro da tela, de 320 px para cima, com o Voltar e com três dígitos na Expedição |
+| **B-2 · Prever** | Tudo o que existe no galpão sobe para a placa de vídeo atrás da tela de carregamento, até o que só aparece no meio de uma cena. Na abertura e no passeio, nenhuma peça, pintura ou programa novo |
+| **B-2 · Prevenir** | Na primeira volta, cada meio segundo do passeio aprende quanto a placa aguenta. Nas outras, a nitidez já chega ajustada ao pedaço pesado e volta a ser inteira logo depois. Fica lembrado no aparelho |
+| **B-2 · Sair no meio** | O mouse mexe em 20 instantes sorteados da volta: o standby para no mesmo quadro, nada falta em nenhum quadro, a câmera volta ao ponto exato e o console fica limpo |
+| **B-2 · O que estava fora da tela** | Os volumes da esteira: só vão para a placa os que a câmera vê. As outras peças que se repetem já seguiam essa regra, e as gaiolas entraram nela com a A-1 |
+| **B-3 · Limpeza** | `cenas/passeio.js` e `cenas/bancada.js` saíram: nenhum dos dois entrava no ar. A menção antiga ao `acende` da réplica saiu dos documentos |
+
+**O passeio, medido com `testes/telas/peso.js`, em 1920 x 1080:**
+
+| | Antes | Agora |
+|---|---|---|
+| Triângulos por quadro | 1.484 mil | 451 mil |
+| Fora da tela | 72% | 14% |
+| Pico | 2.166 mil | 858 mil |
+| Coisas novas subindo no meio da volta | cem, 1,8 MB | nenhuma |
+| Conta do computador em cada quadro | 1,8 ms | 1,1 ms |
+
+**Os arquivos:**
+
+| Arquivo | O que mudou |
+|---|---|
+| `js/painel/aovivo.js`, `js/painel/acoes.js` | `fecharJanelas()`, usada pelos botões do aviso e pelo novo dia |
+| `css/painel.css` | A linha da barra de cima no celular |
+| `galpao/js/fluidez.js` | `V3.fluidez.subir()` e `V3.prever(f)`: o que sobe antes. `V3.fluidez.passeio(t, dura)`: a nitidez de cada pedaço da volta |
+| `galpao/js/nucleo.js` (emprestado da Frente A nesta etapa) | A preparação da partida chama a `subir()`: era a mesma ideia escrita duas vezes, e ficou uma só. Ela leva também a sombra e o que a tela acrescenta no fim |
+| `galpao/js/app.js` | O passeio diz em que segundo está |
+| `galpao/js/esteira.js` | `V3.aoDesenhar`: só os volumes à vista, um atrás do outro na lista |
+| `galpao/js/pessoas.js` | A prancheta, o coletor e o resto que vai na mão são montados na partida |
+| `galpao/index.html`, `testes/telas/galpao.test.js`, `equipe/PLANO-B.md`, `galpao/LEIA-ME.md` | Sem as duas cenas que saíram; o guia do passeio |
+
+**Os arquivos emprestados voltam para a Frente A:** `galpao/js/nucleo.js`, `js/painel/aovivo.js`, `js/painel/acoes.js` e a linha da barra de cima em `css/painel.css`. Esta frente não mexe mais neles.
+
+**Testes novos:** `telas/caminho.test.js`, partes `avisos` (oito janelas) e `telaPequena` (15 larguras em 4 vistas); `telas/galpao.test.js`, parte `sair`; `ritmo.test.js`, o passeio com e sem o relógio da placa, em placa folgada, pesada e pesada demais. **A conferência inteira: 26 testes, todos certos.**
+
+**A última olhada, com `?mapa=4d`, já com a A-1:** trinta telas em 1366 x 768 e em 390 x 844, com dados: início, lado, rua, rota, sombra, XPT, as janelas, as rotas no mapa, a busca, as quatro vistas, o bip e a saída na rua aberta. Um reparo só, pequeno: o item 3 de "Achei no trabalho do A".
+
+**Falta:**
+
+1. Conferir a A-2 quando ela entrar no `main`.
+2. Ver a fluidez numa placa de vídeo de verdade. O dono abre o medidor (Shift + M) no computador da operação, deixa o standby dar duas voltas e manda a foto.
+
+## O que já estava pronto
+
+A sessão 1, a fluidez e os consertos de 23/12/2026.
 
 **Para levar tudo isto ao painel principal, leia `equipe/LEVAR-PARA-O-PAINEL.md`.**
 
@@ -98,14 +148,14 @@ Já está escrito em `equipe/PLANO-B.md` (seção 3). Os itens 1 a 5 também est
 | Módulo | Situação |
 |---|---|
 | B1 · Gestos e corpo | Pronto. Mais rápido e mais solto |
-| B2 · Diretor | Sessão 2 |
-| B3 · Câmera e vistas | As vistas do contrato estão prontas e cabem na parte livre da tela. Falta conferir dentro do painel, na sessão 2 |
-| B4 · Abertura | Sessão 2 |
-| B5 · Stage | Cena de demonstração no ar, nas 14 ruas. Com o bip de verdade, na sessão 2 |
-| B6 · Saída | Caminho de qualquer gaiola e cena de demonstração no ar, nas 14 ruas. Com o bip de verdade, na sessão 2 |
-| B7 · Passeio e recebimento para | Sessão 3 |
-| B8 · A parte de cima | Sessão 3 |
-| B9 · Testes e guia do galpão | Sessão 3 |
+| B2 · Diretor | Pronto, feito pela Frente A |
+| B3 · Câmera e vistas | Prontas e conferidas dentro do painel |
+| B4 · Abertura | Pronta, feita pela Frente A. Cinco segundos |
+| B5 · Stage | Pronto, com o bip de verdade no painel e a demonstração na página do galpão, nas 14 ruas |
+| B6 · Saída | Pronta, com o bip de verdade no painel e a demonstração na página do galpão, nas 14 ruas |
+| B7 · Passeio e recebimento para | Prontos. O recebimento, feito pela Frente A |
+| B8 · A parte de cima | Pronta, feita pela Frente A |
+| B9 · Testes e guia do galpão | Prontos |
 | Fluidez e consertos · pedidos pelo dono | Prontos, no `main` e no `frente-b` |
 
 ## O que esta frente criou ou mudou: leia por aqui
@@ -138,19 +188,22 @@ O dono pediu fluidez e consertos na hora, com a outra sessão fechada: `nucleo.j
 
 ## Preciso do A
 
-1. **Registrar no `PROTOCOLO.md`**, na seção 2, as decisões 14 a 17 de cima.
-2. **Painel da direita (A5):** o item 8 de cima. O modelo aprovado pelo dono já aparece nas cenas de demonstração, ao lado do galpão. É a própria ficha de `js/painel/lateral.js`, sem o resto da página. O quadradinho que mudou dá um pulo e acende em amarelo: hoje quem faz isso é a própria ficha (`js/painel/lateral.js`). Se a ficha ficar mais alta, avise: o quadro das cenas tem 440 por 440, e o teste do galpão acusa.
-3. **Área BIG e Tintas e Pneus (A9):** o item 5 de cima.
-4. **A ponte e as gaiolas de verdade no `main`** (os dois commits do `frente-a`): a sessão 2 desta frente depende delas.
+1. **`equipe/PROTOCOLO.md`:** `cenas/passeio.js` e `cenas/bancada.js` saíram. Tirar os dois nomes da lista da Frente B, na seção 4, e as duas linhas do fim que perguntam por eles. Em `ESTADO-A.md`, a mesma pergunta.
+2. **`ONDE-MEXER.md`:** na linha do peso do mapa, o que sobe antes de o mapa aparecer é `V3.fluidez.subir()`, em `galpao/js/fluidez.js` (`preparar()` só a chama). Na do `ritmo.test.js`, entrou o passeio: a volta que aprende e as outras, que já chegam ajustadas. Na do `telas/galpao.test.js`, a parte `sair`.
+3. **`testes/telas/peso.js`:** contar também `texStorage2D`. É por ela que o three.js reserva o lugar de cada pintura nova: sem isso, uma pintura que estreasse no meio do voo só apareceria pela metade na régua. A parte `sair` do meu teste já conta.
+
+O que esta lista pedia antes já está pronto.
 
 ## Achei no trabalho do A
 
+**Revisão da A-1 (24/12/2026): certa.** Li o código, rodei a conferência inteira e comparei o quadro da tela com o mesmo instante desenhado sem deixar nada de fora, em 80 quadros da volta e da saída: nenhuma gaiola faltando. Uma coisa só: `preparar()` e a `subir()` faziam o mesmo por caminhos diferentes. Juntei as duas, com o triângulo de verdade da `preparar()` e a sombra e os objetos de mão da `subir()`.
+
 1. **O teste da câmera do celular falha às vezes** em máquina de dois núcleos: `telas.test.js` (parte `aparelhos`) e `imprevistos.test.js` (parte `camera`). O sistema está certo. O vídeo da câmera falsa roda em volta e mostra a mesma gaiola de novo antes de o teste ler o resultado, e o aviso "Essa gaiola já está com VT1" cobre a tela. Não mexi: os arquivos são do A.
-2. **XPT:** nas duas fileiras de baixo, as gaiolas entram 3 cm uma na outra (`galpao/js/gaiolas.js`).
-3. **Aviso amarelo do painel:** ainda diz "a caminho da vaga". Conferir com a R7.
+2. **Aviso amarelo do painel:** ainda diz "a caminho da vaga". Conferir com a R7.
+3. **No celular, com a ficha aberta,** o aviso amarelo de três linhas cobre por alguns segundos metade do botão das vistas, o quarto da coluna do zoom (`css/painel.css`). No computador, não.
 
 ## Testes
 
-- `ritmo.test.js` (novo): 25 verificações, menos de 1 segundo. O ritmo e os níveis em telas de 30 a 144 vezes por segundo.
-- `telas/galpao.test.js`: 77 verificações, cerca de 3 minutos. Entraram o corpo inteiro nas duas cenas, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
+- `ritmo.test.js`: 45 verificações, 1 segundo. O ritmo e os níveis em telas de 30 a 144 vezes por segundo, e o passeio.
+- `telas/galpao.test.js`: 83 verificações, em nove partes que podem rodar ao mesmo tempo. A parte `sair` leva um minuto. Já estavam o corpo inteiro nas duas cenas, a saída de cada tipo de lugar com o mapa cheio, as duas cenas e a ficha nas 14 ruas e cada vista em quatro telas, com e sem o painel cobrindo.
 - Fora do teste, uma vez: 616 saídas, uma de cada lugar, e turmas de 40 gaiolas saindo juntas, com alguém bipando em cada rua. Nenhuma encostou em nada.
