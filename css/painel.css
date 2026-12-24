@@ -187,6 +187,15 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 .cnt{text-align:right;line-height:1}
 .cnt b{display:block;font:800 28px/1 var(--cond)}
 .cnt small{font-size:13px;color:var(--mute);font-weight:600}
+/* as letras que estão na rua, numa célula dividida em seis linhas: cada letra ocupa as que lhe cabem (--l). Só na ficha do computador */
+.lts{display:none}
+@media(min-width:900px){
+  .rr{grid-template-columns:auto minmax(0,1fr) 62px minmax(46px,auto)}
+  .lts{display:grid;align-self:stretch;grid-template-rows:repeat(6,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1.5px;border-radius:7px;overflow:hidden}
+  .lts b{grid-row:span var(--l);display:grid;place-items:center;min-width:0;overflow:hidden;background:var(--paper);font:800 var(--f)/1 var(--cond);white-space:nowrap;transition:background .15s}
+  .lts b.f{background:#FF8A1F;color:var(--blk)}
+  .rr:hover .lts b:not(.f){background:var(--soft)}
+}
 .mini{display:flex;gap:6px;align-items:center}
 .og{display:grid;grid-template-columns:repeat(9,9px);grid-auto-rows:9px;gap:2px}
 .og i,.sgm i{border-radius:2px;background:var(--line)}

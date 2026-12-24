@@ -1,5 +1,6 @@
 // A ficha da direita: a placa da rua, um quadradinho por lugar e a sombra, mais nada. O que está lá, o que já foi expedido e o que é lugar livre;
 // o quadradinho que acende na hora do bip; o ⋯ com o resto; e tudo cabendo, em todos os tamanhos de tela.
+// e, na lista das ruas, as letras que estão em cada uma.
 //   node telas/ficha.test.js
 'use strict';
 const {montar, criarVigia, esperar, txt, qrDe, EXPED, QRG} = require('./comum'), DIA = require('./dia-exemplo');
@@ -55,6 +56,30 @@ async function aoVivo() {
   chk('console limpo', !sujeira.length, sujeira.slice(0, 4)); await d.fechar();
 }
 
+/** A lista das ruas de um lado: ao lado dos quadradinhos, as letras que estão em cada rua, numa célula dividida. */
+async function letras() {
+  const {sujeira, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 40}); let n = 1; const poe = (r, ...l) => l.forEach(x => d.noStage(n++, x, qrDe('rua', 'A', r)));
+  poe(2, 'VS4', 'VS3', 'VS4', 'VS4'); poe(3, 'VX1', 'VF2', 'VX2', 'VF1', 'VF1', 'VF1'); poe(4, 'VC1', 'VQ2', 'L3', 'H1'); poe(6, 'VA1', 'VB1', 'VD1', 'VE1', 'VG1', 'VH1', 'VJ1', 'VK1'); poe(7, 'VM1', 'VN1', 'VP1');
+  /** De cada rua: as letras, na ordem; em que pedaço da célula cada uma está ([coluna, linha, altura em sextos]); e o que não cabe. */
+  const ler = pg => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.panel .rr[data-r]')].map(rr => {
+    const caixa = e => e.getBoundingClientRect(), lts = rr.querySelector('.lts'), c = caixa(lts), l = [...lts.querySelectorAll('b')], perto = [rr.querySelector('.mini'), rr.querySelector('.cnt')].map(caixa);
+    return [rr.dataset.r, {letras: l.map(e => e.textContent), fora: l.filter(e => e.classList.contains('f')).map(e => e.textContent), onde: l.map(e => { const q = caixa(e); return [Math.round((q.left - c.left) / c.width * 2), Math.round((q.top - c.top) / c.height * 6), Math.round(q.height / c.height * 6)]; }), dito: rr.getAttribute('aria-label'),
+      ruim: l.filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2).map(e => e.textContent + ' cortada').concat(c.width && (perto[0].right > c.left + 0.5 || perto[1].left < c.right - 0.5) ? ['encosta no vizinho'] : [], rr.scrollWidth > rr.clientWidth ? ['passa da linha'] : []), larg: Math.round(c.width)}];
+  })));
+  for (const [w, h] of [[1920, 1080], [1366, 768], [900, 700]]) {
+    const pg = await d.abrir('letras ' + w, 'computador', 'about:blank', {viewport: {width: w, height: h}, reducedMotion: 'reduce'}); await pg.goto(d.PAINEL + '&rapido'); await esperar(pg, () => S.cages.length > 20); await pg.evaluate(() => go({v: 'side', side: 'A'})); const q = await ler(pg), nome = `letras, ${w}×${h} · `;
+    chk(nome + 'rua vazia: nada', !q[1].letras.length && q[1].dito === 'Rua 1', q[1]); chk(nome + 'uma letra ocupa a célula toda', igual(q[2].letras, ['VS']) && igual(q[2].onde, [[0, 0, 6]]), q[2]); chk(nome + 'duas: uma em cima da outra', igual(q[3].letras, ['VF', 'VX']) && igual(q[3].onde, [[0, 0, 3], [0, 3, 3]]) && q[3].dito === 'Rua 3: VF, VX', q[3]);
+    chk(nome + 'três: uma por linha', igual(q[7].letras, ['VM', 'VN', 'VP']) && igual(q[7].onde, [[0, 0, 2], [0, 2, 2], [0, 4, 2]]), q[7]); chk(nome + 'quatro: três à esquerda e a outra, na altura toda, à direita', igual(q[4].letras, ['H', 'L', 'VC', 'VQ']) && igual(q[4].onde, [[0, 0, 2], [0, 2, 2], [0, 4, 2], [1, 0, 6]]), q[4]);
+    chk(nome + 'mais de seis: cinco e quantas faltam', igual(q[6].letras, ['VA', 'VB', 'VD', 'VE', 'VG', '+3']) && /VK$/.test(q[6].dito), q[6]); chk(nome + 'nenhuma cortada, nem em cima do vizinho', Object.values(q).every(r => !r.ruim.length), Object.values(q).map(r => r.ruim));
+    if (w === 1366) {
+      const foi = (r, l) => esperar(pg, ([r, l]) => [...document.querySelectorAll(`.panel .rr[data-r="${r}"] .lts b`)].map(e => e.textContent).join() === l, [r, l], 6000); poe(2, 'VT1'); chk(nome + 'um bip de letra nova entra na hora', await foi(2, 'VS,VT'), await ler(pg)); d.outro('saida', {gaiola: QRG(n - 1), expedicao: EXPED}); chk(nome + 'saiu a última dela: a letra some', await foi(2, 'VS'), await ler(pg));
+      poe(5, 'VQ7', 'VT7'); await foi(5, 'VT,VQ'); const c = await ler(pg); chk(nome + 'a que só está ali por gaiola fora do lugar vem por último, em laranja, como no mapa', igual(c[5].fora, ['VQ']) && igual(await pg.evaluate(() => letrasDa('A', 5, foraDoLugar()).filter(x => x[1]).map(x => x[0])), ['VQ']), c[5]);
+    }
+    await pg.context().close();
+  }
+  const cel = await d.abrir('letras celular', 'computador', d.PAINEL + '&rapido', {viewport: {width: 412, height: 860}}); await esperar(cel, () => S.cages.length > 20); await cel.evaluate(() => go({v: 'side', side: 'A'})); chk('no celular a lista continua como era', Object.values(await ler(cel)).every(r => r.larg === 0), null); chk('letras: console limpo', !sujeira.length, sujeira.slice(0, 4)); await d.fechar();
+}
+
 /** Todas as ruas e o XPT cheios, com saídas e rotas compridas, em cinco tamanhos de tela. */
 async function cabeTudo() {
   const {sujeira, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 20}), dia = DIA.cheio(); dia.cages.forEach((c, i) => { if (i % 4 === 1) DIA.sair(dia, c); }); DIA.stagear(dia, 'B', 5, 's', 5, ['VW1', 'VW2']); DIA.stagear(dia, 'B', 5, 's', 6, ['VW10', 'VW11']);
@@ -76,4 +101,4 @@ async function cabeTudo() {
   }
   chk('console limpo nos cinco tamanhos', !sujeira.length, sujeira.slice(0, 4)); await d.fechar();
 }
-(async () => { await Promise.all([aoVivo(), cabeTudo()]); console.log(`${ok} ok, ${falhas} falha(s)`); process.exit(falhas ? 1 : 0); })().catch(e => { console.error(e); process.exit(1); });
+(async () => { await Promise.all([aoVivo(), cabeTudo()]); await letras(); console.log(`${ok} ok, ${falhas} falha(s)`); process.exit(falhas ? 1 : 0); })().catch(e => { console.error(e); process.exit(1); });

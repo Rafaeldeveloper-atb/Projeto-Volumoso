@@ -72,6 +72,12 @@ function tileHTML(cs, i, lugar, I, RMp, foi, extra = '') {
   const R = RMp.get(c.r[0]), mx = c.r.length > 1, sub = cs.length > 1 ? `<small>×${cs.length}</small>` : !mx && R.N > 1 ? `<small>${nOf(R, c)}/${R.N}</small>` : mx ? '<small>mista</small>' : '';
   return `<button type="button" class="tl${FORA.has(c.id) ? ' fora' : ''}${sz}${extra}" ${qual} data-s="${esc(cs.map(lbl).join())}" ${onde};--c:${I.color[c.r[0]]}" aria-label="${esc(L)}"><b>${esc(L)}</b>${sub}</button>`;
 }
+/** As letras que estão na rua, ao lado dos quadradinhos dela, como uma célula de planilha: uma só ocupa a célula toda; até três, uma por linha; daí em
+ *  diante, três à esquerda e o resto à direita (passou de seis: "+N"). Em laranja, a que só está ali por gaiola fora do lugar, como no mapa. */
+function letrasHTML(letras) {
+  const l = letras.length > 6 ? [...letras.slice(0, 5), ['+' + (letras.length - 5), letras.slice(5).some(x => x[1])]] : letras, dois = l.length > 3;
+  return `<span class="lts">${l.map(([x, fora], i) => { const n = !dois ? l.length : i < 3 ? 3 : l.length - 3; return `<b${fora ? ' class="f"' : ''} style="--l:${6 / n};--f:${Math.round(Math.min([0, dois ? 20 : 27, dois ? 17 : 21, 15][n], (dois ? 54 : 114) / x.length))}px">${esc(x)}</b>`; }).join('')}</span>`;
+}
 /** O ⋯ do canto da ficha: o que não é a rua em si. */
 const maisHTML = (r, dg) => { const on = maisDe === st.side + r; return `<button type="button" class="mais" data-mais aria-haspopup="true" aria-expanded="${on}" aria-label="Mais opções da rua ${r}"><i></i><i></i><i></i></button>
   <div class="mm"${on ? '' : ' hidden'}><button type="button" class="add" data-stage="r">${PLUS}Stagear nesta rua</button>${chaveDeUso(st.side, r)}${dg ? `<div class="dg"><h4>Diagnóstico da rua</h4>${dg}</div>` : ''}</div>`; };
@@ -82,10 +88,10 @@ function renderPanel() {
   const RMp = routes(); FORA = foraDoLugar();
   if (st.v === 'side') {
     const t = sideStats(st.side); let li = '';
-    for (let r = 1; r <= 7; r++) { const I = ruaInfo(st.side, r);
-      li += `<li><button type="button" class="rr${ruaParada(st.side, r) ? ' pf' : ''}" data-r="${r}" style="--d:${50 + r * 25}ms" aria-label="Rua ${r}"><span class="rn">${r}</span>${miniHTML(I, st.side)}<span class="cnt"><b>${I.all.length}</b><small>${I.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`; }
+    for (let r = 1; r <= 7; r++) { const I = ruaInfo(st.side, r), letras = letrasDa(st.side, r, FORA);
+      li += `<li><button type="button" class="rr${ruaParada(st.side, r) ? ' pf' : ''}" data-r="${r}" style="--d:${50 + r * 25}ms" aria-label="Rua ${r}${letras.length ? ': ' + letras.map(x => esc(x[0])).join(', ') : ''}"><span class="rn">${r}</span>${miniHTML(I, st.side)}${letrasHTML(letras)}<span class="cnt"><b>${I.all.length}</b><small>${I.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`; }
     const X = xptInfo(st.side);
-    li += `<li><button type="button" class="rr" data-x="1" style="--d:${50 + 8 * 25}ms" aria-label="XPT do ${SIDE[st.side]}"><span class="rn x">XPT</span>${miniX(X, st.side)}<span class="cnt"><b>${X.all.length}</b><small>${X.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`;
+    li += `<li><button type="button" class="rr" data-x="1" style="--d:${50 + 8 * 25}ms" aria-label="XPT do ${SIDE[st.side]}"><span class="rn x">XPT</span>${miniX(X, st.side)}<span class="lts"></span><span class="cnt"><b>${X.all.length}</b><small>${X.all.length === 1 ? 'gaiola' : 'gaiolas'}</small></span></button></li>`;
     setPanel(`<div class="stg"><div class="ltop"><span class="plate" style="font-size:30px">${SIDE[st.side]}</span><button type="button" class="vrot" data-rotas>${OLHO}<span>Ver rotas no mapa</span></button></div>
       <div class="kp"><div><b data-n="${t.arm}">0</b><span>${t.arm === 1 ? 'gaiola' : 'gaiolas'}</span></div><div><b data-n="${t.som}">0</b><span>na sombra</span></div><div><b data-n="${t.free}">0</b><span>vagas livres</span></div></div></div>
       <ol class="rl">${li}</ol>`);
