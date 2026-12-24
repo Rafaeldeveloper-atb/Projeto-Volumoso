@@ -53,7 +53,7 @@ const pedido = () => innerWidth * innerHeight * Math.pow(Math.min(devicePixelRat
 // ===================== a sombra guardada =====================
 // Duas camadas: 1 = o que está parado, desenhado uma vez e guardado; 2 = quem anda. A cada passo de quem anda, os pedaços do mapa de sombras
 // por onde ele passou voltam a ser os guardados, e ele é desenhado por cima. Quem anda diz onde está: V3.vivo(marca => marca(x, y, z, raio)).
-const GRADE = 32, vivos = [], usados = new Uint8Array(GRADE * GRADE), luz = new THREE.Vector3(); let fixaSuja = true, vivaSuja = true, fezFixa = -1e9, fezViva = -1e9, limpou = 0, refazer = true, guarda = null;
+const GRADE = 32, vivos = [], usados = new Uint8Array(GRADE * GRADE), luz = new THREE.Vector3(); let fixaSuja = true, vivaSuja = true, fezFixa = -1e9, fezViva = -1e9, limpou = 0, fatia = 0, refazer = true, guarda = null;
 V3.sombra = () => { fixaSuja = vivaSuja = true; };                               // algo parado, que faz sombra, mudou de lugar
 V3.sombraViva = () => { vivaSuja = true; };                                      // só quem está em V3.vivo ou V3.viva andou
 V3.vivo = f => { vivos.push(f); };
@@ -108,8 +108,10 @@ F.sombra = (ren, silhuetas) => {
       if (refazer || !guarda) {
         for (const r of V3.regioes) r.o.geometry.setDrawRange(0, Infinity);      // a sombra guardada tem tudo, até o que de longe não se desenha
         cam.layers.mask = 1; desenha(); guarda = guarda || new THREE.WebGLRenderTarget(T, T, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false}); copiar(s.map, guarda, tudo); refazer = false; inteiro = true; F.refez.fixa++; comparar(ren); const e = volta.copy(s.matrix).invert().elements; daSombra.sombraAltura.value.set(e[1], e[5], e[9], e[13]);      // a altura no galpão de um ponto do mapa de sombras
-      } else if (performance.now() - limpou > 9000) { limpou = performance.now(); inteiro = true; copiar(guarda, s.map, tudo); }      // de tempos em tempos, tudo de novo: nenhum risco de sombra esquecida
-      else { const l = deUsados(usados); if (l.length) copiar(guarda, s.map, l); }
+      } else {
+        if (performance.now() - limpou > 280) { limpou = performance.now(); fatia = (fatia + 1) % GRADE; usados.fill(1, fatia * GRADE, (fatia + 1) * GRADE); }      // a cada pouco, uma fatia inteira de novo: nenhum risco de sombra esquecida, e nenhum quadro com o mapa todo para refazer
+        const l = deUsados(usados); if (l.length) copiar(guarda, s.map, l);
+      }
       mudaram.set(usados); usados.fill(0); for (const f of vivos) f((x, y, z, r) => marcar(s, x, y, z, r)); for (let i = 0; i < usados.length; i++) mudaram[i] |= usados[i];
       ren.clear = nada; cam.layers.mask = 2; desenha(); F.refez.viva++; const l = inteiro ? tudo : deUsados(mudaram); if (l.length) resumirDe(s.map, l);
     } } finally { ren.clear = limpar; cam.layers.mask = camadas; V3.regioes.forEach((r, i) => r.o.geometry.setDrawRange(0, faixas[i])); for (const o of silhuetas) o.visible = false; }      // aconteça o que acontecer, a câmera volta a ver tudo
@@ -151,10 +153,10 @@ const medir = {
   abre() { if (!relogio || aberta || indo.length > 3 || (F.quadro % 3 && ms < 50)) return; aberta = livres.pop() || gl.createQuery(); aberta.pedaco = pedaco; aberta.nitidez = F.nitidez; gl.beginQuery(relogio.TIME_ELAPSED_EXT, aberta); },
   fecha() { if (!aberta) return; gl.endQuery(relogio.TIME_ELAPSED_EXT); indo.push(aberta); aberta = null; },
   colhe() {
-    if (!indo.length) return; const torto = gl.getParameter(relogio.GPU_DISJOINT_EXT); while (indo.length && gl.getQueryParameter(indo[0], gl.QUERY_RESULT_AVAILABLE)) { const x = indo.shift(), v = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; livres.push(x); if (torto || v <= 0.05 || v >= 4000) continue; F.gpu = F.gpu ? F.gpu + (v - F.gpu) * 0.25 : v; if (x.pedaco >= 0 && pedaco >= 0) pesou(x.pedaco, v / (FIXO + (1 - FIXO) * x.nitidez * x.nitidez)); }
+    if (!indo.length) return; const torto = gl.getParameter(relogio.GPU_DISJOINT_EXT); while (indo.length && gl.getQueryParameter(indo[0], gl.QUERY_RESULT_AVAILABLE)) { const x = indo.shift(), v = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; livres.push(x); if (torto || v <= 0.05 || v >= 4000) continue; if (afinando) afinando.push(v / (FIXO + (1 - FIXO) * x.nitidez * x.nitidez)); F.gpu = F.gpu ? F.gpu + (v - F.gpu) * 0.25 : v; if (x.pedaco >= 0 && pedaco >= 0) pesou(x.pedaco, v / (FIXO + (1 - FIXO) * x.nitidez * x.nitidez)); }
   },
 };
-const mudarNivel = F.mudar = n => { n = Math.max(0, Math.min(3, n)); if (n === F.nivel) return; F.nivel = n; F.gpu = 0; apertado = folgado = bons = 0; aplicar(); };
+const umPonto = new Uint8Array(4), mudarNivel = F.mudar = n => { n = Math.max(0, Math.min(3, n)); if (n === F.nivel) return; F.nivel = n; F.gpu = 0; apertado = folgado = bons = 0; aplicar(); };
 function aplicar() {
   const n = NIVEIS[F.nivel]; V3.detalhe = n.longe; if (V3.sol) V3.sol.shadow.radius = (V3.fraco ? 0.17 : 0.34) + F.nivel * 10; if (V3.imagem) V3.imagem.fino = n.fino; if (V3.imagem && fixo >= 0) V3.imagem.esc = fixa;      // a sombra lê o nível nas dezenas do raio: nenhum programa se refaz
 }
@@ -164,12 +166,13 @@ function guardar(agora) {                                                       
 }
 /** Ajusta a nitidez ao que a placa aguenta. Se nem no piso dá, desce um nível; se sobra muito, sobe. Uma tentativa de subir que não deu só se repete em 10 minutos. */
 function ajustar(agora, dt) {
+  if (F.carregando || afinando || (V3.cenas && V3.cenas.tocando && V3.cenas.tocando('abertura'))) { conta = []; soma = 0; return; }      // atrás da tela de carregamento os atrasos são da carga, e não da placa. O voo da abertura já sai ajustado (F.afinar), e a imagem não muda no meio dele
   const r = F.ritmo === 'mexendo' ? 'mexendo' : 'parado', alvo = Math.max(menorTique, 1000 / QUADROS[F.ritmo]), piso = PISO[F.nivel], por = v => { escala[r] = Math.max(piso, Math.min(1, v)); F.gpu = 0; espera = agora; }, tentar = () => { subida = {agora, nivel: F.nivel, mexendo: escala.mexendo, parado: escala.parado}; };
   if (F.ritmo === 'coberto' || dt > 3 || document.hidden) { conta = []; soma = 0; return; }
   conta.push(dt * 1000); soma += dt; if (conta.length < 18 && (soma < 1 || conta.length < 3)) return; if (relogio && !F.gpu && agora - espera < 4000) return;      // mudou há pouco: espera a placa medir de novo
   const l = conta.sort((a, b) => a - b), n = l.length, meio = n > 8 ? l.slice(2, -3) : n > 3 ? l.slice(0, -1) : l, durou = soma; conta = []; soma = 0; ms = meio.reduce((a, b) => a + b, 0) / meio.length;      // sem os extremos: um engasgo só não conta
   arrasto = ms > ARRASTO ? arrasto + durou : 0; if (arrasto > 30 && V3.cfg.painel) { arrasto = 0; V3.ponte.caiu('pesado'); return; }      // meio minuto seguido assim, mesmo com a imagem mais simples: no painel, melhor a planta do que a tela presa
-  const cabe = alvo * 0.74, sabe = relogio && F.gpu > 0, lento = ms > Math.max(alvo * 1.22 + 1, menorTique < 14 ? menorTique * 2.1 : 0), peso = sabe ? F.gpu : lento ? ms : 0, e = escala[r], jsPesa = lento && sabe && F.gpu < cabe * 0.7;      // jsPesa: quem atrasa não é a placa de vídeo, e menos nitidez não resolve
+  const cabe = alvo * 0.74, sabe = relogio && F.gpu > 0, lento = ms > Math.max(alvo * 1.22 + 1, menorTique < 14 ? menorTique * 2.1 : 0), peso = sabe ? F.gpu : lento ? ms : 0, e = escala[r], jsPesa = lento && (sabe ? F.gpu < cabe * 0.7 : F.cpu > alvo * 0.6);      // jsPesa: quem atrasa não é a placa de vídeo, e menos nitidez não resolve
   if (pedaco >= 0) { if (lento && !jsPesa && F.nitidez < piso + 0.02 && (presos += durou) > (sabe && peso > alvo * 1.6 ? 0.9 : 2.5) && F.nivel > 0 && !V3.devagar) { presos = 0; teto = F.nivel - 1; tetoAte = agora + 600000; mudarNivel(teto); } return; }      // no passeio quem manda na nitidez é cada pedaço (F.passeio). Travou no piso por mais de 2,5 s numa volta: desce um nível
   if (!jsPesa && (sabe ? peso > alvo * 0.9 || (lento && peso > cabe) : lento)) {
     bons = folgado = 0;
@@ -216,6 +219,15 @@ const prevista = dt => {
   let quer = 1; for (let k = pedaco; k <= ate; k++) quer = Math.min(quer, aguenta[k % aguenta.length]); return previsto += Math.max(-2.5 * dt, Math.min(sobe * dt, quer - previsto));
 };
 
+/** O ensaio da abertura, atrás da tela de carregamento: a câmera passa por todo o voo e a placa mede quanto cada ponto dele pesa. No fim, a nitidez e o nível já ficam no
+ *  que ela aguenta no pedaço mais pesado, e não mudam mais até a câmera chegar. true: começa a medir; false: acabou. */
+let afinando = null;
+F.afinar = on => {
+  if (on) { afinando = []; return; } const l = (afinando || []).sort((a, b) => b - a); afinando = null; if (fixo >= 0 || l.length < 3) return;
+  const pesa = l[1], cabe = quantoCabe() * 0.78, vai = k => Math.sqrt(Math.max(0, (cabe / (pesa * k) - FIXO) / (1 - FIXO))), CUSTO = [0.35, 0.5, 0.8, 1]; let n = F.nivel, e = vai(1); while (n > 0 && e < PISO[n]) { n--; e = vai(CUSTO[n] / CUSTO[F.nivel]); }
+  if (n < F.nivel) { teto = n; tetoAte = performance.now() + 600000; mudarNivel(n); } escala.mexendo = Math.max(PISO[n], Math.min(1, e)); F.nitidez = escala.mexendo;
+};
+
 F.quadro = 0;
 /** Um quadro inteiro: anda, ajusta e desenha. O núcleo chama a cada tique em que é a vez. */
 F.passar = (agora, dt, andar, desenhar) => {
@@ -223,8 +235,9 @@ F.passar = (agora, dt, andar, desenhar) => {
   const k = [c.position.x, c.position.y, c.position.z, c.quaternion.x * 9, c.quaternion.y * 9, c.quaternion.z * 9, c.fov].map(v => v.toFixed(3)).join(); if (k !== camera) { camera = k; mexeuCamera = agora; }
   if (fixo < 0) ajustar(agora, dt);
   if (pedaco >= 0 && dt < 1) { if (dt * 1000 > quantoCabe() * 1.3) tarde++; if (!relogio) atraso(dt); }
-  const quer = fixo >= 0 ? fixa : pedaco >= 0 ? prevista(dt) : agora - mexeuCamera < 260 || F.ritmo === 'mexendo' ? escala.mexendo : escala.parado; F.nitidez = quer; if (V3.imagem) V3.imagem.esc = quer;
-  medir.abre(); desenhar(); medir.fecha(); medir.colhe(); const js = performance.now() - t0; F.cpu += (js - F.cpu) * 0.06; if (medidor) medidor.conta(agora, dt);
+  const quer = fixo >= 0 ? fixa : pedaco >= 0 ? prevista(dt) : agora - mexeuCamera < 260 || F.ritmo === 'mexendo' ? escala.mexendo : escala.parado; F.nitidez = fixo >= 0 || pedaco >= 0 ? quer : F.nitidez + Math.max(-6 * dt, Math.min(1.5 * dt, quer - F.nitidez)); if (V3.imagem) V3.imagem.esc = F.nitidez;      // de uma nitidez para a outra ela desliza: num pulo só, a imagem inteira piscava quando a câmera parava
+  medir.abre(); desenhar(); medir.fecha(); medir.colhe(); if (afinando && !relogio && F.quadro % 4 === 0) { const a = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, umPonto); afinando.push((performance.now() - a) / (FIXO + (1 - FIXO) * F.nitidez * F.nitidez)); }      // sem o relógio da placa: espera ela acabar o quadro
+  const js = performance.now() - t0; F.cpu += (js - F.cpu) * 0.06; if (medidor) medidor.conta(agora, dt);
 };
 F.horaDaSombra = horaDaSombra;
 

@@ -83,20 +83,26 @@ V3.modulo('vistas', V3 => {
     for (let i = n; i >= 0; i--) M[i] = (d[i] - (i < n ? h[i] * M[i + 1] : 0)) / b[i];
     return v => { let i = 0; while (i < n - 1 && v > t[i + 1]) i++; const p = t[i + 1] - v, q = v - t[i], H = h[i]; return (M[i] * p * p * p + M[i + 1] * q * q * q) / (6 * H) + (y[i] / H - M[i] * H / 6) * p + (y[i + 1] / H - M[i + 1] * H / 6) * q; };
   }
+  function tracar(paradas) {
+    const A = aspecto(), f = A >= 1.45 ? 1 : A >= 1 ? 1.14 : A >= 0.7 ? 1.3 : 1.5; let lente = null;
+    const l = paradas.map(([, ...v]) => { if (v.length > 1) return [v[0], v[1], v[2], Math.log(v[3] * f * meia(v[6])), v[4] * RAD, v[5] * RAD, meia(v[6])]; const q = lugar(v[0]); lente = q.fov || null; return numeros(new THREE.Vector3(...q.p), new THREE.Vector3(...q.a), fovDe(q.fov)); });
+    const t = paradas.map(v => v[0]), s = t[t.length - 1]; return {linhas: l[0].map((_, i) => linha(t, l.map(v => v[i]))), s, sobe: 0, lente};
+  }
   /** Um voo só por várias paradas, sem cortar nem frear no meio. Cada uma: [segundo, x, y, z, distância, elevação, giro, lente], em graus, com x, y e z
    *  de onde ela olha; ou [segundo, vista]. espera: segundos parado na primeira. */
   V3.filmarPor = (paradas, espera = 0) => {
-    chegar(false); atual = {tipo: 'cena'}; mexeu = false; zoom = 0; const A = aspecto(), f = A >= 1.45 ? 1 : A >= 1 ? 1.14 : A >= 0.7 ? 1.3 : 1.5; let lente = null;
-    const l = paradas.map(([, ...v]) => { if (v.length > 1) return [v[0], v[1], v[2], Math.log(v[3] * f * meia(v[6])), v[4] * RAD, v[5] * RAD, meia(v[6])]; const q = lugar(v[0]); lente = q.fov || null; return numeros(new THREE.Vector3(...q.p), new THREE.Vector3(...q.a), fovDe(q.fov)); });
-    const t = paradas.map(v => v[0]), s = t[t.length - 1]; voo = {linhas: l[0].map((_, i) => linha(t, l.map(v => v[i]))), t0: V3.agora() + espera * 1000, s, sobe: 0, lente}; passoDoVoo(V3.agora(), 0); return true;
+    chegar(false); atual = {tipo: 'cena'}; mexeu = false; zoom = 0; voo = Object.assign(tracar(paradas), {t0: V3.agora() + espera * 1000}); passoDoVoo(V3.agora(), 0); return true;
   };
+  /** O mesmo voo, sem voar: devolve quem põe a câmera no ponto k dele, de 0 a 1. Para o ensaio atrás da tela de carregamento (js/app.js). */
+  V3.ensaiarVoo = paradas => { const l = tracar(paradas); return k => { const q = l.linhas.map(f => f(k * l.s)); ctl.target.set(q[0], q[1], q[2]); pousar(q, 0); }; };
+  /** Os sete números viram a câmera. */
+  function pousar(q, sobe) { const m = Math.max(0.01, q[6]); cam.fov = Math.atan(m) * 2 / RAD; cam.position.copy(ctl.target).addScaledVector(direcao(M3.clamp(q[4], -1.5, 1.5), q[5]), Math.exp(q[3] + sobe) / m); cam.updateProjectionMatrix(); cam.lookAt(ctl.target); }
   V3.voando = () => !!voo; V3.firme = () => firme;
   /** Um voo avulso, para um lugar que não é uma das vistas. */
   V3.voar = (...o) => { chegar(false); atual = {tipo: 'solta'}; voar(...o); };
   function passoDoVoo(agora, dt) {
     if (!voo) return; const k = M3.clamp((agora - voo.t0) / 1000 / voo.s, 0, 1), e = k * k * k * (10 - 15 * k + 6 * k * k), h = k * (1 - k * k * (6 - 8 * k + 3 * k * k)), antes = q; q = voo.linhas ? voo.linhas.map(f => f(k * voo.s)) : voo.de.map((v, i) => v + (voo.ate[i] - v) * e + (voo.v ? voo.v[i] * h : 0));
-    vel = antes && dt > 0 ? q.map((v, i) => (v - antes[i]) / dt) : null; ctl.target.set(q[0], q[1], q[2]); const m = Math.max(0.01, q[6]); cam.fov = Math.atan(m) * 2 / RAD; V3.lente = k >= 1 ? voo.lente : cam.fov;
-    cam.position.copy(ctl.target).addScaledVector(direcao(M3.clamp(q[4], -1.5, 1.5), q[5]), Math.exp(q[3] + voo.sobe * Math.sin(Math.PI * k) ** 2) / m); cam.updateProjectionMatrix(); cam.lookAt(ctl.target); if (k >= 1) { voo = null; q = vel = null; chegar(true); }
+    vel = antes && dt > 0 ? q.map((v, i) => (v - antes[i]) / dt) : null; ctl.target.set(q[0], q[1], q[2]); pousar(q, voo.sobe * Math.sin(Math.PI * k) ** 2); V3.lente = k >= 1 ? voo.lente : cam.fov; if (k >= 1) { voo = null; q = vel = null; chegar(true); }
   }
   function encaixarDeNovo() { if (V3.travado || !encaixavel(atual)) return; const l = lugar(atual); voar(l.p, l.a, voo ? Math.max(500, (voo.t0 - V3.agora()) + voo.s * 1000) : 600, l.fov); }
   const encaixavel = v => !['passeio', 'cena', 'solta'].includes(v.tipo);

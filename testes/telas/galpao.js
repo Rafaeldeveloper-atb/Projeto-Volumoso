@@ -25,7 +25,7 @@ async function abrirGalpao() {
     await pg.goto(`http://127.0.0.1:${srv.address().port}/galpao/?${qs}`); await pg.waitForSelector('#carga.fora, #carga.erro', {timeout: 120000, state: 'attached'}); return pg;
   }
   const naoMontou = pg => pg.evaluate(() => (window.V3 ? V3.erros : ['o 3D não abriu']).concat(document.querySelector('#carga').classList.contains('erro') ? [document.querySelector('#cargaT').textContent] : []));
-  return {pagina, naoMontou, sujeira, br, fechar: async () => { await br.close(); srv.close(); }};
+  return {pagina, naoMontou, sujeira, br, porta: srv.address().port, fechar: async () => { await br.close(); srv.close(); }};
 }
 
 /**

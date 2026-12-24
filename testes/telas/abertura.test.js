@@ -1,6 +1,6 @@
 // A abertura do mapa 4D: um voo só, de cinco segundos, do Flow até a visão geral. Sem tranco, sem atravessar nada, com o dia se
 // atualizando no meio, e sempre fácil de pular. No painel, as barras esperam e entram de cima para baixo quando a câmera está chegando.
-//   node telas/abertura.test.js [voo painel pular semvoo queda]
+//   node telas/abertura.test.js [voo liso painel pular semvoo queda]
 'use strict';
 const {montar, criarVigia, esperar, qrDe} = require('./comum');
 const {abrirGalpao} = require('./galpao');
@@ -10,6 +10,26 @@ const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log(
 const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], DO_SOFTWARE = /GPU stall|GL Driver Message/;
 
 (async () => {
+  // ---------- o voo não engasga: num computador ocupado, a conta de cada quadro começa fora de hora e um ou outro quadro se perde, e a câmera segue lisa ----------
+  if (faz('liso')) {
+    const G = await abrirGalpao(); try {
+      for (const perde of [false, true]) {
+        const ctx = await G.br.newContext({viewport: {width: 640, height: 360}}), pg = await ctx.newPage(), erros = []; pg.on('pageerror', e => erros.push(e.message));
+        await pg.addInitScript(perde => {      // a tela se renova de 16,7 em 16,7 ms, no relógio do teste; a conta de cada quadro começa até 9 ms depois. perde: de 47 em 47 quadros, um não aparece
+          let tela = 0, agora = 0, s = 7, n = 0; const fila = [], sorte = () => (s = s * 16807 % 2147483647) / 2147483647, VOO = window.VOO = []; window.requestAnimationFrame = f => fila.push(f); performance.now = () => agora;
+          const canal = new MessageChannel(); canal.port1.onmessage = () => {
+            const V = window.V3, voa = V && V.cenas && V.cenas.tocando && V.cenas.tocando('abertura'); if (V && V.quadros > 2) V.ren.render = () => {}; tela += 1000 / 60; if (perde && voa && ++n % 47 === 0) tela += 1000 / 60; agora = tela + sorte() * 9;
+            for (const f of fila.splice(0)) f(tela); if (voa) VOO.push([tela, ...V.cam.position.toArray()]); if (!voa && VOO.length) window.ACABOU = true; else canal.port2.postMessage(0); }; canal.port2.postMessage(0);
+        }, perde);
+        await pg.goto(`http://127.0.0.1:${G.porta}/galpao/?painel=1&abertura=1&rapido=1&semao=1`); await pg.waitForFunction(() => window.ACABOU, null, {timeout: 120000, polling: 100}); const l = await pg.evaluate(() => VOO); await ctx.close();
+        const p = l.slice(14, -8), anda = p.slice(1).map((q, i) => ({t: q[0] - p[i][0], d: Math.hypot(q[1] - p[i][1], q[2] - p[i][2], q[3] - p[i][3])})), meio = anda.slice(1, -1).map((q, i) => ({v: q.d / q.t, viz: (anda[i].d / anda[i].t + anda[i + 2].d / anda[i + 2].t) / 2, pulo: q.d / ((anda[i].d + anda[i + 2].d) / 2)}));
+        const treme = Math.max(...meio.map(q => Math.abs(q.v / q.viz - 1))), pulo = Math.max(...meio.map(q => q.pulo)), r = {quadros: l.length, treme: +treme.toFixed(3), pulo: +pulo.toFixed(2), erros};
+        if (!perde) chk('abertura lisa: com a conta começando fora de hora, cada quadro anda exatamente o que a tela andou', l.length > 280 && r.treme < 0.03 && !erros.length, r); else chk('abertura lisa: quando um quadro se perde, o seguinte não dá o salto dobrado', l.length > 270 && r.pulo > 1.1 && r.pulo < 1.65 && !erros.length, r);
+      }
+    } finally { await G.fechar(); }
+    if (SO.length === 1) return acabar();
+  }
+
   // ---------- o voo inteiro, passo a passo, sem desenhar ----------
   if (faz('voo')) {
     const G = await abrirGalpao(); try {
@@ -68,7 +88,7 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
 
   // ---------- pular ----------
   if (faz('pular')) for (const [como, f] of [['um clique no galpão', pg => pg.mouse.click(480, 300)], ['uma tecla', pg => pg.keyboard.press('b')], ['um clique duplo', pg => pg.mouse.dblclick(480, 300)],
-    ['a roda do mouse, que manda muitos avisos de uma vez', pg => pg.evaluate(async () => { const W = document.querySelector('iframe').contentWindow, cv = W.V3.ren.domElement, gira = () => cv.dispatchEvent(new W.WheelEvent('wheel', {deltaY: 100, clientX: 480, clientY: 300, bubbles: true, cancelable: true})); for (let i = 0; i < 12; i++) { gira(); if (i % 3 === 2) await new Promise(W.requestAnimationFrame); } })]]) {
+    ['a roda do mouse, que manda muitos avisos de uma vez', pg => pg.evaluate(async () => { const W = document.querySelector('iframe').contentWindow, cv = W.V3.ren.domElement, t0 = W.performance.now(), gira = i => cv.dispatchEvent(Object.defineProperty(new W.WheelEvent('wheel', {deltaY: 100, clientX: 480, clientY: 300, bubbles: true, cancelable: true}), 'timeStamp', {value: t0 + i * 16})); for (let i = 0; i < 12; i++) { gira(i); if (i % 3 === 2) await new Promise(W.requestAnimationFrame); } })]]) {
     const pg = await abrir('pular', '&abertura'); if (!await voando(pg)) { chk(`${como}: o voo começou`, false); continue; } await f(pg);
     chk(`${como} leva direto para o fim`, await chegou(pg)); await pg.waitForTimeout(400); const c = await camera(pg), b = await barras(pg);
     chk(`${como}: a visão geral, sem abrir nada`, c.vista === 'geral' && c.longe < 0.01 && b.barra && b.onde === 'home', [c, b]); await pg.close();

@@ -191,9 +191,11 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 **Pronta.** Um voo só, sem corte, de 5 segundos: sai de baixo, do fundo do galpão, onde o Flow etiqueta; recua por cima da esteira, entre as gaiolas; sobe por cima da planta e abre a visão geral.
 
 - As paradas estão em `VOO`. Entre uma e outra, a câmera não para: quem faz a curva é `V3.filmarPor(paradas, espera)`, de `js/camera.js`.
-- Nunca menos de 22 graus de inclinação: abaixo disso o telhado aparece no meio do caminho.
+- Nunca menos de 22 graus de inclinação: abaixo disso a câmera rasa por cima das gaiolas, e a noite em volta do galpão entra na tela.
 - As barras do painel entram do topo ao rodapé, `BARRAS` segundos antes do fim, com a câmera ainda chegando.
 - Um toque, um clique, a roda do mouse ou uma tecla levam depressa para o fim, sem abrir nada.
+- **Sem engasgo.** As animações andam pelo instante em que a tela mostra cada quadro, e não pela hora em que a conta começou; e quando um quadro se perde, o seguinte não dá o salto dobrado (`liso`, em `js/nucleo.js`). Quem confere: `node telas/abertura.test.js liso`.
+- **O ensaio.** Atrás da tela de carregamento, a câmera percorre o voo inteiro num terço de segundo: a placa mostra quanto aguenta, e a nitidez sai certa e não muda até a câmera chegar (`V3.ensaiarVoo`, em `js/camera.js`; `V3.fluidez.afinar`, em `js/fluidez.js`).
 - Nada aparece pela primeira vez no meio do voo: `preparar()`, de `js/nucleo.js`, manda tudo para a placa de vídeo antes de a tela de carregamento sair.
 - Sem voo: quem pede pouco movimento no aparelho, carga comprida demais e placa de vídeo que não dá conta. O mapa abre direto na visão geral.
 - `?abertura` no endereço pede o voo (é o que o painel faz). `?cena=abertura` ensaia, em volta.

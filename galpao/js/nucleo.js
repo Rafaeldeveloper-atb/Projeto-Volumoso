@@ -535,10 +535,17 @@ window.V3 = (() => {
     fecharTudo(); F.montado(); await preparar(); V3.andamento = 1; aoAndar(1);
 
     if (V3.cfg.regiao) enquadrar(V3.cfg.regiao, V3.cfg.angulo);
-    const relogio = new THREE.Clock();
-    // O relógio das animações: o da página ou, com ?passo na barra de endereço, só o que V3.adiantar(segundos) mandar passar. É assim que
+    // O relógio das animações: o da tela ou, com ?passo na barra de endereço, só o que V3.adiantar(segundos) mandar passar. É assim que
     // as fotos e os testes chegam a qualquer momento de uma cena, sempre do mesmo jeito e sem esperar.
-    let passou = 0, adiante = 0; V3.agora = () => (V3.cfg.passo ? 0 : performance.now()) + adiante;
+    // O da tela é o instante em que o quadro vai aparecer, que o navegador diz, e não a hora em que a conta começou, que varia alguns milissegundos: com ela,
+    // cada quadro andava um pouco a mais ou a menos, e um voo parecia engasgar. E quando um quadro se perde, o seguinte não dá o salto inteiro: o
+    // atraso se desfaz aos poucos, sem ninguém notar (ver liso).
+    let passou = 0, adiante = 0, hora = performance.now(), atraso = 0, comum = 16.7, antes = 0; V3.agora = () => (V3.cfg.passo ? adiante : hora);
+    /** Quantos milissegundos as animações andam neste quadro. ms: quanto passou de verdade desde o anterior. */
+    const liso = ms => {
+      if (!(ms > 0)) return 0; if (ms > 250 || atraso > 180) { ms += atraso; atraso = 0; comum = Math.min(comum, 50); return ms; }      // a página dormiu: vai direto para a hora certa
+      const anda = Math.min(ms, comum * 1.5), falta = Math.min(atraso, anda * 0.12); comum += (Math.min(ms, comum * 2) - comum) * 0.2; atraso += ms - anda - falta; return anda + falta;
+    };
     // Uma animação que falha três vezes seguidas sai da fila, e o resto do galpão continua: enfeite não derruba o mapa. Uma vital derruba, e o
     // painel mostra a planta de reserva.
     const rodar = (a, dt, agora) => {
@@ -549,10 +556,10 @@ window.V3 = (() => {
     const canal = new MessageChannel(), respirar = () => new Promise(ok => { canal.port1.onmessage = ok; canal.port2.postMessage(0); });
     V3.carregando = new Set();                                                    // promessas de coisas de fora do galpão (a réplica do sistema): o ensaio espera por elas
     V3.adiantar = async (seg, passo = 1 / 30) => { for (let n = Math.max(1, Math.round(seg / passo)); n > 0; n--) { while (V3.carregando.size) await Promise.all(V3.carregando); adiante += passo * 1000; andar(passo); await respirar(); } desenhar(); };
-    const quadro = () => {
-      requestAnimationFrame(quadro); if (F.perdida) { relogio.getDelta(); V3.quadros++; return; }      // sem placa de vídeo o tempo para: tudo continua do ponto onde estava
-      const agora = performance.now(); if (!F.vez(agora)) return; const bruto = relogio.getDelta();
-      F.passar(agora, bruto, () => { for (let t = Math.min(0.25, bruto), k = Math.max(1, Math.ceil(t / 0.05)), i = 0; i < k; i++) andar(t / k); }, desenhar);      // aparelho lento: mais passos por quadro, para ninguém andar em câmera lenta
+    const quadro = agora => {
+      requestAnimationFrame(quadro); if (F.perdida) { antes = agora; V3.quadros++; return; }      // sem placa de vídeo o tempo para: tudo continua do ponto onde estava
+      if (!F.vez(agora)) return; const bruto = agora - antes, passa = liso(bruto); antes = agora; hora += passa;
+      F.passar(agora, bruto / 1000, () => { for (let t = Math.min(0.25, passa / 1000), k = Math.max(1, Math.ceil(t / 0.05)), i = 0; i < k; i++) andar(t / k); }, desenhar);      // aparelho lento: mais passos por quadro, para ninguém andar em câmera lenta
     };
     const desenhar = () => {
       const agora = V3.agora(), longe = cam.position.distanceTo(ctl.target), perto = Math.min(14, Math.max(0.22, longe * 0.035)); if (Math.abs(perto - cam.near) > cam.near * 0.12) { cam.near = perto; cam.updateProjectionMatrix(); }
@@ -562,7 +569,7 @@ window.V3 = (() => {
       V3.quadros++;
     };
     if (aoMontar) { aoMontar(V3); if (!V3.cfg.rapido) F.subir(); }      // o que a tela acrescentou (os destaques, a etiqueta) também sobe já
-    if (V3.cfg.passo) V3.adiantar(0.1); else quadro();
+    if (V3.cfg.passo) V3.adiantar(0.1); else { hora = antes = performance.now(); quadro(antes); }
   };
 
   // Câmera olhando uma parte da planta (teste): de frente e do alto, de cima (cima), rasante (baixo) ou como o desenho (planta).
