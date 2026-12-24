@@ -1,9 +1,10 @@
-// O que acontece em volta das ruas do Galpão 4D, sem bip nenhum. Cada parte roda sozinha: node telas/entorno.test.js [veiculos goleiro reprocesso vez areas]
+// O que acontece em volta das ruas do Galpão 4D, sem bip nenhum. Cada parte roda sozinha: node telas/entorno.test.js [veiculos goleiro reprocesso vez areas parada]
 //   veiculos     um por vez, na ordem, entram pela ENTRADA DE VEÍCULOS, dobram à direita de quem dirige e somem na passagem, sem encostar em nada
 //   goleiro      o PS vai até o goleiro, os dois conversam de frente um para o outro e voltam para o posto
 //   reprocesso   alguém leva a gaiola do reprocesso até a bancada do Flow e a traz de volta, sem atravessar nada, e parada no meio ela volta ao lugar
 //   vez          com gaiolas saindo das 14 ruas, o reprocesso dá a vez: ninguém se encosta e ninguém fica preso
 //   areas        Área BIG, Tintas e Pneus e os líderes: a volta simples, sem atravessar nada
+//   parada       o recebimento para e volta, sozinho ou pelo botão Fechar do stage; e nenhum volume da esteira entra em outro
 // As folgas são medidas com as peças de verdade (1 = 40 cm).
 'use strict';
 const {abrirGalpao, medidor} = require('./galpao');
@@ -163,6 +164,41 @@ PARTES.areas = async () => {
   // ---------- o sorteio parado num número só: nenhuma volta sem fim pode ficar sorteando até dar certo, porque a página inteira pararia com ela ----------
   const presa = await pg.evaluate(async () => { const sempre = [...V3.cenas.lista].filter(([, d]) => d.sempre && d.pronta).map(([nome]) => nome), presa = []; for (const v of [0, 0.5, 0.999]) { let n = 0; Math.random = () => { if (++n > 4000) { presa.push([v, (V3.cenas.diario[V3.cenas.diario.length - 1] || {}).texto]); throw new Error('sorteio sem fim'); } return v; }; sempre.forEach(nome => V3.cenas.parar(nome)); for (let t = 0; t < 60; t++) { n = 0; await V3.adiantar(1, 0.1); } } return {presa, voltas: sempre.length}; });
   chk('areas: com qualquer sorteio, nenhuma volta prende a página', !presa.presa.length && presa.voltas >= 6, presa); await pg.context().close(); chk('areas: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
+};
+
+PARTES.parada = async () => {
+  const g = await abrirGalpao(); let pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); await pg.evaluate(regua); await pg.evaluate(porPedido); await pg.evaluate(medidor);
+  await pg.evaluate(() => {
+    window.DIST = REGUA.mapa([5, 24, -40, -26], m => GENTE(m) || m.name === 'volumes'); const E = V3.esteiraCentral, l = ['bancada-1', 'bancada-2', 'flow-1', 'flow-2'].map(n => V3.quem(n)), v = [...E.mesa, V3.quem('flow-1').caixa, V3.quem('flow-2').caixa], malhas = []; let luz = null; V3.cena.traverse(m => { if (m.name === 'volumes') malhas.push(m); if (m.name === 'sinaleiro') luz = m; });
+    // os volumes da esteira e da mesa: algum está dentro de outro?
+    const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(); window.JUNTOS = {pior: 0, vistos: 0}; window.VER = false; V3.animar(() => {
+      if (!VER) return; const c = []; for (const m of malhas) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); M.decompose(P, Q, S); if (S.x > 0.05) c.push([P.x, P.y, P.z, S.x / 2, S.y / 2, S.z / 2]); } JUNTOS.vistos = Math.max(JUNTOS.vistos, c.length);
+      for (let i = 0; i < c.length; i++) for (let k = i + 1; k < c.length; k++) JUNTOS.pior = Math.max(JUNTOS.pior, Math.min(...[0, 1, 2].map(e => c[i][e + 3] + c[k][e + 3] - Math.abs(c[i][e] - c[k][e]))));
+    }, false, true);
+    window.QUATRO = l; window.COMO = () => ({parado: V3.recebimento.parado, ritmo: E.ritmo, verde: luz.instanceColor.getY(0) > luz.instanceColor.getX(1), gente: l.map(p => [p.x, p.z, p.ry, p.pose === p.casa.pose, !p.em, !!p.presa.D, !!p.presa.E].join(' ')).join(' | '), volumes: v.map(p => [p.x, p.y, p.z, p.k, p.de, p.d].join(' ')).join(' | ')});
+  });
+  const r = await pg.evaluate(async () => {
+    const d = V3.cenas.diario, r = {cortes: []}, igual = () => JSON.stringify(COMO()) === era; await V3.adiantar(0.5, 0.05); const era = JSON.stringify(COMO()); VER = true; await V3.adiantar(20, 0.1); r.andando = Object.assign({}, JUNTOS);
+    d.length = 0; TOCAR('parada').then(ok => { r.foi = ok; }); r.vai = await MEDIR.roca(QUATRO, DIST, 16); r.passos = d.map(q => q.texto); r.parada = COMO(); r.gestos = QUATRO.filter(p => p.pose !== p.casa.pose).length; r.mesa = V3.esteiraCentral.mesa.every(v => v.z > -31);
+    V3.recebimento.voltar(); r.volta = await MEDIR.roca(QUATRO, DIST, 6); r.voltou = igual() || COMO(); r.parando = Object.assign({}, JUNTOS);
+    for (const seg of [0.4, 1.4, 2.6, 3.4, 4.6, 6.6]) { let fim = null; TOCAR('parada').then(ok => { fim = ok; }); await V3.adiantar(seg, 0.05); V3.cenas.parar('parada'); await V3.adiantar(1, 0.05); if (!igual() || fim !== false) r.cortes.push([seg, fim, COMO()]); }
+    V3.cena.visible = false; TOCAR('parada'); await V3.adiantar(12, 0.1); V3.cenas.parar(); await V3.adiantar(1, 0.1); r.tudo = igual(); TOCAR('parada'); await V3.adiantar(100, 0.1); r.aindaParado = V3.recebimento.parado; await V3.adiantar(45, 0.1); r.sozinho = igual(); return r;
+  });
+  chk('parada: vai até o fim, na ordem, e o recebimento fica parado, com a luz vermelha', r.foi === true && r.passos.length === 4 && r.parada.parado && r.parada.ritmo === 0 && !r.parada.verde && r.mesa, r); chk('parada: cada um dos quatro descansa do seu jeito', r.gestos === 4, r.gestos);
+  chk('parada: ninguém atravessa mesa, bancada, gaiola ou palete, nem encosta em gente', inteiro(r.vai, 0.1) && inteiro(r.volta, 0.1) && r.vai.gente[0] > 1.4 && r.volta.gente[0] > 1.4, [r.vai, r.volta]);
+  chk('parada: o recebimento volta com tudo e todos no lugar', r.voltou === true && r.tudo && r.sozinho && r.aindaParado, r); chk('parada: interrompida em qualquer hora, devolve tudo', !r.cortes.length, r.cortes);
+  chk('esteira: nenhum volume entra em outro, nem andando, nem parando, nem voltando', r.andando.vistos > 20 && r.andando.pior < 0.05 && r.parando.pior < 0.05, [r.andando, r.parando]); await pg.context().close();
+
+  // ---------- pelos botões: o stage terminou, Fechar, o recebimento para, o mapa, a saída, e ele volta ----------
+  pg = await g.pagina({passo: true, tam: {width: 480, height: 270}, busca: Object.assign({vista: 'geral'}, LEVE)}); const b = await pg.evaluate(async () => {
+    const r = {}, clica = async (id, seg) => { document.querySelector(id).click(); await V3.adiantar(seg, 1 / 15); }, C = V3.cenas, foto = () => [V3.recebimento.parado, V3.esteiraCentral.ritmo, V3.vistas.atual().tipo, document.body.classList.contains('comtela'), ...['stage', 'parada', 'saida'].filter(n => C.tocando(n))].join(' '), ate = async (f, seg) => { for (let t = 0; t < seg && !f(); t += 0.5) { await V3.adiantar(0.5, 1 / 15); await new Promise(ok => setTimeout(ok, 0)); } }, acabou = n => () => C.tocando(n) && !C.ocupado(n);
+    V3.cena.visible = false; await V3.adiantar(1, 0.1); await clica('#bStage', 3); await clica('#bFechar', 1.5); r.noMeio = foto(); await clica('#bStage', 1); await ate(acabou('stage'), 60); await clica('#bFechar', 1); r.fechou = foto(); await ate(() => !C.tocando('parada'), 30); await V3.adiantar(1.5, 1 / 15); r.parou = foto();
+    await clica('#bSaida', 2); r.saindo = foto(); await ate(acabou('saida'), 120); await clica('#bFechar', 5); r.voltou = foto(); await clica('#bStage', 1); await ate(acabou('stage'), 60); await clica('#bFechar', 5); await clica('#bFechar', 1.5); r.pulou = foto(); return r;
+  });
+  chk('parada: fechar o stage terminado faz o recebimento parar, e a saída o traz de volta; fechar no meio, não', b.noMeio === 'false 1 geral false' && b.fechou === 'true 1 cena true parada' && b.parou === 'true 0 geral false' && b.saindo === 'true 0 cena true saida' && b.voltou === 'false 1 geral false' && b.pulou === 'false 1 geral false', b); await pg.context().close();
+  // ---------- no painel, só o que é de verdade: a planilha não avisa quando o recebimento para ----------
+  pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: Object.assign({painel: ''}, LEVE)}); const pn = await pg.evaluate(() => { let luz = 0; V3.cena.traverse(m => { if (m.name === 'sinaleiro') luz++; }); return {luz, cena: V3.cenas.tocar('parada'), parado: V3.recebimento.parado}; });
+  chk('parada: no painel ela não toca, e não há sinaleiro', pn.luz === 0 && pn.cena === null && !pn.parado, pn); await pg.context().close(); chk('parada: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
 };
 
 (async () => {

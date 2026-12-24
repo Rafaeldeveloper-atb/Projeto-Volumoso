@@ -60,6 +60,7 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 - **Vão entre uma rua e outra:** 1,3 de largura.
 - **Corredores de expedição:** `V3.gaiolas.corredor.B` e `.A`. As gaiolas de saída descem por `corredor - 1,15`; o outro lado fica livre.
 - **Passagens:** `V3.PASSAGENS.veiculos`, `.expedicao`, `.recebimento` e `.corredor`.
+- **Esteira:** `V3.esteiraCentral.ritmo` vai de 0 (parada) a 1. Os volumes andam em fila, e nenhum entra em outro.
 - **Quem mora no galpão:** `V3.quem('nome')`, com `area-ps`, `flow-1`, `flow-2`, `bancada-1`, `bancada-2`, `goleiro`, `ps`, `recebimento`, `area-big`, `tintas`, `lider-b` e `lider-topo`. Cabem 46 pessoas ao mesmo tempo.
 
 ---
@@ -95,11 +96,21 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 ## 3. O recebimento para · `cenas/parada.js`
 
-**O que tem de acontecer:** uma animação própria mostra que a bancada parou de receber. É o sinal de que o stage acabou e a saída vai começar.
+**Pronta.** É o sinal de que o stage terminou e a saída vai começar. Só na página do galpão: a planilha não avisa quando o recebimento para, e o painel só mostra o que é de verdade.
 
-**Já existe:** a esteira parando aos poucos (`V3.esteiraCentral.ritmo`), alguém pedindo para parar e a bancada largando o serviço.
+1. O stage de exemplo terminou, e a pessoa aperta Fechar. A câmera vai até a bancada do Flow.
+2. Quem abastece põe a última caixa nos roletes, e os volumes da mesa descem pela esteira, um atrás do outro. A mesa fica vazia.
+3. Alguém da bancada avisa com a mão. Outra pessoa concorda e aperta o botão do sinaleiro.
+4. A luz passa de verde para vermelha, a esteira freia até parar, e aparece "Recebimento parado".
+5. Cada um dos quatro descansa do seu jeito, e a câmera volta para a visão geral. O recebimento continua parado durante a saída.
+6. Fechada a saída, a luz fica verde, a esteira anda e todos voltam ao posto.
 
-**Falta:** o gesto de cada um e um sinal claro de "recebimento parado", como uma luz ou um letreiro no próprio galpão.
+**Como mexer**
+- O que acontece na bancada mora em `V3.recebimento` (`parar`, `voltar`, `parado`) e continua depois que a câmera vai embora. A cena é só a câmera e a legenda.
+- Sem ninguém pedir a saída, o recebimento volta sozinho em 2 minutos (`DURA`). Também volta com outro stage ou com o passeio.
+- Fechar no meio devolve tudo na hora. Fechar o stage antes de ele terminar não chama esta cena. Quem decide é `fecharCena`, em `js/app.js`.
+- Os volumes da mesa e os que estão nas mãos de quem abastece são soltos: `V3.esteiraCentral.solto`, em `js/esteira.js`, com `desce()` e `volta()`.
+- `node telas/entorno.test.js parada`, na pasta `testes`, mede as folgas, os volumes e o caminho pelos botões.
 
 ## 4. A chegada na vaga
 
@@ -161,16 +172,11 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 - Se a câmera de quem anda por dentro estiver bem no caminho, o próximo espera ela sair.
 - Quem pede pouco movimento no aparelho não vê os veículos: fica o caminhão parado, como antes.
 
-## 9. O Passeio vira um vídeo · `cenas/passeio.js`
+## 9. O Passeio · `ROTA`, em `js/app.js`
 
-**O que tem de acontecer**
-1. O topo e o rodapé da tela somem. O galpão continua.
-2. As cenas passam em sequência: stage, recebimento parando, saída com a prancheta e outra pessoa levando a gaiola.
-3. Um toque, a roda do mouse ou Esc param o vídeo. No fim, os botões voltam.
+**Pronto.** Uma volta só e rápida, de 25 segundos, por dentro de cada setor: pico de velocidade, freada, pico de velocidade, freada. O dono trocou por ela o vídeo comprido, em 23/12/2026. No modo standby, ela se repete.
 
-**Já existe:** tudo isso, chamando as cenas 1 a 3.
-
-**Falta:** ligar uma cena na outra sem corte seco, ajustar o ritmo e pôr legendas curtas. **É a última a ligar:** só depois das cenas 1 a 3.
+O vídeo comprido, `cenas/passeio.js`, ficou sem uso: está desligado (`pronta: false`).
 
 ## 10. A abertura · `cenas/abertura.js`
 

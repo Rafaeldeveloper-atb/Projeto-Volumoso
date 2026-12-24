@@ -23,7 +23,7 @@ window.V3 = (() => {
   // y0 e y1 no desenho; lado: -1 = parede da esquerda, 1 = da direita; pe: a linha de quem passa a pé (na da expedição, ao lado das
   // gaiolas); fora: onde quem saiu já sumiu de vez.
   V3.PASSAGENS = {}; for (const [nome, lado, y0, y1] of [['veiculos', -1, 122, 250], ['expedicao', -1, 1466, 1527], ['recebimento', 1, 192, 278], ['corredor', 1, 1467, 1527]]) {
-    const x = lado < 0 ? V3.CASA.X0 : V3.CASA.X1; V3.PASSAGENS[nome] = {nome, lado, y0, y1, x, z: V3.pz((y0 + y1) / 2), larg: V3.pz(y1) - V3.pz(y0), pe: V3.pz((y0 + y1) / 2) + (nome === 'veiculos' ? 0 : 0.95), fora: x + lado * 5};
+    const x = lado < 0 ? V3.CASA.X0 : V3.CASA.X1; V3.PASSAGENS[nome] = {nome, lado, y0, y1, x, z: V3.pz((y0 + y1) / 2), larg: V3.pz(y1) - V3.pz(y0), pe: V3.pz((y0 + y1) / 2) + (nome === 'veiculos' ? 0 : 0.65), fora: x + lado * 5};
   }
   V3.semente = s => () => (s = s * 16807 % 2147483647) / 2147483647;  // números "aleatórios" que se repetem a cada carga
   V3.esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));

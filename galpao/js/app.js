@@ -90,9 +90,10 @@ function tela(V3) {
   function marcarVista(v) { vista = v || vista; for (const b of botoes) { const on = b.dataset.v === v; b.setAttribute('aria-pressed', String(on)); if (on && b.scrollIntoView && innerWidth < 760) b.scrollIntoView({inline: 'center', block: 'nearest', behavior: calmo ? 'auto' : 'smooth'}); } }
   function irPara(v, ms) { marcarVista(NOMES.includes(v) ? v : null); return V3.vistas.ir(NOMES.includes(v) ? {tipo: v} : v, {ms}); }
   // a cena do botão, quando ela já está pronta (cenas/*.js); senão, o botão faz como sempre fez
-  const comCena = () => V3.cenas.tocando('stage') || V3.cenas.tocando('saida');
+  const COM_BOTAO = ['stage', 'parada', 'saida'], comCena = () => COM_BOTAO.some(n => V3.cenas.tocando(n));
   const emCena = nome => { const fim = !pe && !passeio && V3.cenas.tocar(nome, {fica: true}); if (!fim) return false; V3.replica.cena(true); fecharInfo(); marcarVista(null); fim.then(() => { V3.replica.cena(comCena()); if (V3.vistas.atual().tipo === 'cena' && !V3.naMao() && !comCena()) irPara('geral'); }); return true; };      // acabou: volta para a visão geral, se ninguém pegou a câmera
-  const fecharCena = () => { V3.cenas.parar('stage'); V3.cenas.parar('saida'); }; $('#bFechar').addEventListener('click', fecharCena);
+  /** Fechou o stage que já terminou: é a hora de o recebimento parar (cenas/parada.js), antes da saída. Fechou qualquer cena no meio: só volta para o mapa. */
+  const fecharCena = () => { const terminou = V3.cenas.tocando('stage') && !V3.cenas.ocupado('stage'); COM_BOTAO.forEach(n => V3.cenas.parar(n)); if (terminou) emCena('parada'); }; $('#bFechar').addEventListener('click', fecharCena);
   // passeio: o vídeo do processo (cenas/passeio.js) ou, enquanto ele não está pronto, um voo baixo por dentro do galpão, numa volta só e rápida. A câmera
   // entra em cada setor, gira devagar lá dentro e dispara para o próximo: pico de velocidade no meio do caminho, freada na chegada. Nada de vista de
   // cima nem de volta por fora. Começa pelas ruas; pelo recebimento, PS, veículos e reatribuição ela só passa, no embalo.

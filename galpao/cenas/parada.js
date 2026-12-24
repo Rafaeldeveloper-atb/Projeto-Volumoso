@@ -46,11 +46,11 @@ V3.modulo('cena-parada', V3 => {
     const botao = c.espera(2.1).then(() => aperta(c, b2, b1, () => { e.vermelha = true; luz(true); c.passo('a luz fica vermelha'); olham(LAMPADA); }));
     const freio = c.quando(() => e.vermelha).then(() => { let t = 0; return c.tarefa(dt => { t = Math.min(1, t + dt / 1.9); E.ritmo = 1 - suave(t); return t >= 1; }); });
     await c.junto([...servem, aviso, botao, freio]);
-    c.passo('recebimento parado'); e.pronto = true; const vai = () => e.volta, descanso = [], UMA = V3.pose('umaNaCintura', {cE: [0, 0], cD: [0, 0]});      // UMA: sem o pé para trás, porque ali há um palete
+    c.passo('recebimento parado'); e.pronto = true; const vai = () => e.volta, descanso = [], junto = q => { q.catch(() => {}); descanso.push(q); }, UMA = V3.pose('umaNaCintura', {cE: [0, 0], cD: [0, 0]});      // UMA: sem o pé para trás, porque ali há um palete
     // cada um descansa do seu jeito; os dois que abasteciam conversam, e os da bancada olham em volta
-    descanso.push((async () => { b1.mira(null, 0.5); b1.pose('cintura', 0.6); while (!vai()) { await c.espera(c.acaso(2.6, 4.6), vai); if (vai()) return; b1.mira(c.sorteia([V3.rosto(b2.p), V3.rosto(f1.p), {x: E.x, y: 2, z: -20}]), 0.6); await b1.pose(b1.p.pose === 'cintura' ? UMA : 'cintura', 0.7); } })());
-    descanso.push((async () => { b2.mira(null, 0.5); await c.espera(0.2); b2.pose('cruza', 0.65); await b2.vira(-PI / 2 - 0.3, 2); while (!vai()) { await c.espera(c.acaso(3, 5), vai); if (vai()) return; b2.mira(c.sorteia([V3.rosto(b1.p), V3.rosto(f2.p), {x: E.x, y: 2, z: -18}]), 0.6); } })());
-    descanso.push((async () => {
+    junto((async () => { b1.mira(null, 0.5); b1.pose('cintura', 0.6); while (!vai()) { await c.espera(c.acaso(2.6, 4.6), vai); if (vai()) return; b1.mira(c.sorteia([V3.rosto(b2.p), V3.rosto(f1.p), {x: E.x, y: 2, z: -20}]), 0.6); await b1.pose(b1.p.pose === 'cintura' ? UMA : 'cintura', 0.7); } })());
+    junto((async () => { b2.mira(null, 0.5); await c.espera(0.2); b2.pose('cruza', 0.65); await b2.vira(-PI / 2 - 0.3, 2); while (!vai()) { await c.espera(c.acaso(3, 5), vai); if (vai()) return; b2.mira(c.sorteia([V3.rosto(b1.p), V3.rosto(f2.p), {x: E.x, y: 2, z: -18}]), 0.6); } })());
+    junto((async () => {
       f1.mira(null, 0.4); f2.mira(null, 0.4); f1.pose('enxuga', 0.5).then(() => c.espera(0.7)).then(() => f1.pose('umaNaCintura', 0.6)).catch(() => {}); await c.espera(0.35); await f2.pose('alonga', 0.7, {antes: 0.1, depois: 0.2}); await c.espera(0.8); await f2.pose('parado', 0.7); if (vai()) return;
       const o1 = V3.rosto(f1.p), o2 = V3.rosto(f2.p); f1.mira(o2, 0.4); f2.mira(o1, 0.4); await c.junto([f1.vira(0.75, 2.2), f2.vira(-0.75, 2.2)]); let fala = 0;
       for (let vez = 0; !vai(); vez++) {
@@ -77,7 +77,8 @@ V3.modulo('cena-parada', V3 => {
   // ===================== a cena =====================
   V3.novaCena('parada', {titulo: 'O recebimento para', pronta: true, pode: () => !V3.cfg.painel, async roda(c) {
     let foi = false; const e = V3.recebimento.parar(c.ensaio); c.depois(() => { if (!foi) e.c.limpar(); });                    // parou no meio: tudo volta. Foi até o fim: o recebimento continua parado
-    c.camera([17, 8.6, -20.5], [14.6, 2.5, -33.4], 1.8, 44); await c.quando(() => e.vermelha || e.c.limpa); c.camera([16.5, 7.7, -22.2], [14.9, 2.6, -33.2], 4.6, 42);      // a luz acendeu: a câmera chega mais perto, bem devagar
+    const r = V3.livre(), empe = (r.x1 - r.x0) / (r.y1 - r.y0) < 0.8, camera = (p, a, seg, fov) => { if (empe) { a[0] = 14.35; p = p.map((q, i) => a[i] + (q - a[i]) * 1.38); } c.camera(p, a, seg, fov); };      // tela em pé: mais longe e no meio dos quatro
+    camera([17, 8.6, -20.5], [14.6, 2.5, -33.4], 1.8, 44); await c.quando(() => e.vermelha || e.c.limpa); camera([16.5, 7.7, -22.2], [14.9, 2.6, -33.2], 4.6, 42);      // a luz acendeu: a câmera chega mais perto, bem devagar
     await c.quando(() => e.pronto || e.c.limpa); c.legenda('Recebimento parado'); await c.espera(2.8); foi = true;
     if (c.ensaio) { V3.recebimento.voltar(); await c.quando(() => e.c.limpa); }
   }});

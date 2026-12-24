@@ -269,10 +269,12 @@ No começo da sessão, cada uma revisa a última entrega da outra no que toca os
 | A abertura (B4): o voo do drone, do Flow até a visão geral | A | painel com `?mapa=4d` |
 | Os veículos (A8): caminhão, carro e furgão, um por vez | A | `galpao/` e o painel com `?mapa=4d` |
 | O goleiro com o PS, o reprocesso até a bancada do Flow, a Área BIG, Tintas e os líderes (A9) | A | `galpao/` e o painel com `?mapa=4d` |
+| O recebimento para (B7), entre o stage e a saída de exemplo | A | `galpao/`: Simular stage, esperar terminar e Fechar |
 
 ## 12. Pendências de integração
 
-- **"Recebimento para" (B7)** e a parte de cima (B8): esboços, com `pronta: false`. A Frente A faz o que couber na sessão dela e registra no seu `ESTADO`.
+- **A parte de cima (B8):** esboço, com `pronta: false`. A Frente A faz o que couber na sessão dela e registra no seu `ESTADO`.
+- **`galpao/cenas/passeio.js`**, o vídeo comprido, ficou sem uso depois da volta de 25 segundos. As duas frentes decidem juntas se ele sai.
 - **O padrão do painel** continua `2d` até o dono aprovar o 4D (`MAPA_PADRAO`, em `js/painel/mapa4d.js`).
 
 ## 13. Quando está pronto
