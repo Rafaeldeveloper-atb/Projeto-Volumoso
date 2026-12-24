@@ -94,7 +94,7 @@ function tela(V3) {
   const emCena = nome => { const fim = !pe && !passeio && V3.cenas.tocar(nome, {fica: true}); if (!fim) return false; V3.replica.cena(true); fecharInfo(); marcarVista(null); fim.then(() => { V3.replica.cena(comCena()); if (V3.vistas.atual().tipo === 'cena' && !V3.naMao() && !comCena()) irPara('geral'); }); return true; };      // acabou: volta para a visão geral, se ninguém pegou a câmera
   /** Fechou o stage que já terminou: é a hora de o recebimento parar (cenas/parada.js), antes da saída. Fechou qualquer cena no meio: só volta para o mapa. */
   const fecharCena = () => { const terminou = V3.cenas.tocando('stage') && !V3.cenas.ocupado('stage'); COM_BOTAO.forEach(n => V3.cenas.parar(n)); if (terminou) emCena('parada'); }; $('#bFechar').addEventListener('click', fecharCena);
-  // passeio: o vídeo do processo (cenas/passeio.js) ou, enquanto ele não está pronto, um voo baixo por dentro do galpão, numa volta só e rápida. A câmera
+  // passeio: um voo baixo por dentro do galpão, numa volta só e rápida. A câmera
   // entra em cada setor, gira devagar lá dentro e dispara para o próximo: pico de velocidade no meio do caminho, freada na chegada. Nada de vista de
   // cima nem de volta por fora. Começa pelas ruas; pelo recebimento, PS, veículos e reatribuição ela só passa, no embalo.
   // Cada linha: setor, segundos até a linha seguinte, para onde ela olha (x e z), a distância, a inclinação e de que lado ela está, em graus
@@ -121,13 +121,13 @@ function tela(V3) {
   /** Para os testes: o passeio inteiro, sem precisar esperar por ele. */
   V3.rotaDoPasseio = {volta: VOLTA, onde: naRota};
   function comecarPasseio() {
-    sairDeDentro(); if (!descanso) fecharInfo(); marcarVista('passeio'); const video = V3.cenas.tocar('passeio'); if (video) { video.then(ate => { if (vista !== 'passeio') return; if (ate) irPara('geral'); else marcarVista(null); }); return; }
+    sairDeDentro(); if (!descanso) fecharInfo(); marcarVista('passeio');
     const [p, a] = naRota(0); passeio = {t: V3.agora() + CHEGA}; voar(p, a, CHEGA);
   }
-  function parar() { V3.cenas.parar('passeio'); V3.cenas.soltarCamera(); if (passeio) { passeio = null; ctl.autoRotate = false; } }
+  function parar() { V3.cenas.soltarCamera(); if (passeio) { passeio = null; ctl.autoRotate = false; } }
   V3.pararPasseio = parar;
   /** O passeio está na tela, pelo botão ou pelo modo standby? Enquanto ele dura, a tela é só do galpão. */
-  V3.noPasseio = () => !!passeio || V3.descansando() || V3.cenas.tocando('passeio');
+  V3.noPasseio = () => !!passeio || V3.descansando();
   // Pediram outra vista com o passeio andando: ele para. No modo standby ele continua, e é para a vista nova que a câmera volta quando a pessoa mexer.
   // No painel, o passeio e o "por dentro" guardam de onde a câmera saiu: V3.vistas.sair() acaba com eles e a devolve ao ponto exato.
   let deOnde = null;
@@ -162,7 +162,7 @@ function tela(V3) {
     pe.x = M3.clamp(pe.x, CASA.X0 + 1, CASA.X1 - 1); pe.z = M3.clamp(pe.z, CASA.Z0 + 1, CASA.Z1 - 0.4); const foi = Math.hypot(pe.x - x0, pe.z - z0); if (pe.ir && foi < v * 0.08) pe.ir = null; pe.fase += foi * 1.5;
     const d = direcao(pe); cam.position.set(pe.x, OLHO + (calmo ? 0 : Math.sin(pe.fase) * 0.055), pe.z); ctl.target.set(pe.x + d[0] * 6, cam.position.y + d[1] * 6, pe.z + d[2] * 6); cam.lookAt(ctl.target);
   }
-  addEventListener('keydown', e => { if (e.key === 'Escape') { if (tomou) { V3.vistas.sair(); return; } const video = passeio || ['passeio', 'abertura'].some(n => V3.cenas.tocando(n)); parar(); fecharCena(); fecharInfo(); if (!video) V3.ponte.tecla('Escape'); return; } if (!pe || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (/^(w|a|s|d|arrow.*|shift)$/.test(k)) { teclas.add(k); if (k.startsWith('arrow')) e.preventDefault(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { if (tomou) { V3.vistas.sair(); return; } const video = passeio || V3.cenas.tocando('abertura'); parar(); fecharCena(); fecharInfo(); if (!video) V3.ponte.tecla('Escape'); return; } if (!pe || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (/^(w|a|s|d|arrow.*|shift)$/.test(k)) { teclas.add(k); if (k.startsWith('arrow')) e.preventDefault(); } });
   addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventListener('blur', () => teclas.clear());
   { let id = null; const mover = e => { const r = joy.getBoundingClientRect(), k = r.width / 2; let x = (e.clientX - r.left - k) / k, y = (e.clientY - r.top - k) / k; const n = Math.max(1, Math.hypot(x, y)); vetor = [x / n, y / n]; bola.style.transform = `translate(${vetor[0] * 30}px,${vetor[1] * 30}px)`; };
     joy.addEventListener('pointerdown', e => { id = e.pointerId; joy.setPointerCapture(id); mover(e); }); joy.addEventListener('pointermove', e => { if (e.pointerId === id) mover(e); }); const fim = e => { if (e.pointerId !== id) return; id = null; vetor = [0, 0]; bola.style.transform = ''; }; joy.addEventListener('pointerup', fim); joy.addEventListener('pointercancel', fim); }
@@ -219,10 +219,10 @@ function tela(V3) {
   V3.animar(() => {
     const parado = V3.fluidez.semToque(), soMapa = !V3.fluidez.coberto && V3.ponte.ocioso();
     if (!descanso) {
-      if (parado < STANDBY || !soMapa || pe || passeio || comCena() || V3.cfg.cena || V3.cenas.tocando('abertura') || V3.cenas.tocando('passeio')) return;
+      if (parado < STANDBY || !soMapa || pe || passeio || comCena() || V3.cfg.cena || V3.cenas.tocando('abertura')) return;
       const b = botoes.find(b => b.getAttribute('aria-pressed') === 'true'); descanso = {camera: V3.vistas.guardar(), botao: b ? b.dataset.v : null}; document.body.classList.add('filme'); V3.ponte.filme(true); comecarPasseio(); return;
     }
-    if (parado > 1500 && soMapa) { if (!passeio && !V3.cenas.tocando('passeio')) comecarPasseio(); return; }      // acabou uma volta: começa outra
+    if (parado > 1500 && soMapa) { if (!passeio) comecarPasseio(); return; }      // acabou uma volta: começa outra
     const {camera, botao, nova} = descanso; descanso = null; baixo = null; parar(); document.body.classList.remove('filme'); V3.ponte.filme(false); marcarVista(botao); ctl.enabled = false; (nova ? V3.vistas.ir(nova, {ms: VOLTA_EM, preso: true}) : V3.vistas.voltar(camera, VOLTA_EM)).then(() => { ctl.enabled = !pe; });
   }, true);
 

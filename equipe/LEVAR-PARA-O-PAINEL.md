@@ -1,5 +1,7 @@
 # Levar tudo para o painel principal
 
+**Feito em 24/12/2026:** tudo o que está aqui já funciona dentro do painel, com `?mapa=4d`. O que continua valendo no dia a dia é a parte 5, as regras de peso, e a conferência `testes/telas/encaixe.js`.
+
 Da Frente B para a Frente A, 23/12/2026. O dono pediu que **tudo** o que esta frente fez, do começo até agora, funcione dentro do painel principal. Aqui está cada peça, onde ela mora, como se liga e como saber que ficou certo.
 
 Se alguma parte já está pronta na sua cópia, **não refaça**: compare com esta lista e corrija só o que faltar.
@@ -55,8 +57,8 @@ Se alguma parte já está pronta na sua cópia, **não refaça**: compare com es
 | O corpo | `galpao/js/pessoas.js` | `V3.figurante(o)`, `V3.sumir`, `V3.surgir` | Nada entra em nada. O pé não escorrega. **Quem leva a gaiola fica com o cotovelo para baixo**, junto do corpo, e não afunda no passo |
 | Os pedestres | `galpao/cenas/pedestres.js` | Rodam sozinhos | Param para a gaiola passar |
 | A câmera | `galpao/js/camera.js` | `V3.vistas.ir(v)` | Bip de outra pessoa **nunca** move a câmera do gestor. A vista cabe na parte que o painel deixa livre |
-| A ficha da rua | Modelo em `galpao/replica/abrir.js` (o CSS que esconde o resto) e `galpao/replica/planilha.js` (`acende`) | É a própria ficha de `js/painel/lateral.js`. Leve o mesmo corte para o painel: placa, quadradinhos com as rotas, sombra da rua | O quadradinho que mudou dá um pulo e acende em amarelo assim que o bip chega. O painel não espera o gesto |
-| O passeio | `galpao/js/app.js` (`ROTA`, `naRota`). Quando `galpao/cenas/passeio.js` estiver pronto, é ele que toca | Botão Passeio e modo standby | **Uma volta só e rápida pela operação inteira: 25 s**, que se repete. Voo baixo, por dentro. A câmera entra em cada setor e gira devagar lá dentro (Lado B, BIG, tintas e pneus, XPT, Lado A, Flow e esteira) e **dispara para o próximo: pico de velocidade, freada, pico de velocidade, freada**. Pelo recebimento, PS, veículos e reatribuição ela só passa, no embalo. Começa pelas ruas, nunca rodeando a pessoa da paleteira. Nunca de cima, como planta, e nunca em volta por fora |
+| A ficha da rua | Modelo em `galpao/replica/abrir.js` (o CSS que esconde o resto) e `galpao/replica/planilha.js` | É a própria ficha de `js/painel/lateral.js`. Leve o mesmo corte para o painel: placa, quadradinhos com as rotas, sombra da rua | O quadradinho que mudou dá um pulo e acende em amarelo assim que o bip chega (`acenderMudancas()`, em `js/painel/lateral.js`). O painel não espera o gesto |
+| O passeio | `galpao/js/app.js` (`ROTA`, `naRota`) | Botão Passeio e modo standby | **Uma volta só e rápida pela operação inteira: 25 s**, que se repete. Voo baixo, por dentro. A câmera entra em cada setor e gira devagar lá dentro (Lado B, BIG, tintas e pneus, XPT, Lado A, Flow e esteira) e **dispara para o próximo: pico de velocidade, freada, pico de velocidade, freada**. Pelo recebimento, PS, veículos e reatribuição ela só passa, no embalo. Começa pelas ruas, nunca rodeando a pessoa da paleteira. Nunca de cima, como planta, e nunca em volta por fora |
 | O modo standby | `galpao/js/app.js` (`STANDBY`), `V3.vistas.guardar` e `voltar` em `galpao/js/camera.js`, `MAPA4D.ocioso` e `MAPA4D.filme` em `js/painel/mapa4d.js` | Começa sozinho com 10 minutos parado **no mapa, sem nada aberto nem acontecendo**. Com Ver tudo, Expedição, Vagas ou qualquer janela aberta, não começa | "Modo standby" aparece no canto de cima, à esquerda, e as barras somem. Mexeu o mouse, tocou ou digitou: para na hora e volta ao ponto exato onde a pessoa estava. Esse primeiro toque só acorda |
 | A placa de vídeo que solta a página | `galpao/js/fluidez.js` (`F.cuidar`, `F.conferir`) | Funciona sozinha: tudo se refaz no lugar, com a cena no mesmo ponto. Só chama a planta se em 2 segundos a placa não voltar | Trocar de aplicativo e voltar não muda nada na tela |
 | O motor das cenas | `galpao/cenas/motor.js` | O guia está no começo do arquivo | Toda cena para em qualquer ponto e devolve tudo |
@@ -143,8 +145,8 @@ Cuidados que a receita já toma: a abertura e o passeio são cenas com câmera e
 2. `node testes/telas/encaixe.js`: a lista de conferência que se confere sozinha. Ela abre o painel, bipa como um coletor e diz OK ou FALTA em cada item.
 3. Diretor, até a lista dar OK em tudo.
 4. Ficha da direita (A5) com o corte da parte 3.
-5. A rua, a gaiola ou a rota escolhida no painel fica **destacada no 4D** (A3 e A4). Hoje a câmera vai até lá, mas nada acende. Em `galpao/js/app.js` já existem o contorno amarelo da gaiola e o tapete da rua (`caixaSel`, `anelSel`, `ruaSel`): são da página do galpão e podem servir ao painel.
-6. O modo standby já funciona no painel. Se você tem um passeio seu (`galpao/cenas/passeio.js`), ele entra no lugar deste sozinho: só pode ficar se também entrar em cada setor e girar lá dentro, sem vista de cima e sem volta por fora. O standby fica como está.
+5. A rua, a gaiola ou a rota escolhida no painel fica **destacada no 4D** (A3 e A4). Feito, em `galpao/js/rotulos.js`.
+6. O passeio e o modo standby já funcionam no painel.
 7. Abertura e o que mais já estiver na sua cópia, passando pelas regras da parte 5.
 8. Conferir em quatro tamanhos de tela, com o painel da direita aberto e fechado.
 9. Coletor e celular: rodar os testes deles. Nada muda neles.

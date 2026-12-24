@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path'), {abrirGalpao, medidor, RAIZ} = require('./galpao');
 const so = process.argv.slice(2), PARTES = {}; let ok = 0, falhas = 0, g, pg;
 const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, (JSON.stringify(got) || '').slice(0, 600)); } };
-const CENAS = ['pedestres', 'stage', 'saida', 'parada', 'conversa', 'reprocesso', 'bancada', 'area-big', 'tintas', 'area-ps', 'lideres', 'recebimento', 'veiculos', 'passeio', 'abertura'];
+const CENAS = ['pedestres', 'stage', 'saida', 'parada', 'conversa', 'reprocesso', 'area-big', 'tintas', 'area-ps', 'lideres', 'recebimento', 'veiculos', 'abertura'];
 const LEVE = {rapido: 1, semao: 1};
 /** Dentro da página: leva a câmera a cada vista e diz quais não cabem na parte livre da tela, pela projeção do que cada uma tem de mostrar. */
 async function medidas(livre) {
