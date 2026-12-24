@@ -175,9 +175,9 @@ V3.modulo('pessoas', V3 => {
     }
   }
   const ATRAS_PES = 0.16;                                              // quem empurra anda com os pés este tanto mais para trás
-  /** Até onde, à frente do corpo, dá para pisar: quem leva uma gaiola pisa antes dela, também na volta apertada. */
+  /** Até onde, à frente do corpo, dá para pisar: quem leva uma gaiola pisa antes dela, também na volta apertada. Quem puxa (coisa.atras) tem a frente livre. */
   function livreAFrente(p) {
-    const h = p.presa.D || p.presa.E; if (!h) return 9; const g = h.coisa, r = (g.ry || 0) - p.ry; return (g.x - p.x) * Math.sin(p.ry) + (g.z - p.z) * Math.cos(p.ry) - V3.GAIOLA.w / 2 * Math.abs(Math.sin(r)) - V3.GAIOLA.d / 2 * Math.abs(Math.cos(r)) - 0.47 * p.alt;
+    const h = p.presa.D || p.presa.E; if (!h || h.coisa.atras) return 9; const g = h.coisa, r = (g.ry || 0) - p.ry; return (g.x - p.x) * Math.sin(p.ry) + (g.z - p.z) * Math.cos(p.ry) - V3.GAIOLA.w / 2 * Math.abs(Math.sin(r)) - V3.GAIOLA.d / 2 * Math.abs(Math.cos(r)) - 0.47 * p.alt;
   }
   function pisar(p, q, dt, mx, mz, giro) {                             // mx, mz e giro: quanto o corpo andou e virou neste quadro
     const a = p.anda, reta = Math.hypot(mx, mz), tot = reta + Math.abs(giro) * 0.42, c = Math.cos(p.ry), s = Math.sin(p.ry); p.desce *= Math.exp(-dt * 6);
@@ -369,6 +369,7 @@ V3.modulo('pessoas', V3 => {
   });
   morador('goleiro', px(1497), pz(1369) + 0.42, G, com('mesa', mao(-0.24, 2.34, 0.9, [-0.1, 0.75, 0.66], [0, -0.66, 0.75], 0, 0.1, 0.012), mao(-0.86, 2.34, 0.9, [0.1, 0.75, 0.66], [0, -0.66, 0.75], 0, 0.1, 0.012)), {olha: -0.3});       // empurrando o volume
   morador('ps', px(1594), pz(1450), -G / 2 - 0.25, com('tela', mao(0.02, 2.2, 0.94, [-0.2, -0.2, 0.96], [0, -0.98, -0.2], 0.035, 0.3, 0.012), mao(-0.56, 2.84, 1.24, [0, 0.1, 1], [0.35, -0.93, 0.1], 0, 0.45, 0.03)));                       // um dedo na tela e a outra mão no mouse
-  morador('recebimento', px(2176) - 2.12, pz(249) - 1.0, G / 2, com('puxar', mao(0.24, 2.68, 1.06, [0, 0.38, 0.92], [0, -0.92, 0.38], 0.042, 0.95, 0), mao(-0.24, 2.68, 1.06, [0, 0.38, 0.92], [0, -0.92, 0.38], 0.042, 0.95, 0)));       // as duas mãos na alça
+  V3.PUXA = {braco: 0.44, alto: 2.36, D: mao(0.24, 0, 0, [0, -0.87, -0.5], [0, 0.5, -0.87], 0.042, 0.95, 0)};      // quem puxa a transpaleteira: a alça fica atrás do corpo, a esta distância e nesta altura
+  morador('recebimento', px(2176) - 1.97, pz(249) - 1.0, -G / 2, Object.assign(com('puxar', Object.assign({}, V3.PUXA.D, {p: [V3.PUXA.D.p[0], V3.PUXA.alto, -V3.PUXA.braco]})), {segura: ['coletor']}));       // entrando com o palete, uma mão na alça e o coletor na outra
   morador('area-big', px(147), pz(687), -G / 2, 'coletor'); morador('tintas', px(300), pz(1120), 0.2, 'bipar'); morador('lider-b', px(574), pz(860), -G / 2, 'prancheta'); morador('lider-topo', px(1200), pz(210), 0.5, 'prancheta');       // conferência, leitura e líderes (o de cima fica fora do caminho atrás da Rua 1)
 }, 60);

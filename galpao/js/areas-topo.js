@@ -78,6 +78,12 @@ V3.modulo('areas-topo', V3 => {
     // mesinha da impressora de etiquetas, com o rolo e o anteparo cinza
     const c = V3.mesa(px(635), px(683), pz(155), 1.25, 1.85, {painel: false}), X = px(656), Z = c.zc + 0.2; o.laje('#a9aeb7', px(664), c.h + 0.6, c.zc - 0.5, 1.35, 0.05, 1.2, {rx: PI / 2, rc: 0.07, b: 0.018}); for (const s of [-1, 1]) o.cubo('#7f8691', px(664) + s * 0.5, c.h + 0.1, c.zc - 0.42, 0.06, 0.2, 0.16, {b: 0.015});
     o.cubo('#1f232b', X, c.h + 0.21, Z, 0.64, 0.4, 0.62, {b: 0.075}); o.cubo('#2b303a', X, c.h + 0.41, Z - 0.05, 0.56, 0.05, 0.44, {b: 0.022}); o.cubo('#0c0e12', X, c.h + 0.17, Z + 0.305, 0.46, 0.035, 0.03, {b: 0.008}); o.laje('#fdfdfa', X, c.h + 0.13, Z + 0.4, 0.36, 0.006, 0.24, {rx: 0.32, rc: 0.012, b: 0.002}); lu.cubo('#61a9ff', X - 0.17, c.h + 0.3, Z + 0.312, 0.16, 0.08, 0.01, {b: 0.004}); lu.cil('#35d07f', X + 0.2, c.h + 0.3, Z + 0.312, 0.018, 0.012, {eixo: 'z', seg: 10}); rolinho(px(643), c.h, c.zc - 0.2, 0.12, 0.28);
+    // dentro da caixa aberta: o forro, um envelope, uma caixa branca e o volume que a pessoa tira, confere e devolve (V3.naPS, para cenas/topo.js)
+    const volume = b => { b.cubo('#cb9861', 0, 0, 0, 0.44, 0.26, 0.32, {b: 0.02}); b.cubo('#e6d0a8', 0, 0, 0, 0.446, 0.264, 0.07, {b: 0.004}); }, etiqueta = b => {
+      b.laje('#fdfdfa', 0, 0, 0, 0.27, 0.006, 0.19, {rc: 0.012, b: 0.002}); b.cubo('#c4161f', -0.09, 0.0042, -0.065, 0.06, 0.002, 0.03, {b: 0.0005}); b.cubo('#14161b', 0.03, 0.0042, -0.065, 0.15, 0.002, 0.018, {b: 0.0005}); [-0.1, -0.078, -0.05, -0.034, -0.008, 0.012, 0.04, 0.062, 0.078, 0.102].forEach((k, i) => b.cubo('#14161b', k, 0.0042, 0.025, i % 3 ? 0.009 : 0.016, 0.002, 0.1, {b: 0.0005})); };
+    const na = (a, h, b, ry) => ({x: px(710) + a * Math.cos(0.12) + b * Math.sin(0.12), y: y + h, z: zc - 0.05 + b * Math.cos(0.12) - a * Math.sin(0.12), ry: 0.12 + ry}), dentro = na(-0.12, 0.26, -0.08, 0.06), poe = (l, f) => o.em(l.x, l.y, l.z, l.ry, f);
+    poe(na(0, 0.09, 0, 0), () => o.cubo('#b98d5c', 0, 0, 0, 0.94, 0.09, 0.74, {b: 0.03})); poe(dentro, () => { volume(o); o.em(0, 0.134, 0, 0, () => etiqueta(o)); }); poe(na(0.33, 0.2, -0.05, 0.3), () => o.laje('#f0b91c', 0, 0, 0, 0.26, 0.12, 0.4, {rc: 0.05, b: 0.04})); poe(na(-0.05, 0.22, 0.24, 0.05), () => o.cubo('#eef0f3', 0, 0, 0, 0.5, 0.18, 0.16, {b: 0.02}));
+    V3.naPS = {volume, etiqueta, dentro, mesa: y, boca: {x: X, y: c.h + 0.13, z: Z + 0.46, ry: 0}};
     // gaiola de apoio com a prateleira de equipamentos: pastas, impressora, papel e o monitor
     const gx = px(722), gz = pz(163) - GD / 2, h = 1.98; V3.gaiolaSolta(gx, gz, {nivel: 0.42}); o.laje('#e6e8ec', gx, h, gz - 0.06, 1.86, 0.05, 1.36, {rc: 0.05}); for (const [i, k] of [['#c4161f', -0.32], ['#0f7d43', -0.12], ['#1b2fa0', 0.08]]) { o.cubo(i, gx + k, h + 0.35, gz - 0.35, 0.17, 0.62, 0.5, {b: 0.02}); o.cubo('#f3f3f0', gx + k, h + 0.42, gz - 0.097, 0.1, 0.22, 0.008, {b: 0.003}); }
     o.cubo('#1b1e25', gx - 0.05, h + 0.18, gz + 0.22, 0.86, 0.3, 0.52, {b: 0.06}); o.cubo('#0c0e12', gx - 0.05, h + 0.2, gz + 0.485, 0.62, 0.05, 0.02, {b: 0.006}); o.laje('#fbfbf8', gx - 0.05, h + 0.14, gz + 0.55, 0.44, 0.008, 0.22, {rc: 0.01, b: 0.002}); for (let i = 0; i < 4; i++) { o.laje('#f6f7f9', gx + 0.62 + i * 0.006, h + 0.045 + i * 0.03, gz + 0.12, 0.44, 0.028, 0.58, {ry: 0.24 + i * 0.03, rc: 0.012, b: 0.006}); o.laje('#f6f7f9', gx - 0.68, h + 0.045 + i * 0.03, gz - 0.1, 0.4, 0.028, 0.52, {ry: i * 0.02, rc: 0.012, b: 0.006}); }
@@ -95,20 +101,23 @@ V3.modulo('areas-topo', V3 => {
     V3.letreiro(1.1, 0.44, (g, W, H) => { g.fillStyle = '#f5f6f8'; g.fillRect(0, 0, W, H); V3.escrever(g, 'TAMPAS', W / 2, H / 2, H * 0.5, '#1b2468'); }, {x: bx, y: 1.12, z: bz + 0.875});
     const wx = px(1381), wz = pz(149) - 1.0; for (let i = 0; i < 9; i++) V3.palete(wx + (r() - 0.5) * 0.09, wz + (r() - 0.5) * 0.07, (r() - 0.5) * 0.03, i * 0.375, 0.94); }
 
-  // ===================== flow: paletes com filme encostados na parede e os que abastecem a bancada =====================
-  { const r = semente(27); for (const x of [1595, 1660, 1724, 1788, 1853, 1917, 1980]) V3.pilhaFilme(px(x), pz(152) - 1.0, r); V3.pilhaFilme(px(2009), pz(195) - 1.0, r); for (const x of [1467, 1530]) V3.pilhaFilme(px(x), pz(172) - 1.95, r, 0.75); V3.pilhaFilme(px(1369), pz(272) - 1.0, r, 0.86); V3.pilhaFilme(px(1635), pz(270) - 1.0, r, 0.86); }
+  // ===================== flow: paletes com filme encostados na parede e os que abastecem a bancada (o do lado da doca anda: ver cenas/topo.js) =====================
+  { const r = semente(27); for (const x of [1595, 1660, 1724, 1788, 1853, 1917, 1980]) V3.pilhaFilme(px(x), pz(152) - 1.0, r); V3.naDoca = V3.volumes(r); for (const x of [1467, 1530]) V3.pilhaFilme(px(x), pz(172) - 1.95, r, 0.75); V3.pilhaFilme(px(1369), pz(272) - 1.0, r, 0.86); V3.pilhaFilme(px(1635), pz(270) - 1.0, r, 0.86); }
 
   // ===================== bancadas dos dois lados da mesa de roletes =====================
   for (const [a, b, k] of [[1423, 1455, 1], [1538, 1570, -1]]) {
     const m = V3.mesa(px(a), px(b), pz(286), 4.2, 1.98, {prateleira: true}), y = m.h; V3.impressora(m.xc, y, m.zc - 1.12, -k * 0.33, 1.06);       // a frente vira um pouco para quem trabalha na bancada
     V3.coletor(m.xc - k * 0.05, y, m.zc + 0.9, 0.4 * k); rolinho(m.xc - k * 0.3, y, m.zc + 1.55, 0.13, 0.3); V3.bloco(m.xc + k * 0.25, y, m.zc + 1.5, 0.32, 0.24, '#f7f7f4'); rolinho(m.xc, 0.72, m.zc + 1.5, 0.15, 0.24); }
 
-  // ===================== recebimento: palete na transpaleteira azul =====================
-  V3.transpaleteira = (b, x, z, ry, garfo = true) => b.em(x, 0, z, ry, () => {   // garfos para +x, cabo para -x
-    const A = '#1257b8', E = '#0c3f8c'; if (garfo) for (const s of [-1, 1]) { b.laje(A, 1.5, 0.21, s * 0.42, 2.8, 0.1, 0.36, {rc: 0.15, b: 0.035}); b.geo(torno([[0, -0.12], [0.085, -0.12], [0.098, -0.105], [0.098, 0.105], [0.085, 0.12], [0, 0.12]], 14), '#e8e2d4', mtx(2.55, 0.1, s * 0.42, 0, 1, 1, 1, PI / 2)); }
-    b.cubo(A, 0.02, 0.34, 0, 0.42, 0.4, 1.24, {b: 0.09}); b.cubo(E, -0.06, 0.68, 0, 0.34, 0.42, 0.62, {b: 0.1}); b.cil('#c3c9d2', -0.05, 1.02, 0, 0.075, 0.42, {seg: 16}); b.cil('#20242c', -0.05, 0.92, 0, 0.115, 0.1, {seg: 16}); for (const s of [-1, 1]) b.geo(torno([[0, -0.07], [0.16, -0.07], [0.19, -0.04], [0.19, 0.04], [0.16, 0.07], [0, 0.07]], 18), '#14161b', mtx(-0.22, 0.19, s * 0.19, 0, 1, 1, 1, PI / 2));
-    b.tubo(A, [-0.16, 0.86, 0], [-0.9, 2.36, 0], 0.052, 12); b.dobrado('#15171d', [[-0.86, 2.3, 0], [-0.93, 2.4, 0.34], [-1.06, 2.68, 0.34], [-1.06, 2.68, -0.34], [-0.93, 2.4, -0.34], [-0.86, 2.3, 0]], 0.042, {raio: 0.12, seg: 10}); b.cubo('#c8261f', -1.0, 2.52, 0, 0.05, 0.16, 0.09, {b: 0.018, rz: 0.4}); b.dobrado('#101217', [[-0.94, 2.36, 0.06], [-0.6, 1.8, 0.1], [-0.2, 1.1, 0.12]], 0.016, {raio: 0.2, seg: 6}); });
-  V3.transpaleteira(o, px(2176), pz(249) - 1.0, 0); V3.pilhaFilme(px(2212), pz(250) - 1.0, semente(12), 0.8);
+  // ===================== transpaleteira azul: garfos para +x, cabo para -x =====================
+  // São duas peças: o corpo e o cabo, que sobe, desce e vira em volta do eixo dele (V3.transpaleteira.eixo). A do recebimento anda: ver cenas/topo.js.
+  const EIXO = [-0.16, 0.86], AZUL = '#1257b8', corpo = (b, garfo) => {
+    const E = '#0c3f8c'; if (garfo) for (const s of [-1, 1]) { b.laje(AZUL, 1.5, 0.21, s * 0.42, 2.8, 0.1, 0.36, {rc: 0.15, b: 0.035}); b.geo(torno([[0, -0.12], [0.085, -0.12], [0.098, -0.105], [0.098, 0.105], [0.085, 0.12], [0, 0.12]], 14), '#e8e2d4', mtx(2.55, 0.1, s * 0.42, 0, 1, 1, 1, PI / 2)); }
+    b.cubo(AZUL, 0.02, 0.34, 0, 0.42, 0.4, 1.24, {b: 0.09}); b.cubo(E, -0.06, 0.68, 0, 0.34, 0.42, 0.62, {b: 0.1}); b.cil('#c3c9d2', -0.05, 1.02, 0, 0.075, 0.42, {seg: 16}); b.cil('#20242c', -0.05, 0.92, 0, 0.115, 0.1, {seg: 16}); for (const s of [-1, 1]) b.geo(torno([[0, -0.07], [0.16, -0.07], [0.19, -0.04], [0.19, 0.04], [0.16, 0.07], [0, 0.07]], 18), '#14161b', mtx(-0.22, 0.19, s * 0.19, 0, 1, 1, 1, PI / 2));
+  }, cabo = b => {                                                     // o eixo dele fica em 0, 0, 0
+    b.tubo(AZUL, [0, 0, 0], [-0.74, 1.5, 0], 0.052, 12); b.dobrado('#15171d', [[-0.7, 1.44, 0], [-0.77, 1.54, 0.34], [-0.9, 1.82, 0.34], [-0.9, 1.82, -0.34], [-0.77, 1.54, -0.34], [-0.7, 1.44, 0]], 0.042, {raio: 0.12, seg: 10}); b.cubo('#c8261f', -0.84, 1.66, 0, 0.05, 0.16, 0.09, {b: 0.018, rz: 0.4}); b.dobrado('#101217', [[-0.78, 1.5, 0.06], [-0.44, 0.94, 0.1], [-0.04, 0.24, 0.12]], 0.016, {raio: 0.2, seg: 6});
+  };
+  V3.transpaleteira = (b, x, z, ry, garfo = true) => b.em(x, 0, z, ry, () => { corpo(b, garfo); b.em(EIXO[0], EIXO[1], 0, 0, () => cabo(b)); }); Object.assign(V3.transpaleteira, {eixo: EIXO, corpo, cabo});
 
   // ===================== caminhão da entrada (um objeto só, que pode andar na linha do tempo) =====================
   V3.caminhao = (() => {

@@ -159,10 +159,10 @@ V3.modulo('caixas', V3 => {
     for (let i = 0; i < 150; i++) { const a = q(); onda(q() * h, (q() - 0.5) * 34, 0.6 + q() * 2.4, a < 0.6 ? `rgba(255,255,255,${0.08 + q() * 0.34})` : `rgba(0,0,0,${0.1 + q() * 0.22})`); }
   }, {repete: true, dado: true});
   M.filme.bumpMap = texFilme; M.filme.bumpScale = 0.03; M.filme.alphaMap = texFilme; M.filme.opacity = 0.42; M.filme.vertexColors = true; M.filme.roughness = 0.16;
-  const F0 = {pos: [], nor: [], uv: [], ind: [], cor: []};
+  const novoFilme = () => ({pos: [], nor: [], uv: [], ind: [], cor: []}), F0 = novoFilme();
   const casco = p => { p.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const v = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), m = l => { const h = []; for (const q of l) { while (h.length > 1 && v(h[h.length - 2], h[h.length - 1], q) <= 1e-6) h.pop(); h.push(q); } h.pop(); return h; }; return m(p).concat(m(p.slice().reverse())); };
   // itens: [{x, z, w, d, ry, y0, y1}]; em cada altura o contorno é o casco do que existe ali; na vertical fica reto, sem afundar
-  V3.filme = (xc, zc, itens, y0) => {
+  V3.filme = (xc, zc, itens, y0, F = F0) => {
     const N = leve ? 28 : 60, NJ = leve ? 6 : 11, topo = Math.max(...itens.map(q => q.y1)) + 0.015, alt = topo - y0, R = [], K = [], q0 = 0.3;
     for (let j = 0; j <= NJ; j++) {
       const y = y0 + alt * j / NJ, p = [[-q0, -q0], [q0, -q0], [q0, q0], [-q0, q0]]; for (const q of itens) if (y >= q.y0 - 0.05 && y <= q.y1 + 0.03) { const c = Math.cos(q.ry || 0), s = Math.sin(q.ry || 0), k = q.mole ? 0.86 : 1; for (const a of [-1, 1]) for (const b of [-1, 1]) { const u = a * q.w / 2 * k, v = b * q.d / 2 * k; p.push([q.x - xc + u * c + v * s, q.z - zc - u * s + v * c]); } }
@@ -173,13 +173,14 @@ V3.modulo('caixas', V3 => {
     for (let i = 0; i < N; i++) for (let a = 0; a < NJ;) { let m = a + 1, ms = -1e9; for (let b = a + 1; b <= NJ; b++) { const s = (R[b][i] - R[a][i]) / (b - a); if (s >= ms) { ms = s; m = b; } } for (let b = a + 1; b < m; b++) R[b][i] = R[a][i] + ms * (b - a); a = m; }     // filme esticado: sem barriga para dentro
     const pos = [], uv = [], ind = [], cor = [], aneis = R.map((l, j) => [l, y0 + alt * j / NJ, K[j], 1]); aneis.push([R[NJ].map(v => v - 0.05), topo + 0.012, K[NJ], 1.25], [R[NJ].map(v => v * 0.8 - 0.06), topo + 0.004, K[NJ].map(() => 0), 0]);
     aneis.forEach(([l, y, k, a], j) => { let c = 0; for (let i = 0; i <= N; i++) { const f = i / N * Math.PI * 2, v = l[i % N]; pos.push(xc + Math.cos(f) * v, y, zc + Math.sin(f) * v); if (i) c += v * Math.PI * 2 / N; uv.push(c / 2.6, (y - y0) / 2.2 + (j > NJ ? (j - NJ) * 0.1 : 0)); cor.push(1, 1, 1, Math.min(2.2, 0.62 + 1.25 * k[i % N]) * a); } if (j) for (let i = 0; i < N; i++) { const b = (j - 1) * (N + 1) + i; ind.push(b, b + N + 1, b + 1, b + 1, b + N + 1, b + N + 2); } });
-    const g = V3.malha(pos, null, ind, uv), n = g.attributes.normal.array, b0 = F0.pos.length / 3, liso = (a, b) => { for (let k = 0; k < 3; k++) { const m = (n[a * 3 + k] + n[b * 3 + k]) / 2; n[a * 3 + k] = n[b * 3 + k] = m; } }; for (let j = 0; j < aneis.length; j++) liso(j * (N + 1), j * (N + 1) + N);
-    for (const v of pos) F0.pos.push(v); for (const v of n) F0.nor.push(v); for (const v of uv) F0.uv.push(v); for (const v of cor) F0.cor.push(v); for (const v of ind) F0.ind.push(v + b0);
+    const g = V3.malha(pos, null, ind, uv), n = g.attributes.normal.array, b0 = F.pos.length / 3, liso = (a, b) => { for (let k = 0; k < 3; k++) { const m = (n[a * 3 + k] + n[b * 3 + k]) / 2; n[a * 3 + k] = n[b * 3 + k] = m; } }; for (let j = 0; j < aneis.length; j++) liso(j * (N + 1), j * (N + 1) + N);
+    for (const v of pos) F.pos.push(v); for (const v of n) F.nor.push(v); for (const v of uv) F.uv.push(v); for (const v of cor) F.cor.push(v); for (const v of ind) F.ind.push(v + b0); return F;
   };
-  V3.fecharFilmes = () => { if (!F0.ind.length) return; const g = V3.malha(F0.pos, F0.nor, F0.ind, F0.uv); g.setAttribute('color', new THREE.Float32BufferAttribute(F0.cor, 4)); const m = new THREE.Mesh(g, M.filme); m.name = 'filme'; m.renderOrder = 4; V3.cena.add(m); };
+  const geoFilme = F => { const g = V3.malha(F.pos, F.nor, F.ind, F.uv); g.setAttribute('color', new THREE.Float32BufferAttribute(F.cor, 4)); return g; }; V3.geoDoFilme = (itens, y0) => geoFilme(V3.filme(0, 0, itens, y0, novoFilme()));      // o filme de uma carga só, que pode andar
+  V3.fecharFilmes = () => { if (!F0.ind.length) return; const m = new THREE.Mesh(geoFilme(F0), M.filme); m.name = 'filme'; m.renderOrder = 4; V3.cena.add(m); };
 
   // ---------- palete de madeira, plataforma preta com rodízios, fitas de arquear ----------
-  const geoPalete = V3.geoDe(o => {
+  const geoPalete = V3.geoPalete = V3.geoDe(o => {
     const tab = ['#bd8a4c', '#ae7a3e', '#c69458', '#a9733a', '#b98548', '#c28e50', '#ad7a3f'];
     for (let i = 0; i < 7; i++) o.cubo(tab[i], -1.09 + i * 0.363, 0.34, (i % 3 - 1) * 0.012, 0.3, 0.065, 2.05, {b: 0.02, ry: (i % 2 - 0.5) * 0.008});
     for (const z of [-0.92, 0, 0.92]) { o.cubo('#9c6a32', 0, 0.275, z, 2.46, 0.065, 0.22, {b: 0.02}); for (const x of [-1.1, 0, 1.1]) o.cubo('#91602a', x, 0.155, z, 0.24, 0.175, 0.22, {b: 0.022}); o.cubo('#a37036', 0, 0.036, z, 2.46, 0.065, 0.22, {b: 0.02}); }
@@ -234,12 +235,20 @@ V3.modulo('caixas', V3 => {
     for (let i = 0; i < niveis; i++) loteCaixa.add(mtx(x + (r() - 0.5) * 0.03, y + h * (i + 0.5), z + (r() - 0.5) * 0.03, (r() - 0.5) * 0.02, topo = w - i * 0.05, h - 0.012, d - i * 0.03), null, t);
     V3.fitas(o, x, y, z, w, h * niveis, d); return y + h * niveis;
   };
+  /** Arruma volumes variados num palete, em duas camadas: por(saco, x, y, z, w, h, d, giro) para cada um, a partir do meio do tampo. Devolve a altura da carga. */
+  V3.empilhar = (r, alto, por) => {
+    const j = k => (r() - 0.5) * k, h1 = 0.72 + r() * 0.3, h2 = (0.85 + r() * 0.5) * alto, W = 2.26, D = 1.78, n1 = 2 + Math.floor(r() * 2), n2 = 1 + Math.floor(r() * 3), am = r();
+    for (let i = 0; i < n1; i++) { const w = W / n1, s = am < 0.4 && i === n1 - 1; por(s, w * (i + 0.5) - W / 2, 0, s ? 0 : j(0.05), w - (s ? 0.02 : 0.03), h1 * (s ? 0.98 : 1), D - (s ? 0.1 : r() * 0.12), s ? 0 : j(0.025)); }
+    for (let i = 0; i < n2; i++) { const w = W / n2, hh = h2 * (0.8 + r() * 0.2), s = am > 0.72 && i === 0; por(s, w * (i + 0.5) - W / 2, h1, s ? 0 : j(0.05), w - (s ? 0.04 : 0.05), hh * (s ? 0.72 : 1), D - (s ? 0.16 : 0.08 + r() * 0.2), s ? 0 : j(0.05)); }
+    return h1 + h2;
+  };
+  const tipoDeCaixa = r => (r() < 0.2 ? 'branca' : r() < 0.12 ? 'vermelha' : 'parda');
+  /** A mesma arrumação, só como lista, para uma carga que anda (cenas/topo.js). Sorteia na mesma ordem de V3.pilhaFilme. */
+  V3.volumes = (r, alto = 1) => { const l = []; V3.empilhar(r, alto, (saco, x, y, z, w, h, d, ry) => l.push({saco, x, y, z, w, h, d, ry, pele: saco ? null : V3.pele(tipoDeCaixa(r), r)})); return l; };
   V3.pilhaFilme = (x, z, r, alto = 1) => {                                         // caixas variadas no palete, cobertas com filme
-    const y = V3.palete(x, z), itens = [], j = k => (r() - 0.5) * k, tipo = () => r() < 0.2 ? 'branca' : r() < 0.12 ? 'vermelha' : 'parda', h1 = 0.72 + r() * 0.3, h2 = (0.85 + r() * 0.5) * alto, W = 2.26, D = 1.78, n1 = 2 + Math.floor(r() * 2), n2 = 1 + Math.floor(r() * 3), am = r();
-    const por = (saco, cx, y0, cz, w, h, d, ry) => { itens.push({x: cx, z: cz, w, d, ry, y0, y1: y0 + h * (saco ? 0.94 : 1), mole: saco}); if (saco) V3.saco(cx, y0, cz, w, h, d); else V3.caixa(cx, y0, cz, w, h, d, {tipo: tipo(), r, ry}); };
-    for (let i = 0; i < n1; i++) { const w = W / n1, s = am < 0.4 && i === n1 - 1; por(s, x - W / 2 + w * (i + 0.5), y, z + (s ? 0 : j(0.05)), w - (s ? 0.02 : 0.03), h1 * (s ? 0.98 : 1), D - (s ? 0.1 : r() * 0.12), s ? 0 : j(0.025)); }
-    for (let i = 0; i < n2; i++) { const w = W / n2, hh = h2 * (0.8 + r() * 0.2), s = am > 0.72 && i === 0; por(s, x - W / 2 + w * (i + 0.5), y + h1, z + (s ? 0 : j(0.05)), w - (s ? 0.04 : 0.05), hh * (s ? 0.72 : 1), D - (s ? 0.16 : 0.08 + r() * 0.2), s ? 0 : j(0.05)); }
-    V3.filme(x, z, itens, y - 0.1); return y + h1 + h2;
+    const y = V3.palete(x, z), itens = [], topo = V3.empilhar(r, alto, (saco, cx, y0, cz, w, h, d, ry) => {
+      cx += x; cz += z; y0 += y; itens.push({x: cx, z: cz, w, d, ry, y0, y1: y0 + h * (saco ? 0.94 : 1), mole: saco}); if (saco) V3.saco(cx, y0, cz, w, h, d); else V3.caixa(cx, y0, cz, w, h, d, {tipo: tipoDeCaixa(r), r, ry});
+    }); V3.filme(x, z, itens, y - 0.1); return y + topo;
   };
 }, 5);
 V3.modulo('filme-fim', V3 => V3.fecharFilmes(), 97);
