@@ -35,6 +35,17 @@ V3.modulo('poses', V3 => {
   pose('ouve', 'parado', {E: mao(-0.1, 2.5, 0.5, [0.9, 0.1, 0.3], [0, 0.2, -0.98], 0, 0.3, 0.01), D: mao(0.12, 2.42, 0.56, [-0.9, 0.1, 0.3], [0, 0.2, -0.98], 0, 0.3, 0.01)}, {k: 6});
   pose('cola', 'mesa', {D: mao(0.16, 2.72, 0.98, [-0.3, -0.25, 0.92], [0, -0.97, -0.25], 0.02, 0.1, 0.02), E: mao(-0.36, 2.5, 0.94, [0.25, 0.1, 0.96], [0.95, 0, -0.25], 0.02, 0.2, 0.01)});
   pose('pare', 'parado', {D: mao(0.5, 3.92, 0.62, [0, 0.98, 0.18], [0, -0.18, 0.98], 0, 0.05, 0.01)});
+  // quem fala abre a mão na frente do corpo, com a palma para cima, e a outra acompanha ou fica solta
+  const fala = (k, D, E) => V3.pose('parado', {k, pega: {D, E}}), aberta = (x, y, z, f, n) => mao(x, y, z, f, n, 0, 0.12, 0.018);
+  V3.FALA = [fala(2, null, aberta(-0.34, 2.8, 0.84, [0.16, 0.2, 0.97], [0.3, 0.9, -0.25])), fala(4, null, aberta(-0.56, 2.94, 0.88, [-0.2, 0.3, 0.93], [0.2, 0.92, -0.3])),
+    fala(3, aberta(0.5, 2.78, 0.76, [0.16, 0.24, 0.96], [-0.25, 0.92, -0.25]), aberta(-0.5, 2.78, 0.76, [-0.16, 0.24, 0.96], [0.25, 0.92, -0.25])), fala(5, aberta(0.26, 2.62, 0.74, [-0.2, 0.12, 0.97], [-0.55, 0.8, -0.2]), aberta(-0.26, 2.68, 0.78, [0.2, 0.12, 0.97], [0.55, 0.8, -0.2]))];
+  // descanso de quem parou o serviço: mãos na cintura, uma só, braços cruzados, espreguiçando e enxugando a testa
+  const longe = (h, abre) => Object.assign(h, {abre}), naCintura = l => longe(mao(l * 0.45, 2.6, 0.06, [-l * 0.35, -0.45, 0.82], [-l * 0.95, 0, -0.3], 0, 0.35, 0.012), 2.4), noAlto = l => longe(mao(l * 0.2, 4.55, -0.02, [-l * 0.35, 0.93, -0.1], [-l * 0.3, 0, 0.95], 0, 0.1, 0.012), 1.2);
+  pose('cintura', 'parado', {D: naCintura(1), E: naCintura(-1)}, {k: 3}); pose('umaNaCintura', 'parado', {D: naCintura(1)}, {k: 2, cE: [2, 3], cD: [-8, 10]});
+  pose('cruza', 'parado', {D: longe(mao(-0.3, 2.98, 0.5, [-0.92, 0.32, -0.1], [-0.1, -0.2, -0.97], 0, 0.25, 0.012), 0.9), E: longe(mao(0.26, 2.76, 0.56, [0.92, 0.3, -0.2], [0.1, -0.2, -0.97], 0, 0.25, 0.012), 0.9)}, {k: 4, cE: [2, 3], cD: [-6, 8]});
+  pose('alonga', 'parado', {D: noAlto(1), E: noAlto(-1)}, {k: -14, t: -7}); pose('enxuga', 'parado', {D: longe(mao(0.06, 4.1, 0.46, [-0.9, 0.4, 0.15], [0, 0.1, 1], 0, 0.3, 0.02), 1.6)}, {k: 6});
+  /** O rosto de alguém, para olhar com a.mira(). baixa: quem olha abaixa a cabeça este tanto. */
+  V3.rosto = p => { const o = {baixa: 0, get x() { return p.x; }, get y() { return p.piso + 3.95 * p.alt - o.baixa; }, get z() { return p.z; }}; return o; };
 
   // ===================== gestos: várias poses em sequência, com preparação, ação e acomodação (a.gesto('bipar', {alvo})) =====================
   // Em todos, o olhar vai antes da mão. `a` é o ator da cena; `aoBip` acontece no instante do bip.
@@ -44,6 +55,8 @@ V3.modulo('poses', V3 => {
   };
   const naPrancheta = (p, eixo) => { const q = V3.noObjeto(p, 'prancheta', 0, -0.02, -0.06); return q ? q[eixo] : 0; };
   V3.GESTOS = {
+    /** Que sim, com a cabeça. olho: o V3.rosto() para onde a pessoa está olhando agora. */
+    concorda(a, {olho, vezes = 1}) { let t = 0; return a.c.tarefa(dt => { t += dt / 0.44; olho.baixa = t < vezes ? 0.36 * Math.sin(Math.PI * (t % 1)) ** 2 : 0; return t >= vezes; }); },
     /** Bipa um ponto: olha, leva o coletor até a mira, aperta, confere na tela dele e abaixa. anel: a gaiola que esse bip acendeu. */
     async bipar(a, {alvo, anel, aoBip} = {}) {
       const com = !!a.naMao('prancheta'); a.mira(alvo, 0.18); await a.c.espera(0.07); const m = V3.mirar(a.p, alvo, com ? 'miraSaida' : 'mira'); await a.pose(m, 0.34, {antes: 0.45, depois: 0.5}); await a.c.espera(0.03);

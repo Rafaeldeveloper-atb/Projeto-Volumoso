@@ -73,34 +73,53 @@ V3.modulo('esteira', V3 => {
   for (const [a, b] of [[1190, 1450], [1541, 1802]]) for (const sg of [-1, 1]) o.cubo('#c9a13a', (px(a) + px(b)) / 2, YX + 0.135, zx + sg * (LX / 2 + 0.02), px(b) - px(a), 0.03, 0.06, {b: 0.012});
 
   // ---------- pacotes ----------
-  // Parados, como no desenho: um em cada carretilha, os do XPT, os da mesa de cima e os do goleiro.
+  // Parados: um na ponta de cada carretilha, esperando ir para a gaiola, os do XPT, os da mesa de cima e os do goleiro.
   const rP = semente(5), parado = (x, y, z, k = 1, tipo) => V3.caixa(x, y, z, (0.62 + rP() * 0.2) * k, (0.5 + rP() * 0.14) * k, (0.55 + rP() * 0.15) * k, {ry: (rP() - 0.5) * 0.3, tipo, r: rP});
-  const XB = [1454, 1413, 1372, 1454, 1413, 1372, 1454], XA = [1675, 1634, 1716, 1675, 1634, 1716, 1675];
-  for (const r of RUAS) parado(px(r.lado === 'B' ? XB[r.n - 1] : XA[r.n - 1]), r.trilho.y, r.zc);
+  for (const r of RUAS) parado(r.lado === 'B' ? r.trilho.x0 + 0.62 : r.trilho.x1 - 0.62, r.trilho.y, r.zc);
   for (const [x, t] of [[1231, 'parda'], [1309, 'parda'], [1427, 'branca'], [1601, 'parda'], [1707, 'vermelha']]) parado(px(x), YX, zx, 1.25, t);
-  for (const [x, y, t] of [[1480, 1315, 'parda'], [1510, 1354, 'vermelha']]) parado(px(x), mesa.y, pz(y), 1.3, t);
-  for (const [x, z, t, w, h, d, ry] of [[0.84, 0.74, 'parda', 0.78, 0.6, 0.66, 0.06], [1.62, 1.74, 'branca', 0.8, 0.56, 0.66, -0.12], [2.56, 2.3, 'parda', 0.78, 0.66, 0.7, 0.1]]) V3.caixa(px(1457) + x, ALT + 0.1, pz(193) + z, w, h, d, {tipo: t, ry, r: rP});
-  V3.saco(px(1457) + 2.5, ALT + 0.1, pz(193) + 0.98, 0.84, 0.44, 0.62, {ry: 0.1});
+  for (const [x, y, t] of [[1469, 1315, 'parda'], [1510, 1354, 'vermelha']]) parado(px(x), mesa.y, pz(y), 1.3, t);
+  // os que esperam em cima da mesa da bancada: [x, z, tipo, largura, altura, fundo, giro]. Ficam ali até uma cena mandar descer (V3.esteiraCentral.solto)
+  const NA_MESA = [[0.84, 0.74, 'parda', 0.78, 0.6, 0.66, 0.06], [1.62, 1.74, 'branca', 0.8, 0.56, 0.66, -0.12], [2.56, 2.3, 'parda', 0.78, 0.66, 0.7, 0.1]].map(([x, z, t, w, h, p, ry]) => ({x: px(1457) + x, y: ALT + 0.1 + h / 2, z: pz(193) + z, ry, w, h, p, pele: V3.pele(t, rP)}));
+  NA_MESA.push({x: px(1457) + 2.5, y: ALT + 0.1 + 0.22, z: pz(193) + 0.98, ry: 0.1 + V3.meiaVolta(), w: 0.84, h: 0.44, p: 0.62, saco: true});
 
   // Andando: descem pela correia; quase todos entram na carretilha de uma rua (à esquerda no Lado B, à direita no A),
   // correm até a ponta e somem no estágio; os outros seguem até o goleiro.
-  const N = V3.fraco ? 26 : 38, im = V3.instanciar(V3.geoCaixa, V3.M.caixa, N, true), sacos = V3.instanciar(V3.geoSaco, V3.M.saco, N), pac = [];
-  im.castShadow = sacos.castShadow = false; V3.cena.add(im, sacos); V3.porLonge(sacos, V3.geoSaco, V3.geoSacoErmo, [EX, Z0, EX, Z1]); const so = V3.fraco ? null : V3.instanciar(V3.geo.cub, new THREE.MeshBasicMaterial(), N); if (so) { V3.silhueta(so); so.layers.set(1); V3.vivo(marca => { for (const p of pac) if (p.onde) marca(p.onde.x, p.onde.y, p.onde.z, 0.9); }); }
+  const NA = V3.fraco ? 26 : 38, N = NA + 6, im = V3.instanciar(V3.geoCaixa, V3.M.caixa, N, true), sacos = V3.instanciar(V3.geoSaco, V3.M.saco, N), pac = [];      // os 6 últimos lugares são dos volumes soltos
+  im.castShadow = sacos.castShadow = false; im.name = sacos.name = 'volumes'; V3.cena.add(im, sacos); V3.porLonge(sacos, V3.geoSaco, V3.geoSacoErmo, [EX, Z0, EX, Z1]); const so = V3.fraco ? null : V3.instanciar(V3.geo.cub, new THREE.MeshBasicMaterial(), N); if (so) { V3.silhueta(so); so.layers.set(1); V3.vivo(marca => { for (const p of pac) if (p.onde) marca(p.onde.x, p.onde.y, p.onde.z, 0.9); }); }
   const blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#05070d', transparent: true, opacity: V3.fraco ? 0.34 : 0.16, depthWrite: false}), N); blob.frustumCulled = false; blob.renderOrder = 2; V3.cena.add(blob);
   const VEL = 2.6, COMP = Z1 - Z0, sorte = semente(99);
   function novo(p, d) {
     p.d = d; p.saco = sorte() < 0.13; p.w = 0.55 + sorte() * 0.32; p.h = 0.3 + sorte() * 0.34; p.p = 0.5 + sorte() * 0.36; p.dx = (sorte() - 0.5) * 0.3; p.ry = (sorte() - 0.5) * 0.4;
     p.rua = sorte() < 0.86 ? RUAS[Math.floor(sorte() * 14)] : null; const pl = V3.pele(sorte() < 0.16 ? 'branca' : 'parda', sorte); im.geometry.attributes.pele.setXY(p.i, pl[0], pl[1]); im.geometry.attributes.pele.needsUpdate = true;
   }
-  for (let i = 0; i < N; i++) { const p = {i}; pac.push(p); novo(p, -i * (COMP + 8) / N + COMP); }
-  const ZR = V3.ZERO;
+  for (let i = 0; i < NA; i++) { const p = {i}; pac.push(p); novo(p, -i * (COMP + 8) / NA + COMP); }
+  const ZR = V3.ZERO, suave = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, entre = (a, b, k) => a + (b - a) * k, E = V3.esteiraCentral, soltos = []; let fechada = false;
+  /** Entra de novo, atrás do último da fila. A distância é a que deixa um volume virar para a rua dele sem encostar no de trás. */
+  const naFila = p => { novo(p, 0); p.d = pac.reduce((d, q) => (q === p || q.solto ? d : Math.min(d, q.d - (q.p + p.p) / 2 - (q.w + p.w) / 4)), 0) - 0.1 - sorte() * 0.3; };
+  /**
+   * Um volume solto: fica onde x, y, z (o meio dele) e ry disserem, e quem o segura muda esses números. o: {x, y, z, ry, w, h, p (o fundo), pele, saco}.
+   * desce(): rola pela mesa, um atrás do outro, entra na correia e vai embora com os outros. volta(seg): de novo no lugar de sempre.
+   */
+  E.solto = o => {
+    const p = Object.assign({solto: true, i: NA + soltos.length, k: 1, d: null, de: null, vel: 0, dx: 0, rua: null, casa: {x: o.x, y: o.y, z: o.z, ry: o.ry}}, o), pele = im.geometry.attributes.pele; if (p.pele) { pele.setXY(p.i, p.pele[0], p.pele[1]); pele.needsUpdate = true; } pac.push(p); soltos.push(p);
+    p.desce = () => { p.de = {x: p.x, y: p.y, z: p.z, ry: p.ry}; p.vel = 0; p.dx = (sorte() - 0.5) * 0.16; p.rua = RUAS[Math.floor(sorte() * RUAS.length)]; };
+    p.volta = (seg = 0) => { Object.assign(p, p.casa, {d: null, de: null}); p.k = seg ? 0 : 1; p.cresce = seg ? 1 / seg : 0; }; return p;
+  };
+  E.mesa = NA_MESA.map(E.solto);
+  /** true: a bancada parou, e nenhum volume novo entra na correia. false: volta a entrar. */
+  E.fechar = v => { fechada = v; };
+  function rolar(p, dt, passo) {                                       // na mesa de roletes: pega velocidade, guarda distância de quem vai na frente e se ajeita no meio da correia
+    const c = p.de, frente = soltos.reduce((z, q) => (q !== p && q.k && !(q.naMao && !q.de && q.d === null) && (q.z > p.z || (q.z === p.z && q.i < p.i)) ? Math.min(z, q.z - (q.p + p.p) / 2 - 0.05) : z), 1e9);
+    p.vel = Math.min(VEL, p.vel + dt * 4); const z = Math.max(p.z, Math.min(p.z + p.vel * passo, frente)); if (z - p.z < p.vel * passo * 0.5) p.vel *= 0.8; p.z = z; const k = suave((z - c.z) / (Z0 - c.z)); p.x = entre(c.x, EX + p.dx, k); p.ry = c.ry * (1 - k); p.y = entre(c.y, ALT + p.h / 2 + 0.01, suave((z - Z0 + 0.4) / 0.4));
+    if (z >= Z0) { p.d = z - Z0; p.de = null; p.ry = 0; }
+  }
   function por(p) {
     const y = ALT + (p.h / 2) + 0.01; let x = EX + p.dx, z = Z0 + p.d, yy = y, k = 1, ry = p.ry;
     if (p.d < 0) return null;
-    k = Math.min(1, p.d / 0.7 + 0.15);
+    if (!p.solto) k = Math.min(1, p.d / 0.7 + 0.15);
     if (p.rua) {
       const t = p.rua.trilho, dv = t.z - Z0, sg = p.rua.lado === 'B' ? -1 : 1;
-      if (p.d > dv) { const a = p.d - dv, q = Math.min(1, a / 1.1); x = EX + p.dx * (1 - q) + sg * a; z = t.z; yy = y + (t.y - ALT) * Math.min(1, Math.max(0, (a - 0.5) / 0.6)); const lim = Math.abs((sg < 0 ? t.x0 : t.x1) - EX) - 0.5; if (a > lim) return null; k = Math.min(1, (lim - a) / 0.6); }
+      if (p.d > dv) { const f = p.d - dv, a = f < 0.55 ? 2 * f : f + 0.55, q = Math.min(1, a / 1.1); x = EX + p.dx * (1 - q) + sg * a; z = t.z; yy = y + (t.y - ALT) * Math.min(1, Math.max(0, (a - 0.5) / 0.6)); const lim = Math.abs((sg < 0 ? t.x0 : t.x1) - EX) - 1; if (a > lim) return null; k = Math.min(1, (lim - a) / 0.6); }
     } else if (p.d > COMP - 0.2) { const a = p.d - COMP + 0.2; if (a > 2.6) return null; yy = y - 0.05; k = Math.min(1, (2.6 - a) / 0.7); }
     return {x, y: yy, z, k, ry};
   }
@@ -109,10 +128,12 @@ V3.modulo('esteira', V3 => {
     if (V3.calmo && feito) return; feito = true;
     const v = V3.calmo ? 0 : VEL * V3.esteiraCentral.ritmo * dt; texCorreia.offset.y = (texCorreia.offset.y + v / 2.6) % 1;
     for (const p of pac) {
-      p.d += v; let q = por(p); if (!q && p.d > 0) { novo(p, -sorte() * 2); q = null; }
-      p.onde = q; const m = q ? mtx(q.x, q.y - p.h * (1 - q.k) / 2, q.z, q.ry, p.w * q.k, p.h * q.k, p.p * q.k) : ZR;
+      let q; if (p.solto && p.d === null) { if (p.cresce && (p.k = Math.min(1, p.k + dt * p.cresce)) === 1) p.cresce = 0; if (p.de) rolar(p, dt, v / VEL); q = p.k ? p : null; }
+      else if (p.solto) { if (p.k) { p.d += v; if ((q = por(p))) Object.assign(p, {x: q.x, y: q.y, z: q.z}); else p.k = 0; } }      // saiu da esteira: não aparece mais, até a volta()
+      else { if (p.d >= 0 || !fechada) p.d += v; q = por(p); if (!q && p.d > 0) { naFila(p); q = null; } }
+      q = q || null; const chao = q && (!p.solto || p.de || p.d !== null || (V3.fraco && !p.naMao)); p.onde = q; const m = q ? mtx(q.x, q.y - p.h * (1 - q.k) / 2, q.z, q.ry, p.w * q.k, p.h * q.k, p.p * q.k) : ZR;
       im.setMatrixAt(p.i, p.saco ? ZR : m); sacos.setMatrixAt(p.i, p.saco ? m : ZR);
-      if (so) so.setMatrixAt(p.i, m); blob.setMatrixAt(p.i, q ? mtx(q.x + 0.05, q.y - p.h / 2 + 0.012, q.z - 0.03, q.ry, p.w * 1.18 * q.k, 1, p.p * 1.18 * q.k) : ZR);
+      if (so) so.setMatrixAt(p.i, m); blob.setMatrixAt(p.i, chao ? mtx(q.x + 0.05, q.y - p.h / 2 + 0.012, q.z - 0.03, q.ry, p.w * 1.18 * q.k, 1, p.p * 1.18 * q.k) : ZR);
     }
     im.instanceMatrix.needsUpdate = sacos.instanceMatrix.needsUpdate = blob.instanceMatrix.needsUpdate = true; if (so) { so.instanceMatrix.needsUpdate = true; V3.sombraViva(); }
   });

@@ -21,6 +21,7 @@
 //   await a.aparece()           no lugar, sem vir andando              await a.desaparece()
 //   a.segura('coletor')         na mão, até soltar                     a.naMao('prancheta')    onde está o que ela segura
 //   await a.empurra(g, […])     empurra alguma coisa                   await a.leva(p)         leva a gaiola do turno para a expedição
+//   await a.ajeita([x, z], 0.8)   passinhos curtos, sem virar: para encostar numa mesa ou sair dela
 //   await a.volta()             volta andando para o posto dela        a.vaiEmbora(…)          sai sozinha enquanto a cena segue
 //   await a.entraPor('expedicao', […])   e   await a.saiPor('expedicao', […])   (quem sai por uma passagem some)
 // Acabou, parou no meio ou deu erro: gente, objetos e câmera voltam sozinhos ao que eram.
@@ -69,6 +70,8 @@ V3.modulo('cenas', V3 => {
       const p = this.p, para = () => (typeof alvo === 'number' ? alvo : Math.atan2(ponto(alvo)[0] - p.x, ponto(alvo)[1] - p.z));
       return this.c.tarefa(dt => { const d = volta(para() - p.ry), k = Math.min(1, Math.abs(d) * 2); p.ry += limite(d, gira * dt * Math.max(0.25, k)); p.anda = Math.min(0.5, k * 0.5); if (Math.abs(d) > 0.01) return false; p.anda = 0; return true; });
     }
+    /** Passinhos curtos até um ponto bem perto, sem virar o corpo: para sair de uma mesa ou encostar nela sem dar uma passada inteira. */
+    ajeita([x, z], seg = 0.8) { const p = this.p, x0 = p.x, z0 = p.z; let t = 0; return this.c.tarefa(dt => { t = Math.min(1, t + dt / seg); const k = t * t * (3 - 2 * t); p.x = x0 + (x - x0) * k; p.z = z0 + (z - z0) * k; return t >= 1; }); }
     olha(alvo, seg = 0.4) { const p = this.p, de = p.olha || 0, para = alvo ? limite(volta(Math.atan2(ponto(alvo)[0] - p.x, ponto(alvo)[1] - p.z) - p.ry), 1.1) : 0; let t = 0; return this.c.tarefa(dt => { t = Math.min(1, t + dt / seg); p.olha = de + (para - de) * t * t * (3 - 2 * t); return t >= 1; }); }
     pose(pose, seg = 0.4, o) { V3.posar(this.p, pose, seg, o); return this.c.espera(seg); }
     /** Olha para um ponto do galpão ({x, y, z}), corpo parado; null: volta a olhar para onde a pose manda. */
@@ -177,7 +180,7 @@ V3.modulo('cenas', V3 => {
     abrir(nome) { const c = new Rodada(nome, {}); c.fica = true; rodadas.add(c); return c; },
     parar(nome) { for (const c of [...rodadas]) if (!nome || c.nome === nome) c.limpar(); },
     tocando: nome => [...rodadas].some(c => c.nome === nome),
-    ocupado: () => { for (const c of rodadas) if (!c.sempre && !c.fica) return true; return false; },      // alguma cena andando, fora as que rodam sempre e as que já acabaram e esperam o Fechar
+    ocupado: nome => { for (const c of rodadas) if (!c.sempre && !c.fica && (!nome || c.nome === nome)) return true; return false; },      // alguma cena andando (ou esta), fora as que rodam sempre e as que já acabaram e esperam o Fechar
     soltarCamera() { for (const c of rodadas) { c.comCamera = false; c.alvo = null; } },      // quem está olhando mexeu na câmera: ela é dele
   };
   let comecou = false;

@@ -8,22 +8,17 @@ V3.modulo('cenas-goleiro', V3 => {
 
   // ===================== a conversa =====================
   const mao = (x, y, z, f, n, fecha = 0.12) => ({p: [x, y, z], f, n, r: 0, fecha, treme: 0.018}), gesto = (k, D, E) => V3.pose('parado', {k, pega: {D, E}});
-  // quem fala abre a mão na frente do corpo, com a palma para cima, e a outra acompanha ou fica solta; quem ouve junta as mãos ou deixa os braços soltos
-  const FALA = [gesto(2, null, mao(-0.34, 2.8, 0.84, [0.16, 0.2, 0.97], [0.3, 0.9, -0.25])), gesto(4, null, mao(-0.56, 2.94, 0.88, [-0.2, 0.3, 0.93], [0.2, 0.92, -0.3])),
-    gesto(3, mao(0.5, 2.78, 0.76, [0.16, 0.24, 0.96], [-0.25, 0.92, -0.25]), mao(-0.5, 2.78, 0.76, [-0.16, 0.24, 0.96], [0.25, 0.92, -0.25])), gesto(5, mao(0.26, 2.62, 0.74, [-0.2, 0.12, 0.97], [-0.55, 0.8, -0.2]), mao(-0.26, 2.68, 0.78, [0.2, 0.12, 0.97], [0.55, 0.8, -0.2]))], OUVE = ['ouve', 'ouve', 'parado'];
+  const FALA = V3.FALA, OUVE = ['ouve', 'ouve', 'parado'];               // quem ouve junta as mãos ou deixa os braços soltos
   /** A pose de quem aponta para um ponto do galpão, com a mão que fica do lado dele e o braço quase esticado. */
   const apontar = (p, o) => {
     const c = Math.cos(p.ry), s = Math.sin(p.ry), dx = o.x - p.x, dz = o.z - p.z, l = dx * c - dz * s > 0 ? 1 : -1, v = [dx * c - dz * s - l * 0.42, o.y - 3.42, dx * s + dz * c - 0.06], n = Math.hypot(...v), f = v.map(q => q / n), lado = [-l * 0.55, -0.83, 0], q = lado[0] * f[0] + lado[1] * f[1];
     const h = mao(l * 0.42 + f[0] * 1.1, 3.42 + f[1] * 1.1, 0.06 + f[2] * 1.1, f, lado.map((e, i) => e - q * f[i]), 0.5); return gesto(2, l > 0 ? h : null, l > 0 ? null : h);
   };
-  const rosto = q => { const o = {baixa: 0, get x() { return q.x; }, get y() { return q.piso + 3.95 * q.alt - o.baixa; }, get z() { return q.z; }}; return o; };      // o rosto de alguém, para olhar. baixa: quem olha abaixa a cabeça um pouco
-  /** Sai da mesa ou chega nela de frente, com passinhos curtos: quem está encostado não dá uma passada inteira. */
-  const ajeita = (a, [x, z], seg) => { const p = a.p, x0 = p.x, z0 = p.z; let t = 0; return a.c.tarefa(dt => { t = Math.min(1, t + dt / seg); const k = suave(t); p.x = entre(x0, x, k); p.z = entre(z0, z, k); return t >= 1; }); };
-  const paraAMesa = async a => { const l = a.p.casa; await a.vira(l.ry, 2.8); await Promise.all([ajeita(a, [l.x, l.z], 1), a.pose(l.pose, 0.7)]); };
+  const paraAMesa = async a => { const l = a.p.casa; await a.vira(l.ry, 2.8); await Promise.all([a.ajeita([l.x, l.z], 1), a.pose(l.pose, 0.7)]); };
   const MESA = {x: 14.4, y: 2.3, z: 33.2}, JUNTO = [16.95, 35.55], RECUA = [14.5, 34.75], FORA = [19.25, 38.42], IDA_PS = [[19.35, 37.4], [18.2, 35.75]];      // FORA: um passo para trás da mesa do PS
   V3.novaCena('conversa', {titulo: 'O PS conversa com o goleiro', pronta: true, sempre: true, pausa: [6, 14], async roda(c) {
-    const [ps, gol] = await c.junto([c.chama('ps'), c.chama('goleiro')]), olhos = new Map([[ps, rosto(gol.p)], [gol, rosto(ps.p)]]), encara = (a, seg) => a.mira(olhos.get(a), seg); c.depois(() => { for (const a of [ps, gol]) a.mira(null, 0.4); });
-    const concorda = (a, n) => { const o = olhos.get(a); let t = 0; return c.tarefa(dt => { t += dt / 0.44; o.baixa = t < n ? 0.36 * Math.sin(PI * (t % 1)) ** 2 : 0; return t >= n; }); };      // que sim, com a cabeça
+    const [ps, gol] = await c.junto([c.chama('ps'), c.chama('goleiro')]), olhos = new Map([[ps, V3.rosto(gol.p)], [gol, V3.rosto(ps.p)]]), encara = (a, seg) => a.mira(olhos.get(a), seg); c.depois(() => { for (const a of [ps, gol]) a.mira(null, 0.4); });
+    const concorda = (a, vezes) => a.gesto('concorda', {olho: olhos.get(a), vezes});
     let ultima = -1; const fala = async (a, b, n) => {
       b.pose(c.sorteia(OUVE), 0.6); for (let i = 0; i < n; i++) { ultima = (ultima + 1 + Math.floor(c.acaso(0, FALA.length - 1))) % FALA.length; await a.pose(FALA[ultima], c.acaso(0.36, 0.52), {antes: 0.12, depois: 0.35}); await c.espera(c.acaso(0.3, 0.8)); }
       concorda(b, c.sorteia([1, 2])); await a.pose('parado', 0.5);
@@ -32,8 +27,8 @@ V3.modulo('cenas-goleiro', V3 => {
       b.pose('parado', 0.5); a.mira(o, 0.35); await c.espera(0.22); const braco = a.pose(apontar(a.p, o), 0.46, {antes: 0.35, depois: 0.3}); await c.espera(0.45); b.mira(o, 0.4); await braco; await c.espera(c.acaso(0.9, 1.5));
       encara(a, 0.35); await a.pose(FALA[0], 0.46, {antes: 0.1, depois: 0.3}); encara(b, 0.4); await c.espera(0.35); await concorda(b, 2);
     };
-    c.passo('o PS vai até o goleiro'); ps.pose('parado', 0.45); await c.espera(0.25); const veio = ajeita(ps, FORA, 0.8).then(() => ps.anda([...IDA_PS, JUNTO], {vel: 2.5, raio: 0.9})); veio.catch(() => {}); await c.espera(1.3); encara(gol, 0.5); await c.espera(0.35);
-    gol.pose('parado', 0.5); await ajeita(gol, RECUA, 0.8); await c.junto([gol.vira(ps, 2.8), veio.then(() => { encara(ps, 0.4); return ps.vira(gol, 2.8); })]);
+    c.passo('o PS vai até o goleiro'); ps.pose('parado', 0.45); await c.espera(0.25); const veio = ps.ajeita(FORA, 0.8).then(() => ps.anda([...IDA_PS, JUNTO], {vel: 2.5, raio: 0.9})); veio.catch(() => {}); await c.espera(1.3); encara(gol, 0.5); await c.espera(0.35);
+    gol.pose('parado', 0.5); await gol.ajeita(RECUA, 0.8); await c.junto([gol.vira(ps, 2.8), veio.then(() => { encara(ps, 0.4); return ps.vira(gol, 2.8); })]);
     c.passo('o PS pergunta do volume que está na mesa'); await fala(ps, gol, 2); await mostra(ps, gol, MESA);
     c.passo('o goleiro explica'); await fala(gol, ps, 3);
     c.passo('o PS mostra o reprocesso'); await mostra(ps, gol, {x: V3.reprocesso[1].x, y: 2, z: V3.reprocesso[1].z}); await fala(gol, ps, 1);

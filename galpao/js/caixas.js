@@ -150,7 +150,8 @@ V3.modulo('caixas', V3 => {
     g.fillStyle = 'rgba(90,60,0,.25)'; g.fillRect(w * 0.315, w * 0.39, w * 0.38, w * 0.24); g.fillStyle = '#fbfaf5'; g.fillRect(w * 0.31, w * 0.38, w * 0.38, w * 0.24); g.fillStyle = '#17191e'; g.fillRect(w * 0.33, w * 0.4, w * 0.2, w * 0.03); for (let i = 0; i < 3; i++) g.fillRect(w * 0.33, w * (0.45 + i * 0.02), w * (0.12 + i * 0.03), 2); for (let x = 0.33; x < 0.66; x += 0.014) g.fillRect(w * x, w * 0.53, w * (0.004 + q() * 0.006), w * 0.065); g.fillRect(w * 0.58, w * 0.4, w * 0.09, w * 0.09);
   })});
   const loteSaco = V3.lote('saco', V3.geoSaco, V3.M.saco, {longe: V3.geoSacoLonge});
-  V3.saco = (x, y, z, w, h, d, o = {}) => loteSaco.add(mtx(x, y + h / 2, z, (o.ry || 0) + (rC() < 0.5 ? Math.PI : 0), w, h, d, 0, o.rz || 0));
+  V3.meiaVolta = () => (rC() < 0.5 ? Math.PI : 0);                       // metade dos sacos entra virada
+  V3.saco = (x, y, z, w, h, d, o = {}) => loteSaco.add(mtx(x, y + h / 2, z, (o.ry || 0) + V3.meiaVolta(), w, h, d, 0, o.rz || 0));
   // ---------- filme esticado: película que abraça a carga, bem esticada, com as voltas e as pregas pegando a luz ----------
   const texFilme = V3.tela(512, 512, (g, w, h) => {
     g.fillStyle = '#6a6a6a'; g.fillRect(0, 0, w, h); const q = semente(3), onda = (y, q1, larg, cor) => { g.strokeStyle = cor; g.lineWidth = larg; for (const k of [-w, 0, w]) { g.beginPath(); g.moveTo(k, y); g.bezierCurveTo(k + w * 0.3, y + q1, k + w * 0.7, y - q1, k + w, y); g.stroke(); } };
