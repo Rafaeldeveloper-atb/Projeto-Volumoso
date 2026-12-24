@@ -135,7 +135,7 @@ async function saidaAoVivo(cs, code) {
   render(); irJunto();
   syncSprites('anim'); for (const c of cs) ring(slotOf(c));
   redesenharFolhas();
-  if (cs.length > 1) toast(av.msg, 'Expedição', () => abrirExped()); else av.mostrar();
+  if (cs.length > 1) toast(av.msg, 'Expedição', () => { fecharJanelas(); abrirExped(); }); else av.mostrar();
   const r = await pend;
   render(); syncSprites('anim'); redesenharFolhas();
   if (!r) { avisarFalha(); return; }

@@ -94,12 +94,16 @@ const quem = e => e.nome || (e.origem === 'painel' ? 'painel' : 'coletor');
 /** O dia da planilha é outro: a hora em que ele começou mudou (vale mesmo depois de muitos bips no dia novo). No script antigo, sem
  *  essa hora, vale o aviso de novo dia nos eventos. */
 const mudouDia = d => !!S && ((!!S.dia && d.ini > S.ini) || (S.seq >= 0 && (d.ev || []).some(e => e.tipo === 'novo-dia' && e.seq > S.seq)));
+/** Fecha todas as janelas que estiverem abertas: o que um aviso abre, e o novo dia, nunca ficam por trás de uma delas. */
+function fecharJanelas() {
+  closeStage(); fecharAlerta(); fecharChegada(); if (!$('#tudo').hidden) closeTudo();      // o Ver tudo também arruma o endereço
+  for (const j of ['#exped', '#vagas', '#con', '#cons']) $(j).hidden = true;
+}
 /** Começou um novo dia, aqui ou em outro aparelho: o painel volta ao começo, como se tivesse acabado de abrir. Some tudo o que era do
  *  dia que acabou: todas as janelas, a letra e a ordem da Expedição, os filtros, a busca, o corredor lembrado, a rota aberta. */
 function recomecarDia(estado) {
   previsoes.clear(); aplicarEstado(estado);
-  closeStage(); fecharAlerta(); fecharChegada();
-  for (const j of ['#tudo', '#exped', '#vagas', '#con', '#cons']) $(j).hidden = true;
+  fecharJanelas();
   conPasso = ''; apsAberto = false; apRen = apDesl = '';
   expTab = 'and'; expOrd = expVolta = 'rota'; menuOrd = false; sortBy = 'B'; vagCorr = -1; selId = 0;
   q.value = ''; q.blur(); sug.hidden = true; verRotas = false; novas.clear();
@@ -129,7 +133,7 @@ function aoMudar(d) {
   if (u) {
     const mais = outros.length > 1 ? ` (+${outros.length - 1})` : '', c = u.tipo === 'stage' && u.cage && u.cage.side ? u.cage : null;
     toast(`${u.msg}${u.detalhe && u.tipo !== 'stage' ? ' · ' + u.detalhe : ''} · ${quem(u)}${mais}`, c ? 'Ver' : u.tipo === 'chegada' || u.tipo === 'saida' ? 'Expedição' : '',
-      c ? () => abrirGaiola(S.cages.find(x => x.id === c.id) || c) : () => abrirExped());
+      c ? () => { fecharJanelas(); abrirGaiola(S.cages.find(x => x.id === c.id) || c); } : () => { fecharJanelas(); abrirExped(); });
   }
 }
 function prgHTML(R) {
