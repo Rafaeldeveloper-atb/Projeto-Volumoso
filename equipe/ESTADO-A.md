@@ -1,6 +1,6 @@
 # Estado da Frente A
 
-**A1 a A9 prontas, o trabalho da Frente B ligado no painel, e a abertura, o recebimento que para e a parte de cima feitos.** 24/12/2026. Junto com o `23f69a5` da Frente B. O que ficou pela metade está em "Falta fazer", com a receita.
+**A1 a A9 prontas, o trabalho da Frente B ligado no painel, e a abertura, o recebimento que para e a parte de cima feitos.** 24/12/2026. Junto com o `23f69a5` da Frente B. As animações foram aprovadas pelo dono. O que falta está em "Falta fazer", com a receita e com quem faz.
 
 ## Onde está
 
@@ -30,9 +30,31 @@
 
 ## Falta fazer
 
-A revisão final parou aqui, a pedido do dono, por limite de uso. Nada disto impede o uso. Quem continuar faz nesta ordem, com um teste para cada conserto.
+A divisão desta etapa está em `PROTOCOLO.md`, seção 4. Aqui, o que falta em cada entrega e a receita. Um teste para cada conserto.
 
-### 1. O botão do aviso, com uma janela aberta
+### A-1 · A entrada (Frente A)
+
+**Medido em 24/12, com `testes/telas/peso.js`, numa tela de 1920 × 1080:**
+
+| | Triângulos por quadro | Fora da tela | Pico |
+|---|---|---|---|
+| Abertura (7,6 s) | 1.332 mil | 57% | 1.639 mil, na subida |
+| Passeio (uma volta) | 1.484 mil | 72% | 2.166 mil, na Área BIG |
+
+- **A causa:** as gaiolas. Todas vão para a placa de vídeo em todo quadro, mesmo atrás da câmera: 74% das da abertura e 85% das do passeio estão fora da tela.
+- **Na subida para a visão geral** juntam-se três coisas no mesmo instante: o pico de triângulos, os botões do painel entrando e a planta de reserva (12 milhões de pontos) sendo carregada por trás.
+- **O conserto:** `galpao/js/gaiolas.js` manda só as gaiolas que a câmera vê; `galpao/cenas/abertura.js` fica mais curta; a planta de reserva espera a entrada acabar; os botões entram do topo ao rodapé.
+
+### A-2 · A união (Frente A)
+
+O que o mapa de hoje faz e o novo ainda não faz:
+
+1. A faixa de luz amarela que passa uma vez sobre o lado, a rua ou o XPT que abriu (`feixe`, em `js/painel/gaiolas.js`).
+2. O arco amarelo da gaiola que vai da rua para a sombra (`flyArc`, no mesmo arquivo).
+
+Depois, função por função do painel, nos dois mapas: o novo fica igual ou melhor. Junto, dois caminhos que ninguém conferiu: "Ver rotas no mapa" com uma rota aberta (o que aparece, e se some no mesmo botão), e o Passeio começado de dentro do "Ver no mapa" (se volta ao mesmo lugar).
+
+### B-1 · O botão do aviso, com uma janela aberta
 
 **Defeito, na planta e no 4D.** Com Ver tudo, Expedição, Vagas, Conectar, Guardar ou Chegou abertos, chega um bip de outro aparelho, e o aviso mostra "Ver" ou "Expedição".
 
@@ -43,7 +65,7 @@ A revisão final parou aqui, a pedido do dono, por limite de uso. Nada disto imp
 
 **Teste novo.** Com cada janela aberta: um bip de outro aparelho (`d.outro`, de `testes/telas/comum.js`) e um toque em `#tact`. Depois do "Ver", nenhuma janela aberta e o mapa na rota. Depois do "Expedição", ela por cima de tudo.
 
-### 2. A barra de cima no celular
+### B-1 · A barra de cima no celular
 
 **Defeito.** Abaixo de uns 520 px de largura, os botões não cabem. Em 390 px, no início, "Conectar coletor" fica fora da tela. Em 360 e 375 px, com o Voltar, ele sai cortado.
 
@@ -56,14 +78,16 @@ A revisão final parou aqui, a pedido do dono, por limite de uso. Nada disto imp
 
 **Teste novo.** Em `testes/telas/caminho.test.js`, parte `telaPequena`: todos os botões da barra dentro da tela, no início e numa rua (com o Voltar), e com três dígitos no número da Expedição.
 
-### 3. Dois caminhos que ainda ninguém conferiu
+### B-2 · O passeio e o standby (Frente B, com a A-1 já no `main`)
 
-- "Ver rotas no mapa" com uma rota aberta: o que aparece, e se some no mesmo botão.
-- O Passeio começado de dentro do "Ver no mapa": se volta ao mesmo lugar.
+- **Prever:** a volta é conhecida (`V3.rotaDoPasseio.onde(t)`). O que cada setor usa pela primeira vez tem de subir para a placa antes de a câmera chegar, um pouco por quadro. Hoje sobe no meio do caminho: a régua mostra cada um ("subiram N coisas novas").
+- **Prevenir:** `galpao/js/fluidez.js` só baixa a nitidez depois que o quadro já atrasou. Na primeira volta, guardar quanto cada setor pesa e ajustar antes de entrar nele.
+- **O resto que está fora da tela:** os volumes da esteira (98% deles, no passeio), em `galpao/js/esteira.js`.
+- **Sair no meio:** mexer o mouse em 20 instantes sorteados da volta. Nenhuma peça faltando no primeiro quadro, a câmera no ponto exato, nenhum erro no console.
 
-### 4. Depende do dono
+### Depende do dono
 
-1. Aprovar o 4D como mapa padrão. Só depois disso, `MAPA_PADRAO` vira `'4d'` em `js/painel/mapa4d.js`, e os testes da planta passam a abrir com `?mapa=2d`.
+1. Dizer "sim" para o 4D virar o mapa padrão, quando a união estiver conferida. Só então `MAPA_PADRAO` vira `'4d'` em `js/painel/mapa4d.js`, e os testes da planta passam a abrir com `?mapa=2d`.
 2. Testar no computador da operação, com o medidor (Shift + M), e num turno inteiro.
 
 ## O que esta frente criou ou mudou: leia por aqui

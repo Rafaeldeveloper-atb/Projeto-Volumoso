@@ -66,7 +66,12 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2. Onde o guia discord
 | 23/12/2026 | **Passeio:** uma volta só e rápida pela operação inteira, 25 segundos; no standby ela se repete. Começa pelas ruas do Lado B, entra em cada setor, gira devagar lá dentro e dispara para o próximo: pico de velocidade, freada, pico, freada. Nada de vista de cima, como planta, nem de volta por fora, nem de começar rodeando uma pessoa. |
 | 23/12/2026 | **Quem leva a gaiola** fica com o cotovelo para baixo. |
 | 23/12/2026 | **A tela preta não pode voltar:** textura desenhada em canvas usa `V3.pincel(canvas)`, nunca `canvas.getContext('2d')`. |
-| 24/12/2026 | **A Frente B dá prosseguimento** ao que a Frente A deixou pela metade, inclusive nos arquivos da Frente A, e registra no seu `ESTADO` cada um em que mexer. A lista está em `equipe/ESTADO-A.md`, "Falta fazer". |
+| 24/12/2026, manhã | A Frente B dá prosseguimento ao que a Frente A deixou pela metade, inclusive nos arquivos da Frente A. *Trocada, na mesma tarde, pela divisão da seção 4: as duas trabalham juntas.* |
+| 24/12/2026, tarde | **As animações estão aprovadas** ("estão de todo perfeitas"). Ninguém redesenha nenhuma. O que muda é o ritmo da entrada e o peso para o computador. |
+| 24/12/2026, tarde | **Entrada mais rápida:** o voo da abertura dura menos, não perde quadro quando a câmera sobe para a visão geral, e os botões do painel aparecem do topo ao rodapé. |
+| 24/12/2026, tarde | **Só o que a câmera vê:** o passeio e o modo standby não carregam o cenário inteiro quando começam. Desenha-se o que está no campo de visão, sem peça faltando, sem quadro perdido, e sem falha quando alguém sai do standby no meio. |
+| 24/12/2026, tarde | **Uma peça só:** o que funciona no painel de hoje tem de estar no painel com o mapa novo, igual ou melhor. Os dois viram um: é essa a versão que vai ser a padrão. |
+| 24/12/2026, tarde | **Análise preditiva e preventiva o tempo todo:** antes de mudar, prever o que pode quebrar; depois, provar que não quebrou. Quem faz isso trabalha por trás, enquanto a principal muda o código. Nada de serviço pela metade no ar. |
 
 Combinado com o dono, na mesma data:
 
@@ -122,6 +127,23 @@ Um arquivo tem um dono só. Precisa de algo num arquivo do outro? Escreva em "Pr
 - `equipe/PLANO-B.md`, `equipe/ESTADO-B.md`, `equipe/LEVAR-PARA-O-PAINEL.md`
 
 **Congelados** (ninguém muda; só bug, e avisando o dono): `coletor/`, `js/coletor/`, `css/coletor.css`, `teste/`, `servidor/Codigo.gs`, os arquivos soltos de `js/` (`api`, `config`, `dados`, `etiqueta`, `previsao`, `aparelho`, `teste`), `css/teste.css`, `css/fontes.css`, `planta/`, `lib/`, `fontes/`, `qr/`, `COMO-ATIVAR.md`, `.gitignore` e `.nojekyll`.
+
+### Nesta etapa (24/12/2026, tarde)
+
+O dono pediu as duas frentes juntas, cada uma na sua parte, sem uma esperar pela outra.
+
+| Entrega | Frente | O que é |
+|---|---|---|
+| **A-1 · A entrada** | A | Abertura mais rápida, gaiolas só onde a câmera vê (vale também para o passeio), os botões entrando do topo ao rodapé |
+| **A-2 · A união** | A | O que o mapa de hoje faz e o novo ainda não faz; depois, função por função do painel, nos dois mapas |
+| **B-1 · Os dois consertos** | B | O botão do aviso com uma janela aberta e a barra de cima no celular. As receitas estão em `ESTADO-A.md` |
+| **B-2 · O passeio e o standby** | B | O próximo setor pronto antes de a câmera chegar, e a saída do standby em qualquer instante. Começa quando a A-1 estiver no `main` |
+| **Revisão cruzada** | A e B | Cada uma confere a entrega da outra logo depois que ela entra no `main` |
+
+Enquanto a etapa durar, estes arquivos trocam de mão:
+
+- Com a Frente A: `galpao/cenas/abertura.js`.
+- Com a Frente B: `js/painel/aovivo.js`, `js/painel/acoes.js` e, em `css/painel.css`, só a linha da barra de cima no celular. Quando a A-1 estiver no `main`, também `galpao/js/nucleo.js`, para o passeio.
 
 **A exceção são os números `?v=`.** Eles são gerados: cada frente grava os que o `versao.js` mudar, em qualquer arquivo, e só os números.
 
@@ -223,6 +245,7 @@ A animação começa em até 1 segundo depois que o painel recebe o bip. Como o 
 
 - Uma vez: `npm install` na pasta `testes`.
 - Antes de integrar: `npm test` na pasta `testes`, com tudo certo. Os testes do 3D rodam sozinhos, no fim. Com pressa: os que têm partes (a lista está no começo do arquivo) podem rodar uma parte em cada janela, até quatro ao mesmo tempo.
+- A régua de peso: `node telas/peso.js passeio` ou `abertura`, na pasta `testes`. Diz quantos triângulos vão para a placa de vídeo em cada quadro e quantos deles estão fora da tela. Dá o mesmo número em qualquer computador: medir antes e depois de mexer no galpão.
 - Zero erro e zero aviso no console.
 - Se um teste falhar, conserta-se a causa. Nunca se pula, apaga ou afrouxa um teste.
 
