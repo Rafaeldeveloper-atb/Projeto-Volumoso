@@ -402,7 +402,7 @@ window.V3 = (() => {
   // Silhueta: uma peça simples que só existe na hora de fazer a sombra (a peça detalhada fica com castShadow desligado).
   const silhuetas = [];
   V3.silhueta = o => { o.castShadow = true; o.receiveShadow = false; o.visible = false; silhuetas.push(o); V3.cena.add(o); return o; };
-  // De perto, a peça detalhada; de longe, a leve. Distância já descontada a lente (andar por dentro usa lente aberta).
+  // De perto, a peça detalhada; de longe, a leve. Distância já descontada a lente (a da planta de cima é bem fechada).
   // No passeio já se sabe por onde ela vai passar: V3.passaPor são os pontos da parte calma que vem, ou da que está acontecendo (V3.devagar), e vale o mais
   // perto deles. As peças se trocam no meio da corrida de um setor para o outro, no pico da velocidade e umas de cada vez (V3.solta vai de 0 a 1). Na parte
   // calma, com a câmera girando devagar ali dentro, quem já está na tela não troca: nada pisca na frente de quem olha.

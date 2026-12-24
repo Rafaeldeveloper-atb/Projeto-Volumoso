@@ -81,12 +81,11 @@ V3.modulo('cena-veiculos', V3 => {
   }
   /** Troca só a tinta da lataria, com as dobras escuras de sempre. */
   function tinta(t, cor) { const {color, peca, ao} = t.casco.geometry.attributes, q = new THREE.Color(cor); for (let i = 0; i < color.count; i++) if (peca.getX(i) < 0.5) { const f = 1 - 0.75 * (1 - ao.getX(i)); color.setXYZ(i, q.r * f, q.g * f, q.b * f); } color.needsUpdate = true; }
-  const noCaminho = () => { const p = V3.cam.position; return V3.dentro && p.x < V3.px(568.5) && p.z < V3.pz(291); };      // a câmera de quem anda por dentro está bem ali: o próximo espera
 
   if (!V3.calmo && V3.caminhao) { V3.caminhao.folga = true; V3.caminhao.g.visible = false; }      // o caminhão parado do turno só fica para quem pede pouco movimento no aparelho
   let vez = 0; V3.veiculos = {tipos: TIPOS, por, passo: PASSO};        // para os testes
   V3.novaCena('veiculos', {titulo: 'Chegada de veículos', pronta: true, sempre: true, pausa: [6, 14], async roda(c) {
-    if (!vez && !c.ensaio) await c.espera(5); await c.quando(() => !noCaminho());
+    if (!vez && !c.ensaio) await c.espera(5);
     const volta = Math.floor(vez / TIPOS.length), t = TIPOS[vez++ % TIPOS.length], fim = (t.q.length - 1) * PASSO; let d = 0, tempo = 0; if (t.tons) tinta(t, t.tons[volta % t.tons.length]);
     c.depois(() => { t.g.visible = false; V3.sombraViva(); }); por(t, 0, 0); t.g.visible = true; c.passo(`um ${t.nome} chega, dobra à direita e some na passagem`);
     await c.tarefa(dt => { tempo += dt; d = Math.min(fim, d + por(t, d, tempo) * dt); return d >= fim; });

@@ -23,7 +23,7 @@ Este guia tem duas partes: **como o galpão funciona** e **o escopo do que falta
 | `js/areas-topo.js`, `js/areas-esquerda.js`, `js/areas-baixo.js` | Cada área com os objetos dela. |
 | `js/pessoas.js` | As pessoas: corpo, passos, poses, o que vai na mão e quem mora no galpão. |
 | `js/tempo.js` | O turno: que gaiolas estão no galpão em cada hora. A hora só muda pela linha do tempo. |
-| `js/app.js` | Câmera, botões, toque, passeio e "Por dentro". |
+| `js/app.js` | Câmera, botões, toque e passeio. |
 | `cenas/motor.js` | O motor das cenas. **A lista do que uma cena sabe fazer está no começo dele.** |
 | `cenas/poses.js` | Os gestos usados nas cenas. |
 | `cenas/replica.js` e `replica/` | O painel e o coletor de verdade, abertos dentro do galpão com um dia de exemplo. Do painel aparece só a ficha da rua. |
@@ -174,7 +174,6 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 - Medidas, cores, velocidade e caminho de cada um ficam na tabela `TIPOS`. Veículo novo: mais uma linha nela.
 - Quem segue o caminho são as rodas da frente; as de trás vão atrás delas. Por isso o caminhão abre a curva antes de dobrar.
 - O caminho de cada um foi achado com as peças de verdade em volta. Mudou alguma medida? `node telas/entorno.test.js veiculos`, na pasta `testes`, mede a folga de novo: nada pode encostar em poste, parede, baliza ou defensa.
-- Se a câmera de quem anda por dentro estiver bem no caminho, o próximo espera ela sair.
 - Quem pede pouco movimento no aparelho não vê os veículos: fica o caminhão parado, como antes.
 
 ## 9. O Passeio · `ROTA`, em `js/app.js`

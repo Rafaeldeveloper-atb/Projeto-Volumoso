@@ -49,7 +49,7 @@ PARTES.paginas = async () => {
   await pg.evaluate(async () => { window.recados = []; for (const f of ['tocou', 'tecla', 'saiu']) V3.ponte[f] = o => recados.push([f, o && (o.tipo || o)]); await V3.adiantar(1, 0.1); });
   await pg.mouse.click(5, 5); await pg.keyboard.press('Escape'); await pg.mouse.wheel(0, 120); await pg.waitForFunction(() => recados.some(r => r[0] === 'saiu'));
   const p = await pg.evaluate(() => {
-    return {recados, erros: V3.erros, plano: V3.tempo.plano.length, comRota: V3.gaiolas.lista.filter(g => g && g.rota).length, livre: V3.areaLivre(), dia: [V3.dia.fase(), V3.dia.ruas().length], indo: V3.diretor.indo(), visivel: [...document.querySelectorAll('.topo, .baixo, .info, .joy')].some(e => e.offsetParent !== null)};
+    return {recados, erros: V3.erros, plano: V3.tempo.plano.length, comRota: V3.gaiolas.lista.filter(g => g && g.rota).length, livre: V3.areaLivre(), dia: [V3.dia.fase(), V3.dia.ruas().length], indo: V3.diretor.indo(), visivel: [...document.querySelectorAll('.topo, .baixo, .info')].some(e => e.offsetParent !== null)};
   });
   chk('painel: tudo montou', p.erros.length === 0, p);
   chk('painel: sem turno de exemplo e sem os botões do galpão', p.plano === 0 && p.comRota === 0 && !p.visivel, p);

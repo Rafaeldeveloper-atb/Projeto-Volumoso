@@ -132,7 +132,7 @@ const mexeuMesmo = e => { if (!e || e.type !== 'pointermove' || e.pointerType !=
 const tocou = e => { if (!mexeuMesmo(e)) return; tocado = performance.now(); F.acordar(1.5); }, tocouFora = e => { if (mexeuMesmo(e)) tocado = performance.now(); };
 /** Há quantos milissegundos ninguém toca em nada, nem aqui nem no painel. Com um número, faz de conta que é esse (para os testes). */
 F.semToque = ms => { if (ms !== undefined) tocado = performance.now() - ms; return performance.now() - tocado; };
-const emCena = () => !!(V3.cenas && V3.cenas.ocupado && V3.cenas.ocupado()) || !!(V3.voando && V3.voando()) || !!(V3.andandoPorDentro && V3.andandoPorDentro());
+const emCena = () => !!(V3.cenas && V3.cenas.ocupado && V3.cenas.ocupado()) || !!(V3.voando && V3.voando());
 function qualRitmo(agora) { return F.coberto ? 'coberto' : agora < acordado || agora - mexeuCamera < 260 || emCena() ? 'mexendo' : agora - tocado < 300000 ? 'parado' : 'descanso'; }
 const TOQUES = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'], QUADROS = F.QUADROS = {mexendo: 60, parado: 30, descanso: 20, coberto: 5};
 /** Desenha agora ou deixa este tique passar? */

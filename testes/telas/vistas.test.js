@@ -1,6 +1,6 @@
-// As vistas do mapa 4D no painel: o botão da coluna do zoom, a visão geral, a planta de cima, o "por dentro" e o passeio. Nos dois últimos as
-// barras do painel somem, e na saída a câmera volta ao ponto exato de onde a pessoa estava. Com a planta de sempre o botão nem aparece.
-//   node telas/vistas.test.js [lista passeio dentro celular]
+// As vistas do mapa 4D no painel: o botão da coluna do zoom, a visão geral, a planta de cima e o passeio. No passeio as barras do painel somem, e
+// na saída a câmera volta ao ponto exato de onde a pessoa estava. Com a planta de sempre o botão nem aparece.
+//   node telas/vistas.test.js [lista passeio standby celular]
 'use strict';
 const {montar, criarVigia, esperar, qrDe} = require('./comum');
 const {cheio} = require('./dia-exemplo');
@@ -36,7 +36,7 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   // ---------- a lista ----------
   if (faz('lista')) {
   await pg.click('#zVer'); const l = await pg.evaluate(() => ({aberta: !vst.hidden, dito: zVer.getAttribute('aria-expanded'), itens: [...vst.querySelectorAll('button')].map(b => b.textContent), cabe: (r => r.left > 0 && r.right < innerWidth && r.top > 0 && r.bottom < innerHeight)(vst.getBoundingClientRect())}));
-  chk('o botão abre as quatro vistas, dentro da tela', l.aberta && l.dito === 'true' && l.itens.join() === 'Visão geral,Planta de cima,Por dentro,Passeio' && l.cabe, l);
+  chk('o botão abre a lista, dentro da tela', l.aberta && l.dito === 'true' && l.cabe, l); chk('a lista tem exatamente três vistas, nesta ordem: Visão geral, Planta de cima e Passeio', l.itens.length === 3 && l.itens.join() === 'Visão geral,Planta de cima,Passeio', l.itens);
   await pg.keyboard.press('Escape'); chk('o Esc fecha a lista, sem sair do lugar', await pg.evaluate(() => vst.hidden && zVer.getAttribute('aria-expanded') === 'false') && await onde() === 'home');
   await pg.click('#zVer'); await pg.click('#q'); chk('um clique fora fecha a lista', await pg.evaluate(() => vst.hidden)); await pg.evaluate(() => { document.activeElement.blur(); });
   await pg.click('#zVer'); await pg.mouse.click(940, 300); chk('um clique no galpão também fecha', await esperar(pg, () => vst.hidden, null, 3000));
@@ -46,6 +46,15 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   chk('planta de cima: o galpão inteiro, e a ficha da rua continua aberta', c.vista === 'planta' && !c.voando && await onde() === 'rua B 3' && await la(() => V3.rotulos.aberta(V3.RUAS.find(r => r.lado === 'B' && r.n === 3))), [c.vista, await onde()]);
   await pg.click('#zFit'); await adiante(3); chk('o Enquadrar volta para a rua aberta', (await cam()).vista === 'rua');
   await escolher('geral'); await adiante(3); c = await cam(); chk('visão geral: sai da rua e mostra o galpão', c.vista === 'geral' && await onde() === 'home', [c.vista, await onde()]);
+
+  // ---------- um endereço antigo pede a vista de andar por dentro, que não existe mais: fica na visão geral ----------
+  for (const [nome, de, pede] of [["V3.vistas.ir({tipo: 'dentro'})", {v: 'rua', side: 'B', r: 3}, () => { V3.vistas.ir({tipo: 'dentro'}); }], ["V3.irPara('dentro')", {v: 'side', side: 'B'}, () => { V3.irPara('dentro'); }]]) {
+    await irPara(de); await adiante(3); await la(pede); await adiante(3); c = await cam(); const b = await barras(), g = await la(() => { const g = V3.vistas.lugar({tipo: 'geral'}); return {n: [...g.p, ...g.a, V3.cam.fov], solta: V3.ctl.enabled && !V3.noPasseio(), erros: V3.erros}; });
+    chk(`${nome} não quebra nada: a visão geral, com as barras na tela`, c.vista === 'geral' && !c.voando && longe(c, g) < 0.01 && g.solta && !g.erros.length && b.barra && b.zoom && b.busca && !b.sair, [c, g, b]);
+  } await escolher('geral');
+  const velho = await d.abrir('endereço antigo', 'computador', 'about:blank', {viewport: {width: 640, height: 360}}); aceitar.set(velho, DO_SOFTWARE); await velho.goto(`${d.s.SITE}galpao/?vista=dentro&rapido&semao&passo`); await esperar(velho, () => document.querySelector('#carga.fora, #carga.erro'), null, 60000);
+  const v = await velho.evaluate(async () => { await V3.adiantar(0.5, 0.1); const g = V3.vistas.lugar({tipo: 'geral'}), c = V3.vistas.guardar(); return {vista: c.vista.tipo, longe: Math.max(...[...c.p, ...c.a].map((v, i) => Math.abs(v - [...g.p, ...g.a][i]))), botao: document.querySelector('.vistas [aria-pressed="true"]').dataset.v, botoes: [...document.querySelectorAll('.vistas button')].map(b => b.dataset.v).join(), solta: V3.ctl.enabled, erros: V3.erros}; });
+  chk('o endereço antigo galpao/?vista=dentro abre a visão geral', v.vista === 'geral' && v.longe < 0.01 && v.botao === 'geral' && v.botoes === 'geral,planta,B,A,esteira,flow,big,passeio' && v.solta && !v.erros.length, v); await velho.close();
   }
 
   // ---------- o passeio ----------
@@ -62,17 +71,12 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   await escolher('passeio'); await limpa('Passeio'); await adiante(6); await pg.mouse.move(420, 300); await pg.mouse.down(); await pg.mouse.move(360, 300, {steps: 6}); await pg.mouse.up(); chk('arrastar no meio do passeio: ele para, e a câmera fica ali', await voltou() && await la(() => !V3.noPasseio()) && longe(await cam(), daqui) > 5, await barras());
   }
 
-  // ---------- por dentro, modo standby e o galpão que cai ----------
-  if (faz('dentro')) {
-  await irPara({v: 'rua', side: 'B', r: 3}); await adiante(3); const daRua = await cam(); await escolher('dentro'); chk('por dentro: as barras somem', await limpa('Por dentro'), await barras()); await adiante(3);
-  c = await cam(); chk('a câmera está na altura dos olhos', c.vista === 'dentro' && c.n[1] > 3 && c.n[1] < 5 && !c.voando, c.n.map(Math.round));
-  chk('ele diz como andar, e não some', await pg.evaluate(() => /W A S D/.test($('#sair4d span').textContent) && !sair4d.classList.contains('some')));
-  await pg.keyboard.down('w'); await adiante(0.6); await pg.keyboard.up('w'); let e = await cam(); chk('o teclado anda', longe(e, c) > 2, longe(e, c));
-  const ruaB3 = await la(() => { const v = new THREE.Vector3(V3.cam.position.x, 0, V3.cam.position.z), f = V3.cam.getWorldDirection(new THREE.Vector3()).setY(0).normalize(); v.addScaledVector(f, 9).project(V3.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
-  await pg.mouse.click(...ruaB3); await adiante(1.2); const f = await cam(); chk('um clique no chão leva até lá, sem abrir ficha nenhuma', longe(f, e) > 1 && await onde() === 'rua B 3', [longe(f, e), await onde()]);
-  await pg.click('#sair4d button'); chk('Sair: volta para a rua, no ponto exato', await voltou() && longe(await cam(), daRua) < 0.01 && (await cam()).vista === 'rua', await cam());
-  await escolher('dentro'); await limpa('Por dentro'); await adiante(3); await pg.mouse.move(400, 300); await pg.mouse.down(); await pg.mouse.move(440, 300, {steps: 4}); await pg.keyboard.press('Escape'); await pg.mouse.move(500, 320, {steps: 4}); await pg.mouse.up();
-  chk('Esc com o botão do mouse ainda apertado: a câmera volta do mesmo jeito, sem abrir nada', await voltou() && longe(await cam(), daRua) < 0.01 && await onde() === 'rua B 3', [longe(await cam(), daRua), await onde()]);
+  // ---------- o passeio saindo de uma rua, modo standby e o galpão que cai ----------
+  if (faz('standby')) {
+  await irPara({v: 'rua', side: 'B', r: 3}); await adiante(3); const daRua = await cam(); await escolher('passeio'); chk('passeio, saindo de uma rua: as barras somem, e a ficha dela também', await limpa('Passeio'), await barras()); await adiante(3);
+  await pg.mouse.move(500, 300); await pg.click('#sair4d button'); chk('Sair: volta para a rua, no ponto exato', await voltou() && longe(await cam(), daRua) < 0.01 && (await cam()).vista === 'rua', await cam());
+  await escolher('passeio'); await limpa('Passeio'); await adiante(3); await pg.mouse.move(400, 300); await pg.mouse.down(); await pg.keyboard.press('Escape'); await pg.mouse.move(500, 320, {steps: 4}); await pg.mouse.up();
+  chk('Esc com o botão do mouse ainda apertado, e a mão que continua arrastando: a câmera volta do mesmo jeito, sem abrir nada', await voltou() && longe(await cam(), daRua) < 0.01 && await onde() === 'rua B 3', [longe(await cam(), daRua), await onde()]);
   const dorme = async () => { await pg.evaluate(() => { document.querySelector('iframe').contentWindow.V3.fluidez.semToque(600001); }); await limpa(''); await adiante(3); return la(() => V3.descansando()); }, exato = async () => await voltou() && longe(await cam(), daRua) < 0.01 && await onde() === 'rua B 3';
   let dormiu = await dorme(); await la(async () => { const gira = () => V3.ren.domElement.dispatchEvent(new WheelEvent('wheel', {deltaY: 100, clientX: 400, clientY: 300, bubbles: true, cancelable: true})); for (let i = 0; i < 15; i++) { gira(); if (i % 3 === 2) await new Promise(requestAnimationFrame); } }); chk('a roda do mouse acorda o standby, e a câmera volta ao ponto exato', dormiu && await exato(), [dormiu, longe(await cam(), daRua), await onde()]);
   dormiu = await dorme(); await la(async () => { const dedo = (t, x) => V3.ren.domElement.dispatchEvent(new PointerEvent(t, {pointerId: 77, pointerType: 'touch', isPrimary: true, clientX: x, clientY: 300, button: t === 'pointermove' ? -1 : 0, buttons: 1, bubbles: true, cancelable: true})), t0 = performance.now(); dedo('pointerdown', 400); for (let x = 404; performance.now() - t0 < 1300; x += 6) { await new Promise(requestAnimationFrame); dedo('pointermove', x); } dedo('pointerup', 900); }); chk('o dedo que acorda o standby não arrasta o mapa', dormiu && await exato(), [dormiu, longe(await cam(), daRua), await onde()]);
@@ -86,10 +90,10 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   // ---------- no celular ----------
   if (faz('celular')) {
   const cel = await abrir('celular', 'celular', '&painel&mapa=4d', {viewport: {width: 390, height: 844}, deviceScaleFactor: 1}); chk('o 4D abriu no celular', await vivo(cel));
-  await cel.tap('#zVer'); await cel.tap('#vst [data-vista="dentro"]'); await esperar(cel, () => !sair4d.hidden && getComputedStyle($('.bar')).visibility === 'hidden', null, 5000);
-  const t = await cel.evaluate(() => { const r = sair4d.getBoundingClientRect(), b = $('#sair4d b').getBoundingClientRect(), s = $('#sair4d span').getBoundingClientRect(), W = document.querySelector('iframe').contentWindow, j = W.document.querySelector('#joy').getBoundingClientRect(); return {texto: $('#sair4d span').textContent, cabe: r.left >= 0 && r.right <= innerWidth && r.bottom < 120, separados: s.top >= b.bottom - 1 || s.left >= b.right, controle: [j.left, j.bottom, j.width].map(Math.round), tela: innerHeight, dedo: $('#sair4d button').offsetHeight}; });
-  chk('no celular: o aviso cabe, o texto não encavala e o controle de andar aparece', t.cabe && t.separados && /Toque no chão/.test(t.texto) && t.controle[2] > 60 && t.controle[0] >= 0 && t.controle[1] <= t.tela && t.dedo >= 44, t);
-  await cel.tap('#sair4d button'); chk('no celular: Sair devolve as barras', await esperar(cel, () => sair4d.hidden && getComputedStyle($('.bar')).visibility === 'visible' && !document.querySelector('iframe').contentWindow.V3.andandoPorDentro(), null, 5000));
+  await cel.tap('#zVer'); await cel.tap('#vst [data-vista="passeio"]'); await esperar(cel, () => !sair4d.hidden && getComputedStyle($('.bar')).visibility === 'hidden', null, 5000);
+  const t = await cel.evaluate(() => { const r = sair4d.getBoundingClientRect(), b = $('#sair4d b').getBoundingClientRect(), s = $('#sair4d button').getBoundingClientRect(); return {texto: $('#sair4d b').textContent, cabe: r.left >= 0 && r.right <= innerWidth && r.bottom < 120, separados: s.top >= b.bottom - 1 || s.left >= b.right, dedo: $('#sair4d button').offsetHeight}; });
+  chk('no celular: o aviso do passeio cabe, o nome não encavala no Sair, e o botão é do tamanho do dedo', t.cabe && t.separados && t.texto === 'Passeio' && t.dedo >= 44, t);
+  await cel.tap('#sair4d button'); chk('no celular: Sair devolve as barras', await esperar(cel, () => sair4d.hidden && getComputedStyle($('.bar')).visibility === 'visible' && !document.querySelector('iframe').contentWindow.V3.noPasseio(), null, 5000));
   await cel.waitForTimeout(1200); const cdp = await cel.context().newCDPSession(cel), dedos = (type, ...p) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: p.map(([x, y], id) => ({x, y, id}))}), fica = [230, 430]; await dedos('touchStart', [120, 430]); await dedos('touchStart', [120, 430], fica); for (let x = 116; x > 60; x -= 8) await dedos('touchMove', [x, 430], fica);
   await dedos('touchEnd', [60, 430]); await dedos('touchEnd'); await cel.waitForTimeout(300); chk('no celular: a pinça com um dedo parado não abre nada', await cel.evaluate(() => st.v) === 'home', await cel.evaluate(() => [st.v, st.side])); await cel.touchscreen.tap(...fica); chk('e um toque de um dedo só abre o lado', await esperar(cel, () => st.v === 'side', null, 3000), await cel.evaluate(() => st.v));
   }
