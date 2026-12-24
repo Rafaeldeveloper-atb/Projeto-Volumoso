@@ -8,7 +8,7 @@
 // nem assim cabe, a rua vira um rótulo só ("VF ×18"). O texto é desenhado numa folha por cima da imagem, e não dentro dela: continua nítido
 // mesmo quando o galpão baixa a nitidez para não travar.
 'use strict';
-V3.rotulos = {mostrar() {}, sobre() {}, acender() {}, aberta: () => false, caixas: () => [], luzes: () => []};
+V3.rotulos = {mostrar() {}, sobre() {}, acender() {}, chegar() {}, aberta: () => false, caixas: () => [], luzes: () => []};
 
 if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   const {RUAS, ruaXpt, cam, cena, px, pz, calmo} = V3, GA = V3.gaiolas, {w: GW, d: GD, h: GH} = V3.GAIOLA, prender = THREE.MathUtils.clamp;
@@ -204,12 +204,12 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   const marcos = [['B', 'Lado B', meioLado('B')], ['A', 'Lado A', meioLado('A')], ['xB', 'XPT B', meioXpt('B')], ['xA', 'XPT A', meioXpt('A')]].map(([k, nome, onde], i) => {
     const lado = k.slice(-1), cima = k.length > 1 ? null : [onde[0], FILAS[lado].find(f => f.xs.length > 5).z - GD / 2 - 0.3]; const e = document.createElement('div'); e.className = 'zp' + (k.length > 1 ? ' x' : ''); e.style.setProperty('--i', i); e.innerHTML = `<div><span class="pw"><i></i><span class="plate">${nome}</span></span><small><b>0</b> <span>gaiolas</span></small></div>`; camada.appendChild(e); return {k, e, onde, cima, n: 0, vai: 0, de: 0, t0: 0, x: 0, b: e.querySelector('b'), s: e.querySelector('small span')};
   });
-  const escreverConta = (m, v) => { const t = String(Math.round(v)); if (m.b.textContent !== t) { m.b.textContent = t; m.s.textContent = t === '1' ? 'gaiola' : 'gaiolas'; } };
+  const escreverConta = (m, v) => { const t = String(Math.round(v)), era = m.b.textContent; if (era !== t) { if (era.length !== t.length) mediu = -9e9; m.b.textContent = t; m.s.textContent = t === '1' ? 'gaiola' : 'gaiolas'; } };
 
   // ===================== quadro a quadro =====================
-  const itens = new Map(); let mexendo = false, parada = 0, ultima = [], firmeAntes = null, inicioAntes = null, mostrou = 0, ligou = -9e9, comNomes = false, listaA = 0, sobe = 0;      // itens: gaiola → {txt, estilo, a (0 a 1), l (a luz), …}; ultima: o que está desenhado; ligou: quando as rotas foram pedidas; listaA: a força da lista do início; sobe: o caminho das placas dos lados até o alto dela
-  /** Andando por dentro, no passeio e na abertura, a tela é só do galpão. */
-  const deFora = () => !V3.andandoPorDentro() && !V3.noPasseio() && !/^(cena|dentro)$/.test(V3.vistas.atual().tipo);
+  const itens = new Map(); let mexendo = false, parada = 0, ultima = [], firmeAntes = null, inicioAntes = null, mostrou = 0, ligou = -9e9, comNomes = false, listaA = 0, sobe = 0, emBranco = false, placaW = 1, mediu = -9e9, encolhe = '';      // itens: gaiola → {txt, estilo, a (0 a 1), l (a luz), …}; ultima: o que está desenhado; ligou: quando as rotas foram pedidas; listaA: a força da lista do início; sobe: o caminho das placas dos lados até o alto dela; emBranco: a folha já está vazia; placaW: a largura da placa de um lado, medida em mediu; encolhe: o último --k
+  /** Andando por dentro, no passeio e na abertura, a tela é só do galpão. chegando: a abertura já está no fim, com a câmera quase na visão geral. */
+  let chegando = false; const deFora = () => { const onde = V3.vistas.atual().tipo; if (onde !== 'cena') chegando = false; return !V3.andandoPorDentro() && !V3.noPasseio() && (chegando || !/^(cena|dentro)$/.test(onde)); };
   V3.animar((dt, t, agora) => {
     cam.updateMatrixWorld(); VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); let andou = virada; for (let i = 0; i < 16; i++) if (Math.abs(antes[i] - VP.elements[i]) > 1e-6) { antes[i] = VP.elements[i]; andou = true; } if (andou) parada = agora;
     const vale = deFora(), k = calmo ? 1 : 1 - Math.exp(-dt * 11); let mudou = andou || pedidoNovo, nl = 0, luzMudou = false; virada = false;
@@ -246,7 +246,8 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     if (mostra) {
       if (andou || pedidoNovo || subindo || mostrou === agora) {
         const p = {}, q = {}, e = sobe * sobe * (3 - 2 * sobe); for (const m of marcos) { ver(m.onde[0], 1.2, m.onde[1], p); m.x = p.x; m.y = p.y; }
-        const k = prender((marcos[1].x - marcos[0].x - 8) / (marcos[0].e.firstChild.offsetWidth || 1), 0.3, 1); camada.style.setProperty('--k', k.toFixed(3));      // --k: na tela estreita as duas placas encolhem até caber lado a lado
+        if (agora - mediu > 500) { mediu = agora; placaW = marcos[0].e.firstChild.offsetWidth || 1; }      // medir obriga o navegador a refazer a página: nunca a cada quadro
+        const k = prender((marcos[1].x - marcos[0].x - 8) / placaW, 0.3, 1); if (encolhe !== k.toFixed(3)) camada.style.setProperty('--k', encolhe = k.toFixed(3));      // --k: na tela estreita as duas placas encolhem até caber lado a lado
         for (const m of marcos) { let {x, y} = m; if (m.cima) { ver(m.cima[0], GH, m.cima[1], q); x += (q.x - x) * e; y += (q.y - 10 * k - y) * e; m.e.style.setProperty('--s', (1 - 0.46 * e).toFixed(3)); } m.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
       }
       for (const m of marcos) { m.e.classList.toggle('sobre', naZona === m.k); const v = P.contas[m.k] || 0; if (v !== m.vai) { m.de = m.n; m.vai = v; m.t0 = Math.max(agora, m.t0); } if (m.n !== v) { const q = calmo ? 1 : prender((agora - m.t0) / 700, 0, 1); m.n = q >= 1 ? v : m.de + (v - m.de) * (1 - (1 - q) ** 3); } escreverConta(m, m.n); }
@@ -262,7 +263,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
       if (livre.length) ultima.push(...soltos(livre.flatMap(x => x[0]), livre.flatMap(x => x[1])));
       for (const it of andando) { const f = prender(it.g.s * 13, MENOR, 15), q = it.g.quem, s = it.sobe; if (s) ver(it.wx + (q.x - it.wx) * s, GH + it.g.y + (q.piso + 4.4 * q.alt - GH - it.g.y) * s, it.wz + (q.z - it.wz) * s, it); ultima.push({txt: it.txt, estilo: it.estilo, a: it.a, x: it.x, y: it.y - f * LINHA * 0.75, w: f * (largo(it.txt) + 0.34) + 2, h: f * LINHA, f, tipo: 'andando', id: it.g.id}); }
     }
-    pedidoNovo = false; c.setTransform(PR, 0, 0, PR, 0, 0); c.clearRect(0, 0, W, H); const exato = firme && !mexendo; let seg = [];
+    pedidoNovo = false; if (!ultima.length && emBranco) return; emBranco = !ultima.length; c.setTransform(PR, 0, 0, PR, 0, 0); c.clearRect(0, 0, W, H); const exato = firme && !mexendo; let seg = [];
     for (const r of ultima) {
       if (r.tipo === 'gaiola') { seg.push(r); if (r.fim) { if (seg.some(r => r.x > -60 && r.x < W + 60 && r.y > -30 && r.y < H + 30)) regua(seg, exato); seg = []; } continue; }
       if (r.x < -120 || r.y < -30 || r.x > W + 120 || r.y > H + 30) continue; c.globalAlpha = r.tipo === 'lista' ? r.a * listaA * (r.parada ? 0.5 : 1) : r.a; if (r.tipo === 'lista') { pintarLista(r); continue; }
@@ -281,6 +282,8 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     sobre(o) { const g = o && o.tipo === 'gaiola' ? GA.lista.find(g => g && g.id === o.id) : null; naMira = g && g.rua ? {tipo: g.rua.n ? 'rua' : 'xpt', lado: g.rua.lado, rua: g.rua.n} : o && o.tipo !== 'nada' ? o : null; },
     /** O painel aponta uma rua ({lado, rua}, 0 = XPT), uma gaiola ({id}) ou nada (null). */
     acender(o) { aceso = o || null; },
+    /** A abertura está acabando: as placas entram com a câmera ainda chegando, junto com as barras do painel. */
+    chegar() { chegando = true; },
     /** O que está escrito na tela: [{txt, estilo, x, y, w, h, f, tipo: 'gaiola' | 'rua' | 'lista' | 'mais' | 'andando', id}], x e y no meio. */
     caixas: () => ultima.filter(r => r.a > 0.5).map(({txt, estilo, x, y, w, h, f, tipo, id}) => ({txt, estilo, x, y, w, h, f, tipo, id})),
     /** As gaiolas com luz em volta: [[id, 'pisca' | 'amarela' | 'laranja' | 'branca']]. */

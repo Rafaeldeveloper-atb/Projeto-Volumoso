@@ -28,8 +28,14 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .m4d .panel{transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .35s,visibility .35s}
 .m4d:not(.m4d-vivo) .zoom{opacity:0;visibility:hidden;pointer-events:none}   /* o galpão ainda está abrindo: o zoom e as vistas esperam por ele */
 .m4d-filme :is(.bar,.zoom,.panel,.search,#falta,#toast){opacity:0;visibility:hidden;pointer-events:none}
-/* na abertura do 4D as barras esperam: a entrada delas começa quando a câmera está chegando */
-.m4d-abre :is(.bar,.zoom,.search,#falta){opacity:0;visibility:hidden;pointer-events:none;animation:none;transition:none}
+/* na abertura do 4D as barras esperam. Quando a câmera está chegando, elas entram de cima para baixo: a barra, os botões um a um e, no rodapé, a busca */
+.m4d-abre :is(.bar,.zoom,.search,#falta){visibility:hidden;pointer-events:none;animation:none;transition:none}
+.m4d.ready .bar{animation-duration:.5s;animation-delay:0s}
+.m4d.ready .zoom{animation-duration:.01s;animation-delay:0s}
+.m4d.ready:not(.m4d-abre) .zoom>button{animation:chega .45s calc(.16s + var(--i,0)*.07s) cubic-bezier(.2,.8,.2,1) backwards}
+.zoom>button:nth-of-type(2){--i:1}.zoom>button:nth-of-type(3){--i:2}.zoom>button:nth-of-type(4){--i:3}
+.m4d.ready .search{animation-duration:.5s;animation-delay:.48s}
+@keyframes chega{from{transform:translateX(-66px);opacity:0}}
 .stage{position:absolute;left:0;top:0;transform-origin:0 0;--inv:1;--u:1}
 .stage.fly{transition:transform .7s cubic-bezier(.5,0,.2,1)}
 .stage.glide{transition:transform .7s cubic-bezier(.3,0,.2,1)}

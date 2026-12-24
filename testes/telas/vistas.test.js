@@ -28,6 +28,8 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   const voltou = async () => { await esperar(pg, () => sair4d.hidden && getComputedStyle($('.bar')).visibility === 'visible', null, 5000); await adiante(1.6); const b = await barras(); return !!(b.barra && b.zoom && b.busca && !b.sair); };
   const parou = async () => { let a = await cam(); for (let n = 0; n < 40; n++) { await adiante(0.4); const b = await cam(); if (!b.voando && longe(a, b) < 1e-4) return b; a = b; } return a; };      // a câmera assentou: ela ainda desliza um pouco depois do arrasto
   const escolher = v => pg.evaluate(v => { zVer.click(); $(`#vst [data-vista="${v}"]`).click(); }, v), onde = () => pg.evaluate(() => [st.v, st.side || '', st.r || ''].join(' ').trim());
+  /** Vai para um lugar do painel e espera a câmera receber o pedido: o painel só manda dois quadros depois, e a máquina ocupada demora. */
+  const irPara = async v => { await pg.evaluate(v => go(v), v); await esperar(pg, t => document.querySelector('iframe').contentWindow.V3.vistas.atual().tipo === t, v.v === 'side' ? 'lado' : 'rua', 8000); };
 
   let c;
 
@@ -40,7 +42,7 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   await pg.click('#zVer'); await pg.mouse.click(940, 300); chk('um clique no galpão também fecha', await esperar(pg, () => vst.hidden, null, 3000));
 
   // ---------- visão geral e planta de cima ----------
-  await pg.evaluate(() => go({v: 'rua', side: 'B', r: 3})); await esperar(pg, () => document.querySelector('iframe').contentWindow.V3.vistas.atual().tipo === 'rua', null, 3000); await escolher('planta'); await adiante(3); c = await cam();
+  await irPara({v: 'rua', side: 'B', r: 3}); await escolher('planta'); await adiante(3); c = await cam();
   chk('planta de cima: o galpão inteiro, e a ficha da rua continua aberta', c.vista === 'planta' && !c.voando && await onde() === 'rua B 3' && await la(() => V3.rotulos.aberta(V3.RUAS.find(r => r.lado === 'B' && r.n === 3))), [c.vista, await onde()]);
   await pg.click('#zFit'); await adiante(3); chk('o Enquadrar volta para a rua aberta', (await cam()).vista === 'rua');
   await escolher('geral'); await adiante(3); c = await cam(); chk('visão geral: sai da rua e mostra o galpão', c.vista === 'geral' && await onde() === 'home', [c.vista, await onde()]);
@@ -48,7 +50,7 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
 
   // ---------- o passeio ----------
   if (faz('passeio')) {
-  await pg.evaluate(() => go({v: 'side', side: 'B'})); await adiante(3); await pg.mouse.move(400, 300); await pg.mouse.down(); await pg.mouse.move(330, 250, {steps: 6}); await pg.mouse.up(); const daqui = await parou(); chk('a pessoa arrastou o mapa', daqui.naMao && daqui.vista === 'lado', daqui);
+  await irPara({v: 'side', side: 'B'}); await adiante(3); await pg.mouse.move(400, 300); await pg.mouse.down(); await pg.mouse.move(330, 250, {steps: 6}); await pg.mouse.up(); const daqui = await parou(); chk('a pessoa arrastou o mapa', daqui.naMao && daqui.vista === 'lado', daqui);
   await escolher('passeio'); chk('passeio: as barras somem e fica só o Sair', await limpa('Passeio'), await barras()); await adiante(4); c = await cam(); chk('a câmera entrou no galpão', c.vista === 'passeio' && c.n[1] < 10 && longe(c, daqui) > 5, c.n.map(Math.round));
   chk('parado o mouse, o Sair some', await esperar(pg, () => getComputedStyle(sair4d).opacity === '0', null, 5000)); await pg.mouse.move(500, 320); chk('mexeu o mouse, ele volta', await esperar(pg, () => getComputedStyle(sair4d).opacity === '1', null, 3000));
   d.noStage(7, 'VF1', qrDe('rua', 'B', 3)); chk('os bips continuam entrando, sem ninguém na frente da câmera', await esperar(pg, () => document.querySelector('iframe').contentWindow.V3.ponte.retrato().length === 7, null, 8000) && await la(() => !V3.diretor.naRua().length && !V3.rotulos.caixas().length), await la(() => [V3.ponte.retrato().length, V3.diretor.naRua(), V3.rotulos.caixas()]));
@@ -62,7 +64,7 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
 
   // ---------- por dentro, modo standby e o galpão que cai ----------
   if (faz('dentro')) {
-  await pg.evaluate(() => go({v: 'rua', side: 'B', r: 3})); await adiante(3); const daRua = await cam(); await escolher('dentro'); chk('por dentro: as barras somem', await limpa('Por dentro'), await barras()); await adiante(3);
+  await irPara({v: 'rua', side: 'B', r: 3}); await adiante(3); const daRua = await cam(); await escolher('dentro'); chk('por dentro: as barras somem', await limpa('Por dentro'), await barras()); await adiante(3);
   c = await cam(); chk('a câmera está na altura dos olhos', c.vista === 'dentro' && c.n[1] > 3 && c.n[1] < 5 && !c.voando, c.n.map(Math.round));
   chk('ele diz como andar, e não some', await pg.evaluate(() => /W A S D/.test($('#sair4d span').textContent) && !sair4d.classList.contains('some')));
   await pg.keyboard.down('w'); await adiante(0.6); await pg.keyboard.up('w'); let e = await cam(); chk('o teclado anda', longe(e, c) > 2, longe(e, c));

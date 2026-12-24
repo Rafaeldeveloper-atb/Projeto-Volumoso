@@ -1,6 +1,6 @@
 # Estado da Frente A
 
-**A1 a A9 prontas, o trabalho da Frente B ligado no painel, e a abertura, o recebimento que para e a parte de cima feitos.** 24/12/2026. Junto com o `23f69a5` da Frente B. As animações foram aprovadas pelo dono. O que falta está em "Falta fazer", com a receita e com quem faz.
+**A1 a A9 prontas, o trabalho da Frente B ligado no painel, a abertura, o recebimento que para e a parte de cima feitos, e a entrada nova (A-1): mais rápida, mais leve e com as barras na ordem.** 24/12/2026. Junto com o `5f4db84` da Frente B. As animações foram aprovadas pelo dono. O que falta está em "Falta fazer", com a receita e com quem faz.
 
 ## Onde está
 
@@ -19,12 +19,12 @@
 | A4 · Troca do mapa no painel | Pronto. Lado, rua, rota, sombra, XPT, áreas, busca, Ver tudo, Expedição, voltar, endereço e zoom movem o 4D, conferidos um por um |
 | A5 · Painel da direita e botões | Pronto. A ficha é só a placa, os quadradinhos e a sombra; o resto mora no botão ⋯. Um botão na coluna do zoom abre visão geral, planta de cima, por dentro e passeio |
 | A6 · Uso contínuo | Pronto. Milhares de bips, três horas de aba escondida, meia hora de standby, a placa de vídeo que solta e o galpão que cai e volta: no fim, a mesma memória e cada gaiola no lugar. O aparelho que passa meio minuto com menos de 5 quadros por segundo, já na imagem mais simples, recebe a planta de reserva, com aviso |
-| A7 · Testes do painel com o 4D | Pronto. São dez: `dia`, `ponte`, `rotulos`, `diretor`, `vistas`, `abertura`, `entorno` (o que acontece em volta das ruas, sem bip: veículos, goleiro, reprocesso, áreas, o recebimento e a Área PS, com as folgas medidas nas peças de verdade), `painel4d` (cada botão, lista, busca e endereço, em quatro tamanhos de tela), `turno` (o uso contínuo) e `caminho` (o voltar e a gaiola certa, na planta e no 4D) |
+| A7 · Testes do painel com o 4D | Pronto. São onze: `dia`, `ponte`, `rotulos`, `diretor`, `vistas`, `abertura`, `peso` (o que vai para a placa de vídeo na abertura e no passeio, e se nada some da tela), `entorno` (o que acontece em volta das ruas, sem bip: veículos, goleiro, reprocesso, áreas, o recebimento e a Área PS, com as folgas medidas nas peças de verdade), `painel4d` (cada botão, lista, busca e endereço, em quatro tamanhos de tela), `turno` (o uso contínuo) e `caminho` (o voltar e a gaiola certa, na planta e no 4D) |
 | A8 · Veículos | Pronto. Em volta sem fim, um por vez: um caminhão, um carro, um furgão. Cada um sai do escuro com os faróis acesos, freia, liga a seta, dobra à direita de quem dirige e some na passagem. As rodas giram e esterçam, e nada encosta em nada: a folga é medida com as peças de verdade |
 | A9 · Goleiro e áreas | Pronto. O PS vai até o goleiro, os dois conversam de frente, com gestos, e voltam. Enquanto isso, outra pessoa leva a gaiola do reprocesso pelo corredor da expedição e pelo do Lado B até a bancada do Flow, confere volume por volume e a traz de volta vazia; ela dá a vez para as gaiolas que saem. BIG e Tintas: a volta simples, com o coletor. Líderes: a ronda com a prancheta |
 | B2 · Diretor | Pronto, feito por esta frente a partir da receita da Frente B |
 | B7 e B3 no painel | O passeio, o modo standby e as vistas conferidos dentro do painel |
-| B4 · Abertura | Pronta, feita por esta frente. O voo sai de baixo, do Flow, recua por cima da esteira, sobe e abre a visão geral, em menos de 8 segundos. Vem uma vez, quando o sistema carrega. As barras do painel entram quando a câmera está chegando. Um toque ou uma tecla levam para o fim |
+| B4 · Abertura | Pronta, feita por esta frente. O voo sai de baixo, do Flow, recua por cima da esteira, sobe e abre a visão geral, em 5 segundos. Vem uma vez, quando o sistema carrega. As barras do painel entram do topo ao rodapé, com a câmera ainda chegando. Um toque ou uma tecla levam para o fim |
 | B7 · O recebimento para | Pronto, feito por esta frente. O stage de exemplo terminou e alguém apertou Fechar: os últimos volumes descem, alguém avisa com a mão, outra pessoa aperta o botão, a luz fica vermelha, a esteira freia e os quatro descansam. Fica parado durante a saída e volta depois dela. Só na página do galpão: a planilha não avisa quando o recebimento para |
 | B8 · A parte de cima | Pronta, feita por esta frente. Recebimento: alguém entra pela passagem puxando um palete cheio, confere com o coletor, deixa na fila do Flow e sai com a transpaleteira vazia para buscar outro. Área PS: tira um volume da caixa, vê que falta a etiqueta, busca uma na impressora, cola e devolve. Quem abastece a esteira e a bancada ficam como estão, por decisão do dono |
 
@@ -32,18 +32,25 @@
 
 A divisão desta etapa está em `PROTOCOLO.md`, seção 4. Aqui, o que falta em cada entrega e a receita. Um teste para cada conserto.
 
-### A-1 · A entrada (Frente A)
+### A-1 · A entrada (Frente A): pronta
 
-**Medido em 24/12, com `testes/telas/peso.js`, numa tela de 1920 × 1080:**
+**Medido com `testes/telas/peso.js`, numa tela de 1920 × 1080:**
 
-| | Triângulos por quadro | Fora da tela | Pico |
-|---|---|---|---|
-| Abertura (7,6 s) | 1.332 mil | 57% | 1.639 mil, na subida |
-| Passeio (uma volta) | 1.484 mil | 72% | 2.166 mil, na Área BIG |
+| | Dura | Triângulos por quadro | Fora da tela | Pico |
+|---|---|---|---|---|
+| Abertura, antes | 7,6 s | 1.332 mil | 57% | 1.639 mil |
+| **Abertura, agora** | **5 s** | **651 mil** | **15%** | **892 mil** |
+| Passeio, antes | uma volta | 1.484 mil | 72% | 2.166 mil |
+| **Passeio, agora** | uma volta | **490 mil** | **20%** | **888 mil** |
 
-- **A causa:** as gaiolas. Todas vão para a placa de vídeo em todo quadro, mesmo atrás da câmera: 74% das da abertura e 85% das do passeio estão fora da tela.
-- **Na subida para a visão geral** juntam-se três coisas no mesmo instante: o pico de triângulos, os botões do painel entrando e a planta de reserva (12 milhões de pontos) sendo carregada por trás.
-- **O conserto:** `galpao/js/gaiolas.js` manda só as gaiolas que a câmera vê; `galpao/cenas/abertura.js` fica mais curta; a planta de reserva espera a entrada acabar; os botões entram do topo ao rodapé.
+- **As gaiolas** só vão para a placa de vídeo quando a câmera vê, mais simples conforme a distância (`JOGOS`, em `galpao/js/gaiolas.js`). As que estão fora da tela, mas fazem sombra dentro dela, continuam fazendo.
+- **Nada aparece pela primeira vez no meio do voo:** `preparar()`, em `galpao/js/nucleo.js`, manda tudo para a placa por trás da tela de carregamento.
+- **A planta de reserva** (12 milhões de pontos) baixa 3 segundos depois de a entrada acabar. Se o galpão cair antes disso, ela vem na hora.
+- **As barras do painel** entravam fora de ordem, e os botões da esquerda pareciam piscar. Agora entram do topo ao rodapé.
+- **Os pneus** da Área de Tintas, que faziam o pico do passeio, têm os cravos mais simples. Na tela não muda nada.
+- **Rede lenta:** o dia da planilha que chegava antes de o galpão terminar de carregar dava erro. Corrigido em `galpao/js/ponte.js`.
+
+O limite de cada número está em `testes/telas/peso.test.js`: quem passar dele fica sabendo antes de ir ao ar.
 
 ### A-2 · A união (Frente A)
 
@@ -51,10 +58,11 @@ O que o mapa de hoje faz e o novo ainda não faz:
 
 1. A faixa de luz amarela que passa uma vez sobre o lado, a rua ou o XPT que abriu (`feixe`, em `js/painel/gaiolas.js`).
 2. O arco amarelo da gaiola que vai da rua para a sombra (`flyArc`, no mesmo arquivo).
+3. O caminho que liga a rua à sombra, no "Ver sombra" da ficha da rota (`#path`, em `js/painel/mapa.js`), com a câmera mostrando as duas pontas.
 
 Depois, função por função do painel, nos dois mapas: o novo fica igual ou melhor. Junto, dois caminhos que ninguém conferiu: "Ver rotas no mapa" com uma rota aberta (o que aparece, e se some no mesmo botão), e o Passeio começado de dentro do "Ver no mapa" (se volta ao mesmo lugar).
 
-### B-1 · O botão do aviso, com uma janela aberta
+### B-1 · O botão do aviso, com uma janela aberta: feito (`c6ddc93`)
 
 **Defeito, na planta e no 4D.** Com Ver tudo, Expedição, Vagas, Conectar, Guardar ou Chegou abertos, chega um bip de outro aparelho, e o aviso mostra "Ver" ou "Expedição".
 
@@ -65,7 +73,7 @@ Depois, função por função do painel, nos dois mapas: o novo fica igual ou me
 
 **Teste novo.** Com cada janela aberta: um bip de outro aparelho (`d.outro`, de `testes/telas/comum.js`) e um toque em `#tact`. Depois do "Ver", nenhuma janela aberta e o mapa na rota. Depois do "Expedição", ela por cima de tudo.
 
-### B-1 · A barra de cima no celular
+### B-1 · A barra de cima no celular: feito (`5f4db84`)
 
 **Defeito.** Abaixo de uns 520 px de largura, os botões não cabem. Em 390 px, no início, "Conectar coletor" fica fora da tela. Em 360 e 375 px, com o Voltar, ele sai cortado.
 
@@ -80,9 +88,9 @@ Depois, função por função do painel, nos dois mapas: o novo fica igual ou me
 
 ### B-2 · O passeio e o standby (Frente B, com a A-1 já no `main`)
 
-- **Prever:** a volta é conhecida (`V3.rotaDoPasseio.onde(t)`). O que cada setor usa pela primeira vez tem de subir para a placa antes de a câmera chegar, um pouco por quadro. Hoje sobe no meio do caminho: a régua mostra cada um ("subiram N coisas novas").
-- **Prevenir:** `galpao/js/fluidez.js` só baixa a nitidez depois que o quadro já atrasou. Na primeira volta, guardar quanto cada setor pesa e ajustar antes de entrar nele.
-- **O resto que está fora da tela:** os volumes da esteira (98% deles, no passeio), em `galpao/js/esteira.js`.
+- **Já resolvido pela A-1:** o pico da Área de Tintas e o que subia no meio do caminho. `preparar()` manda o cenário inteiro para a placa antes de o mapa aparecer. Na volta toda sobram 4 coisas pequenas (0,02 MB), aos 10,9 segundos.
+- **O resto que está fora da tela:** os volumes da esteira (38 mil triângulos por quadro, 98% deles fora da tela), em `galpao/js/esteira.js`. O jeito é o mesmo de `JOGOS`, em `galpao/js/gaiolas.js`.
+- **Prevenir:** `galpao/js/fluidez.js` só baixa a nitidez depois que o quadro já atrasou. A volta é conhecida (`V3.rotaDoPasseio.onde(t)`): na primeira, guardar quanto cada setor pesa e ajustar antes de entrar nele.
 - **Sair no meio:** mexer o mouse em 20 instantes sorteados da volta. Nenhuma peça faltando no primeiro quadro, a câmera no ponto exato, nenhum erro no console.
 
 ### Depende do dono
@@ -107,8 +115,8 @@ Depois, função por função do painel, nos dois mapas: o novo fica igual ou me
 | `galpao/cenas/goleiro.js` | A conversa do PS com o goleiro e a volta do reprocesso, com a regra de dar a vez (`podeIr`) |
 | `galpao/cenas/areas.js` | A volta de quem está na Área BIG, em Tintas e Pneus e dos dois líderes |
 | `galpao/js/modelos.js` | Mais dois modelos, `carro` e `furgao`, e a cabine do caminhão mais leve, uma só para computador e celular |
-| `galpao/js/nucleo.js` | `V3.queSome(material, z)`: do lado de fora, além desse z, a peça vai virando a cor da noite, em vez de se desmanchar em pontos |
-| `galpao/js/gaiolas.js` | Os lugares de verdade de fileira, ilhota, sombra e XPT; a rota na folha do portão; o adesivo do QR em toda gaiola. `V3.reprocesso`: as duas gaiolas do cenário, que andam sem acordar a imagem do descanso |
+| `galpao/js/nucleo.js` | `preparar()`: tudo vai para a placa de vídeo antes de o mapa aparecer. `V3.aoDesenhar(f)`: chama f uma vez por desenho, já com a câmera do quadro, para quem escolhe o que mostrar. `V3.queSome(material, z)`: do lado de fora, além desse z, a peça vai virando a cor da noite, em vez de se desmanchar em pontos |
+| `galpao/js/gaiolas.js` | Só vai para a placa a gaiola que a câmera vê (`JOGOS`). Os lugares de verdade de fileira, ilhota, sombra e XPT; a rota na folha do portão; o adesivo do QR em toda gaiola. `V3.reprocesso`: as duas gaiolas do cenário, que andam sem acordar a imagem do descanso |
 
 ## Mexi em arquivos da Frente B
 
@@ -126,7 +134,7 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 | `galpao/cenas/topo.js` | As duas cenas da parte de cima (B8). A de quem abastece saiu: o dono aprovou a bancada e o Flow como estão |
 | `galpao/js/areas-topo.js` | O caminhão parado usa o modelo novo da cabine. A transpaleteira virou duas peças soltas, o corpo e o cabo (`V3.transpaleteira.corpo` e `.cabo`); o palete ao lado da doca é a carga da cena (`V3.naDoca`); e a caixa aberta da Área PS tem o que tirar de dentro (`V3.naPS`) |
 | `galpao/js/pessoas.js` | O posto de quem está na Área BIG e o do líder do Lado B foram um passo para o lado: encostavam na mesa e no palete. A caixa de quem abastece é um volume solto (`p.caixa`). Quem recebe espera com a mão na alça da transpaleteira (`V3.PUXA`). **A mão que trocava de ponto e depois soltava dava um salto:** ela voltava do ponto antigo. Agora volta de onde está (`V3.agarrar` e `V3.largar`), em todas as cenas |
-| `galpao/LEIA-ME.md` | As partes 3 (o recebimento para), 5 (goleiro e reprocesso), 7 (áreas), 8 (veículos) e 9 (o passeio) |
+| `galpao/LEIA-ME.md` | As partes 3 (o recebimento para), 5 (goleiro e reprocesso), 7 (áreas), 8 (veículos), 9 (o passeio) e 10 (a abertura de 5 segundos) |
 | `galpao/cenas/motor.js` | `V3.cenas.abrir(nome)`: uma rodada sem roteiro, para o diretor; `espera(seg, ate)`, que larga a espera quando chega serviço; `ajeita(ponto)`, os passinhos sem virar o corpo; e `V3.cenas.ocupado(nome)`. `saiPor`: com a passagem ocupada, a pessoa espera a vez no último ponto do caminho dado, e não mais na boca |
 | `galpao/cenas/poses.js` | A espera de quem bipou larga na hora quando chega outro bip (`ate`). As poses de fala (`V3.FALA`) e de descanso, o gesto `concorda` e `V3.rosto(pessoa)`, para olhar nos olhos de alguém |
 | `galpao/cenas/stage.js` | `V3.naRua(c, r, o)`: a pessoa pode entrar ainda sem ser vista |

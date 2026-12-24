@@ -1,5 +1,5 @@
-// A abertura do mapa 4D: um voo só, do Flow até a visão geral. Sem tranco, sem atravessar nada, sem o telhado aparecer, com o dia se atualizando no
-// meio, e sempre fácil de pular. No painel, as barras esperam e entram quando a câmera está chegando.
+// A abertura do mapa 4D: um voo só, de cinco segundos, do Flow até a visão geral. Sem tranco, sem atravessar nada, sem o telhado aparecer, com o dia se
+// atualizando no meio, e sempre fácil de pular. No painel, as barras esperam e entram de cima para baixo quando a câmera está chegando.
 //   node telas/abertura.test.js [voo painel pular semvoo queda]
 'use strict';
 const {montar, criarVigia, esperar, qrDe} = require('./comum');
@@ -16,12 +16,13 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
       for (const [nome, tam] of [['computador', {width: 1366, height: 768}], ['celular', {width: 412, height: 860}]]) {
         const pg = await G.pagina({passo: true, tam, busca: {painel: 1, rapido: 1, semao: 1}});
         const r = await pg.evaluate(async () => {
-          const l = [], anota = () => { const c = V3.cam.position, e = V3.cam.matrixWorld.elements; let perto = 1e9; for (const g of V3.gaiolas.lista) if (g) perto = Math.min(perto, Math.hypot(Math.max(0, Math.abs(c.x - g.x) - 1.06), Math.max(0, c.y - 3.4), Math.max(0, Math.abs(c.z - g.z) - 0.86))); l.push({t: V3.agora(), p: c.toArray(), y: c.y, incl: Math.asin(e[9]) * 180 / Math.PI, alvo: V3.ctl.target.toArray(), fov: V3.cam.fov, dentro: V3.dentro, perto, em: V3.cenas.tocando('abertura')}); };
-          V3.animar(anota, true); let acabou = null; const fim = V3.vistas.abertura().then(v => { acabou = v; }); await V3.adiantar(8.4, 1 / 30); await fim;
+          const l = [], anota = () => { const c = V3.cam.position, e = V3.cam.matrixWorld.elements; let perto = 1e9; for (const g of V3.gaiolas.lista) if (g) perto = Math.min(perto, Math.hypot(Math.max(0, Math.abs(c.x - g.x) - 1.06), Math.max(0, c.y - 3.4), Math.max(0, Math.abs(c.z - g.z) - 0.86))); l.push({t: V3.agora(), p: c.toArray(), y: c.y, incl: Math.asin(e[9]) * 180 / Math.PI, alvo: V3.ctl.target.toArray(), fov: V3.cam.fov, dentro: V3.dentro, perto, em: V3.cenas.tocando('abertura'), placas: document.querySelector('.rotulos').classList.contains('inicio')}); };
+          V3.animar(anota, true); V3.rotulos.mostrar({contas: {A: 2, B: 3, xA: 0, xB: 1}}); let acabou = null; const fim = V3.vistas.abertura().then(v => { acabou = v; }); await V3.adiantar(6, 1 / 30); await fim;
           const G = V3.vistas.lugar({tipo: 'geral'}), c = V3.vistas.guardar(), voo = l.filter(q => q.em); const d = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), passo = voo.slice(1).map((q, i) => d(q.p, voo[i].p)), tranco = passo.slice(1).map((v, i) => d(voo[i + 2].p.map((v, k) => v - voo[i + 1].p[k]), voo[i + 1].p.map((v, k) => v - voo[i].p[k])) / Math.max(1, voo[i + 2].y / 12));
-          return {dura: (voo[voo.length - 1].t - voo[0].t) / 1000, acabou, vista: c.vista.tipo, erra: Math.max(d(c.p, G.p), d(c.a, G.a)), partida: voo[0].alvo, baixo: Math.min(...voo.map(q => q.y)), incl: Math.min(...voo.map(q => q.incl)), teto: voo.some(q => q.dentro), perto: Math.min(...voo.map(q => q.perto)), tranco: Math.max(...tranco), parou: Math.min(...passo.slice(30, -30)) * 30, passos: V3.cenas.diario.filter(p => p.cena === 'abertura').length, erros: V3.erros};
+          return {dura: (voo[voo.length - 1].t - voo[0].t) / 1000, acabou, vista: c.vista.tipo, erra: Math.max(d(c.p, G.p), d(c.a, G.a)), partida: voo[0].alvo, baixo: Math.min(...voo.map(q => q.y)), incl: Math.min(...voo.map(q => q.incl)), teto: voo.some(q => q.dentro), perto: Math.min(...voo.map(q => q.perto)), tranco: Math.max(...tranco), parou: Math.min(...passo.slice(30, -30)) * 30, passos: V3.cenas.diario.filter(p => p.cena === 'abertura').length, placas: (voo[voo.length - 1].t - (voo.find(q => q.placas) || voo[0]).t) / 1000, erros: V3.erros};
         });
-        chk(`${nome}: o voo dura até 8 segundos e vai até o fim`, r.dura > 6 && r.dura <= 8 && r.acabou === true, r);
+        chk(`${nome}: o voo dura cinco segundos e vai até o fim`, r.dura > 4.5 && r.dura <= 5.2 && r.acabou === true, r);
+        chk(`${nome}: as placas dos lados entram com a câmera chegando, nem antes nem depois`, r.placas > 0.8 && r.placas < 1.4, r);
         chk(`${nome}: sai do fundo do galpão, onde o Flow trabalha`, r.partida[2] < -30 && r.passos === 4, r);
         chk(`${nome}: termina exatamente na visão geral`, r.vista === 'geral' && r.erra < 0.01, r);
         chk(`${nome}: sem tranco e sem parar no meio`, r.tranco < 0.04 && r.parou > 3, r);
@@ -58,6 +59,8 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
     d.noStage(20, 'VF7', qrDe('rua', 'B', 3)); const entrou = await esperar(pg, () => { const V = document.querySelector('iframe').contentWindow.V3; return V.ponte.retrato().length === 4 && (V.cenas.tocando('abertura') ? 'no voo' : 'depois'); }, null, 9000);
     chk('um bip no meio do voo entra no mapa na hora, e o voo continua', entrou && await pg.evaluate(() => document.querySelector('iframe').contentWindow.V3.ponte.retrato().length) === 4, entrou);
     const cedo = await esperar(pg, () => { const V = document.querySelector('iframe').contentWindow.V3; return getComputedStyle($('.bar')).visibility === 'visible' && (V.cenas.tocando('abertura') ? 'antes' : 'depois'); }, null, 12000); chk('as barras do painel voltam', cedo, cedo);
+    const ordem = await pg.evaluate(() => ['.bar', '#zIn', '#zOut', '#zFit', '#zVer', '.search'].map(q => { const e = getComputedStyle($(q)); return Math.round((parseFloat(e.animationDelay) + parseFloat(e.animationDuration) * 0.5) * 1000); }));      // a que altura do segundo cada um está no meio da entrada
+    chk('as barras entram do topo ao rodapé: a barra, os botões um a um e a busca, tudo antes de a câmera parar', ordem.every((v, i) => !i || v > ordem[i - 1]) && ordem[5] < 1100, ordem);
     await chegou(pg); const c = await camera(pg); b = await barras(pg); chk('no fim: a visão geral, o início e as barras', c.vista === 'geral' && c.longe < 0.01 && b.barra && b.busca && b.zoom && b.onde === 'home' && !/m4d-abre|m4d-filme/.test(b.corpo), [c, b]);
     chk('a planta de reserva fica pronta para entrar', await esperar(pg, () => !!planta, null, 5000)); await pg.close();
   }

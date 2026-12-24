@@ -26,9 +26,11 @@ async function pronta(d, aceitar, nome, tela, aparelho = 'computador') {
     };
     window.daRua = (l, n) => [...G[l][n - 1].slots, ...G[l][n - 1].sslots]; window.doLado = l => G[l].flatMap((_, i) => daRua(l, i + 1)); window.doXpt = l => G.xpt[l].slots.filter(Boolean); window.das = f => S.cages.filter(c => c.st === 'arm' && f(c)).map(slotOf);
   });
+  /** O painel só pede a câmera dois quadros depois do toque: espera por eles, por mais devagar que a máquina esteja, antes de medir. */
+  const pediu = () => pg.evaluate(() => new Promise(fim => { let faltam = 4; const quadro = () => { if (--faltam) requestAnimationFrame(quadro); else fim(); }; requestAnimationFrame(quadro); }));
   /** Faz e confere: a vista do galpão, a câmera no lugar certo e tudo dentro da parte livre da tela. alvo: conta feita na página. */
   const leva = async (oque, f, vista, alvo, st, minimo = 0.55) => {
-    await f(); await pg.waitForTimeout(60); const r = await pg.evaluate(a => assenta(new Function('return ' + a)()), alvo);
+    await f(); await pg.waitForTimeout(60); await pediu(); const r = await pg.evaluate(a => assenta(new Function('return ' + a)()), alvo);
     chk(`${nome} · ${oque}`, Object.keys(vista).every(k => r.v[k] === vista[k]) && r.longe < 0.01 && !r.voando && r.cabe && r.enche > minimo && !r.coberta && (!st || r.st === st), r); return r;
   };
   return {pg, leva, clica: s => () => pg.click(s)};

@@ -89,6 +89,9 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   const semGalpao = await abrir('painel sem galpão', '&mapa=4d', async pg => { aceitar.set(pg, /ERR_FAILED/); await pg.route('**/galpao/index.html*', r => r.abort()); });
   chk('o galpão não abriu: a planta entra', await reserva(semGalpao, 5000) && await figuras(semGalpao), await semGalpao.evaluate(() => MAPA4D.motivo));
   chk('e o aviso diz isso', (await semGalpao.evaluate(() => document.querySelector('#tmsg').textContent)) === 'O mapa 4D não abriu neste aparelho. Mostrando o mapa simples.', null);
+  // rede lenta: a planilha responde quando só uma parte dos arquivos do galpão chegou
+  const lenta = await abrir('rede lenta', '&mapa=4d&rapido&semao', pg => pg.route('**/galpao/js/dia.js*', async r => { await new Promise(ok => setTimeout(ok, 2500)); await r.continue(); }));
+  chk('os arquivos chegam devagar, com a planilha já respondendo: o galpão abre assim mesmo, com o dia certo', await vivo(lenta) && await esperar(lenta, n => document.querySelector('iframe').contentWindow.V3.ponte.retrato().length === n, noStage().length, 5000), await lenta.evaluate(() => MAPA4D.motivo)); await lenta.close();
   await semGalpao.context().close();
   const outraVersao = await abrir('painel com outro galpão', '&mapa=4d&rapido&semao', pg => pg.route('**/galpao/js/ponte.js*', async r => { const o = await r.fetch(); await r.fulfill({response: o, body: (await o.text()).replace(/versao: \d+/, 'versao: 99')}); }));
   chk('galpão de outra versão: a planta entra', await reserva(outraVersao, 8000) && await outraVersao.evaluate(() => MAPA4D.motivo) === 'versão', await outraVersao.evaluate(() => MAPA4D.motivo));
