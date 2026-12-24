@@ -90,7 +90,7 @@ V3.modulo('esteira', V3 => {
   const VEL = 2.6, COMP = Z1 - Z0, sorte = semente(99);
   function novo(p, d) {
     p.d = d; p.saco = sorte() < 0.13; p.w = 0.55 + sorte() * 0.32; p.h = 0.3 + sorte() * 0.34; p.p = 0.5 + sorte() * 0.36; p.dx = (sorte() - 0.5) * 0.3; p.ry = (sorte() - 0.5) * 0.4;
-    p.rua = sorte() < 0.86 ? RUAS[Math.floor(sorte() * 14)] : null; const pl = V3.pele(sorte() < 0.16 ? 'branca' : 'parda', sorte); im.geometry.attributes.pele.setXY(p.i, pl[0], pl[1]); im.geometry.attributes.pele.needsUpdate = true;
+    p.rua = sorte() < 0.86 ? RUAS[Math.floor(sorte() * 14)] : null; p.pele = V3.pele(sorte() < 0.16 ? 'branca' : 'parda', sorte);
   }
   for (let i = 0; i < NA; i++) { const p = {i}; pac.push(p); novo(p, -i * (COMP + 8) / NA + COMP); }
   const ZR = V3.ZERO, suave = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, entre = (a, b, k) => a + (b - a) * k, E = V3.esteiraCentral, soltos = []; let fechada = false;
@@ -101,7 +101,7 @@ V3.modulo('esteira', V3 => {
    * desce(): rola pela mesa, um atrás do outro, entra na correia e vai embora com os outros. volta(seg): de novo no lugar de sempre.
    */
   E.solto = o => {
-    const p = Object.assign({solto: true, i: NA + soltos.length, k: 1, d: null, de: null, vel: 0, dx: 0, rua: null, casa: {x: o.x, y: o.y, z: o.z, ry: o.ry}}, o), pele = im.geometry.attributes.pele; if (p.pele) { pele.setXY(p.i, p.pele[0], p.pele[1]); pele.needsUpdate = true; } pac.push(p); soltos.push(p);
+    const p = Object.assign({solto: true, i: NA + soltos.length, k: 1, d: null, de: null, vel: 0, dx: 0, rua: null, casa: {x: o.x, y: o.y, z: o.z, ry: o.ry}}, o); pac.push(p); soltos.push(p);
     p.desce = () => { p.de = {x: p.x, y: p.y, z: p.z, ry: p.ry}; p.vel = 0; p.dx = (sorte() - 0.5) * 0.16; p.rua = RUAS[Math.floor(sorte() * RUAS.length)]; };
     p.volta = (seg = 0) => { Object.assign(p, p.casa, {d: null, de: null}); p.k = seg ? 0 : 1; p.cresce = seg ? 1 / seg : 0; }; return p;
   };
@@ -113,6 +113,7 @@ V3.modulo('esteira', V3 => {
     p.vel = Math.min(VEL, p.vel + dt * 4); const z = Math.max(p.z, Math.min(p.z + p.vel * passo, frente)); if (z - p.z < p.vel * passo * 0.5) p.vel *= 0.8; p.z = z; const k = suave((z - c.z) / (Z0 - c.z)); p.x = entre(c.x, EX + p.dx, k); p.ry = c.ry * (1 - k); p.y = entre(c.y, ALT + p.h / 2 + 0.01, suave((z - Z0 + 0.4) / 0.4));
     if (z >= Z0) { p.d = z - Z0; p.de = null; p.ry = 0; }
   }
+  const lugar = p => { const q = p.onde; return mtx(q.x, q.y - p.h * (1 - q.k) / 2, q.z, q.ry, p.w * q.k, p.h * q.k, p.p * q.k); };
   function por(p) {
     const y = ALT + (p.h / 2) + 0.01; let x = EX + p.dx, z = Z0 + p.d, yy = y, k = 1, ry = p.ry;
     if (p.d < 0) return null;
@@ -123,18 +124,25 @@ V3.modulo('esteira', V3 => {
     } else if (p.d > COMP - 0.2) { const a = p.d - COMP + 0.2; if (a > 2.6) return null; yy = y - 0.05; k = Math.min(1, (2.6 - a) / 0.7); }
     return {x, y: yy, z, k, ry};
   }
-  let feito = false;
+  let feito = false, mexeu = true, olhou = -1;
   V3.animar(dt => {
-    if (V3.calmo && feito) return; feito = true;
+    if (V3.calmo && feito) return; feito = mexeu = true; im.count = sacos.count = N; im.visible = sacos.visible = true;
     const v = V3.calmo ? 0 : VEL * V3.esteiraCentral.ritmo * dt; texCorreia.offset.y = (texCorreia.offset.y + v / 2.6) % 1;
     for (const p of pac) {
       let q; if (p.solto && p.d === null) { if (p.cresce && (p.k = Math.min(1, p.k + dt * p.cresce)) === 1) p.cresce = 0; if (p.de) rolar(p, dt, v / VEL); q = p.k ? p : null; }
       else if (p.solto) { if (p.k) { p.d += v; if ((q = por(p))) Object.assign(p, {x: q.x, y: q.y, z: q.z}); else p.k = 0; } }      // saiu da esteira: não aparece mais, até a volta()
       else { if (p.d >= 0 || !fechada) p.d += v; q = por(p); if (!q && p.d > 0) { naFila(p); q = null; } }
-      q = q || null; const chao = q && (!p.solto || p.de || p.d !== null || (V3.fraco && !p.naMao)); p.onde = q; const m = q ? mtx(q.x, q.y - p.h * (1 - q.k) / 2, q.z, q.ry, p.w * q.k, p.h * q.k, p.p * q.k) : ZR;
-      im.setMatrixAt(p.i, p.saco ? ZR : m); sacos.setMatrixAt(p.i, p.saco ? m : ZR);
-      if (so) so.setMatrixAt(p.i, m); blob.setMatrixAt(p.i, chao ? mtx(q.x + 0.05, q.y - p.h / 2 + 0.012, q.z - 0.03, q.ry, p.w * 1.18 * q.k, 1, p.p * 1.18 * q.k) : ZR);
+      p.onde = q || null; const m = q ? lugar(p) : ZR; im.setMatrixAt(p.i, p.saco ? ZR : m); sacos.setMatrixAt(p.i, p.saco ? m : ZR); if (so) so.setMatrixAt(p.i, m);
     }
-    im.instanceMatrix.needsUpdate = sacos.instanceMatrix.needsUpdate = blob.instanceMatrix.needsUpdate = true; if (so) { so.instanceMatrix.needsUpdate = true; V3.sombraViva(); }
+    if (so) { so.instanceMatrix.needsUpdate = true; V3.sombraViva(); }
+  });
+  // Na hora de desenhar, só os volumes que a câmera vê, um atrás do outro na lista. Cada um leva junto a pintura e o tom dele.
+  V3.aoOlhar(() => {
+    if (!mexeu && olhou === V3.olhou) return; mexeu = false; olhou = V3.olhou; const pele = im.geometry.attributes.pele; let a = 0, b = 0, c = 0;
+    for (const p of pac) {
+      const q = p.onde; if (!q || !V3.naVista(q.x, q.y, q.z, 0.6)) continue; if (p.saco) sacos.setMatrixAt(b++, lugar(p)); else { im.setMatrixAt(a, lugar(p)); pele.setXYZW(a++, p.pele ? p.pele[0] : 0, p.pele ? p.pele[1] : 0, V3.sorte(p.i * 2 + 1), V3.sorte(p.i * 2 + 2)); }
+      if (!p.solto || p.de || p.d !== null || (V3.fraco && !p.naMao)) blob.setMatrixAt(c++, mtx(q.x + 0.05, q.y - p.h / 2 + 0.012, q.z - 0.03, q.ry, p.w * 1.18 * q.k, 1, p.p * 1.18 * q.k));
+    }
+    for (const [o, n] of [[im, a], [sacos, b], [blob, c]]) { o.count = n; o.visible = n > 0; o.instanceMatrix.updateRange.count = n * 16; o.instanceMatrix.needsUpdate = n > 0; } pele.needsUpdate = a > 0;
   });
 }, 30);

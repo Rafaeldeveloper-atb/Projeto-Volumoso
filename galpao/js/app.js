@@ -122,9 +122,9 @@ function tela(V3) {
   V3.rotaDoPasseio = {volta: VOLTA, onde: naRota};
   function comecarPasseio() {
     sairDeDentro(); if (!descanso) fecharInfo(); marcarVista('passeio');
-    const [p, a] = naRota(0); passeio = {t: V3.agora() + CHEGA}; voar(p, a, CHEGA);
+    V3.fluidez.subir(); const [p, a] = naRota(0); passeio = {t: V3.agora() + CHEGA}; voar(p, a, CHEGA);
   }
-  function parar() { V3.cenas.soltarCamera(); if (passeio) { passeio = null; ctl.autoRotate = false; } }
+  function parar() { V3.cenas.soltarCamera(); if (passeio) { passeio = null; ctl.autoRotate = false; V3.fluidez.passeio(); } }
   V3.pararPasseio = parar;
   /** O passeio está na tela, pelo botão ou pelo modo standby? Enquanto ele dura, a tela é só do galpão. */
   V3.noPasseio = () => !!passeio || V3.descansando();
@@ -135,7 +135,7 @@ function tela(V3) {
     V3.vistas.ir = (v, o) => { if (toma(v)) deOnde = deOnde || (V3.cfg.painel ? V3.vistas.guardar() : null); else { deOnde = null; if (tomou) V3.ponte.filme(tomou = false); } if (v.tipo !== 'passeio') { if (V3.descansando()) { descanso.nova = v; return Promise.resolve(false); } if (passeio) parar(); } return ir(v, o); };
     V3.vistas.sair = ms => { if (!passeio && !pe) return Promise.resolve(false); const g = deOnde; deOnde = null; baixo = null; parar(); sairDeDentro(); V3.ponte.filme(tomou = false); return g ? V3.vistas.voltar(g, ms || 900) : ir({tipo: 'geral'}, {ms, preso: true}); }; }
   function passoPasseio(agora) {
-    if (!passeio || V3.voando()) return; const t = Math.max(0, (agora - passeio.t) / 1000), [p, a] = naRota(t + 0.3 * (Math.exp(-t / 0.3) - 1)); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);      // sai parada e pega velocidade em menos de um segundo
+    if (!passeio || V3.voando()) return; const s = Math.max(0, (agora - passeio.t) / 1000), t = s + 0.3 * (Math.exp(-s / 0.3) - 1), [p, a] = naRota(t); V3.fluidez.passeio(t, DURA / 1000); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);      // sai parada e pega velocidade em menos de um segundo
   }
 
   // ===================== por dentro: andar no galpão a pé =====================

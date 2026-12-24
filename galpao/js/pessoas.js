@@ -289,6 +289,7 @@ V3.modulo('pessoas', V3 => {
     const rel = new M4().makeTranslation(0, chao + 0.004, 0).multiply(lugarDaMao(o.mao === 'E' ? -1 : 1, Q)).invert().multiply(V3.mtx(p.x, chao, p.z, p.ry)).multiply(o.lugar), malha = new THREE.Mesh(o.geo, PELE_OBJ[o.material]);
     malha.matrixAutoUpdate = false; malha.castShadow = malha.receiveShadow = true; malha.layers.set(1); malha.name = 'na-mao:' + nome; malha.visible = !p.some && p.vulto > 0.5; V3.cena.add(malha); p.mao[o.mao] = {nome, malha, rel}; p.pronto = false; mover(p, poseAgora(p));      // a pose de medir não aparece
   };
+  V3.prever(() => Object.values(OBJETOS).map(o => { if (o.amostra) return o.amostra; o.geo = o.geo || V3.geoDe(o.faz); const m = o.amostra = new THREE.Mesh(o.geo, PELE_OBJ[o.material]); m.castShadow = m.receiveShadow = true; m.layers.set(1); return m; }));      // o primeiro bip do dia não espera a prancheta ser montada
   V3.soltar = (p, nome) => { for (const m in p.mao) if (!nome || p.mao[m].nome === nome) { V3.cena.remove(p.mao[m].malha); delete p.mao[m]; } };      // sem nome: solta tudo
   V3.objeto('coletor', {mao: 'E', pose: 'coletor', material: 'lustro', lugar: V3.mtx(-0.08, 2.87, 0.84, Math.PI, 1, 1, 1, 0.66), faz: b => V3.pecasColetor(b)});
   // atrás da prancheta vai o QR da expedição: o desenho de qr/expedicao.svg, linha por linha, com as partes vizinhas juntas num retângulo só
