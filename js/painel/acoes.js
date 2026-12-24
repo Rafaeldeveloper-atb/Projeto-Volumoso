@@ -115,6 +115,7 @@ async function stageAoVivo(codes, z, confirmar) {
 function mostrarStage(c, prev, av) {
   const same = st.v === 'rua' && st.side === c.side && st.r === c.rua;
   if (!same) go({v: 'rua', side: c.side, r: c.rua}); else render();
+  MAPA4D.entrou(c, prev);                                       // no 4D quem espera a câmera chegar é o galpão
   const cair = () => {
     if (prev) flyArc(slotOf(prev), slotOf(c));
     setTimeout(() => { syncSprites('anim'); ring(slotOf(c)); setTimeout(() => peekCage(c), 600); }, prev ? 650 : 0);

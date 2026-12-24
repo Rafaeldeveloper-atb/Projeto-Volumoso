@@ -126,7 +126,7 @@ V3.modulo('gaiolas', V3 => {
   const semFolha = g => { if (g.f >= 0) { quadros.push(g.f); g.f = -1; } };
   const canto = new THREE.Vector2();
   function mandarFolhas() {                                            // poucas: só os quadros que mudaram; muitas de uma vez (a primeira carga): a textura inteira
-    if (quadrosSujos.size > 24 || !texF.version || !V3.ren.capabilities.isWebGL2) texF.needsUpdate = true;
+    if ((quadrosSujos.size > 24 && !V3.voando()) || !texF.version || !V3.ren.capabilities.isWebGL2) texF.needsUpdate = true;
     else { let falta = quadrosSujos.size; V3.ren.initTexture(texF); for (const f of quadrosSujos) { const x = f % FC * fw, y = Math.floor(f / FC) * fh; gU.drawImage(telaF, x, y, fw, fh, 0, 0, fw, fh); texF.generateMipmaps = --falta === 0; V3.ren.copyTextureToTexture(canto.set(x, telaF.height - y - fh), {image: umQuadro}, texF); } }
     quadrosSujos.clear();
   }
@@ -240,7 +240,7 @@ V3.modulo('gaiolas', V3 => {
   function soltar(g) { g.solta = true; if (g.rua && g.rua.gaiolas.includes(g)) { g.rua.ocup.delete(g.area + g.k); g.rua.gaiolas.splice(g.rua.gaiolas.indexOf(g), 1); } }
   function apagar(g) { if (lista[g.i] !== g) return; soltar(g); parar(g); g.s = 0; g.cx = []; desenhar(g); semFolha(g); g.is.forEach(k => { sacosEmUso.delete(k); sacosLivres.push(k); }); g.is = []; if (g.eti) { cena.remove(g.eti); g.eti.material.map.dispose(); g.eti.material.dispose(); g.eti = null; } lista[g.i] = null; livres.push(g.i); g.e = -1; refazer = true; V3.sombra(); }
   /** Põe a rota numa gaiola, {id, rota: 'VX6·7', rotas: ['VX6', 'VX7'], fora}, com a folha no portão. Sem nada, ela volta a ser cenário. */
-  function rotular(g, {id, rota = '', rotas = [], fora = false} = {}) { Object.assign(g, {id, rota, rotas, fora}); if (rota) folha(g); else semFolha(g); desenhar(g); }
+  function rotular(g, {id, rota = '', rotas = [], fora = false} = {}) { const igual = g.f >= 0 && g.rota === rota && !g.fora === !fora; Object.assign(g, {id, rota, rotas, fora}); if (!rota) semFolha(g); else if (!igual) folha(g); desenhar(g); }
   /** Desloca só o desenho de uma gaiola, para outra passar; desviar(g, 0, 0) devolve. O lugar dela (g.x, g.z) não muda. */
   function desviar(g, dx, dz) { if (g.dx === dx && g.dz === dz) return; g.dx = dx; g.dz = dz; desenhar(g); }
 

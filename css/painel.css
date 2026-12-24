@@ -356,6 +356,8 @@ body:not(.ready) .zoom,body:not(.ready) .search,body:not(.ready) .bar{opacity:0}
 .tags span.m{background:var(--navy);color:#fff}
 .empty{max-width:1240px;margin:28px auto;display:grid;justify-items:start;gap:14px;color:var(--mute);font-size:17px}
 .dlg{position:fixed;inset:0;z-index:35;display:grid;place-items:center;padding:16px;background:rgba(5,7,30,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fadein .25s both}
+/* aparelho simples, com o mapa 4D por baixo: o véu só escurece. Borrar a tela inteira a cada quadro do galpão pesava mais do que o próprio galpão */
+.m4d-leve :is(.sheet,.dlg){backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(5,7,30,.64)}
 .dbox{width:min(440px,100%);background:var(--paper);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.5);overflow:hidden;animation:dpop .3s cubic-bezier(.2,.9,.3,1.2) both}
 @keyframes dpop{from{opacity:0;transform:translateY(20px) scale(.96)}}
 .dtape{height:18px;background:repeating-linear-gradient(-45deg,var(--blk) 0 12px,var(--haz) 12px 24px);background-size:34px 34px;animation:tape 1.2s linear infinite}

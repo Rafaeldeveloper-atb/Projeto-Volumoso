@@ -119,23 +119,27 @@ F.sombra = (ren, silhuetas) => {
 };
 /** Está na hora de refazer a sombra? No ensaio, sempre que algo mudou; no ar, no ritmo do nível. */
 const horaDaSombra = agora => {
-  const fixa = fixaSuja && (V3.cfg.passo || agora - fezFixa > (F.nivel > 1 ? 45 : 120)), viva = vivaSuja && (V3.cfg.passo || agora - fezViva >= NIVEIS[F.nivel].cada - 3); if (!fixa && !viva) return;
+  const fixa = fixaSuja && (V3.cfg.passo || agora - fezFixa > (V3.cenas && V3.cenas.tocando && V3.cenas.tocando('abertura') ? 700 : F.nivel > 1 ? 45 : 120)), viva = vivaSuja && (V3.cfg.passo || agora - fezViva >= NIVEIS[F.nivel].cada - 3); if (!fixa && !viva) return;
   if (fixa) { refazer = true; fixaSuja = false; fezFixa = agora; } vivaSuja = false; fezViva = agora; V3.ren.shadowMap.needsUpdate = true;
 };
 
 // ===================== o ritmo: quando desenhar, e com que nitidez =====================
-let acordado = 0, tocado = 0, ultimo = 0, camera = '', mexeuCamera = -1e9, menorTique = 16.7, tiqueAntes = 0, conta = [], soma = 0, ms = 0, bons = 0, espera = 0, arrasto = 0, apertado = 0, folgado = 0, teto = 3, tetoAte = 0, desde = 0, salvo = '', subida = null;      // menorTique: de quantos em quantos ms a tela se renova; arrasto: há quantos segundos o galpão quase não anda; subida: como estava antes da última tentativa de subir
+let acordado = 0, agindo = 0, tocado = 0, ultimo = 0, camera = '', mexeuCamera = -1e9, menorTique = 16.7, tiqueAntes = 0, conta = [], soma = 0, ms = 0, bons = 0, espera = 0, arrasto = 0, apertado = 0, folgado = 0, longos = 0, teto = 3, tetoAte = 0, desde = 0, salvo = '', subida = null;      // menorTique: de quantos em quantos ms a tela se renova; arrasto: há quantos segundos o galpão quase não anda; subida: como estava antes da última tentativa de subir
 const escala = {mexendo: 1, parado: 1};
 /** Alguma coisa vai se mexer: o galpão corre a 60 quadros por segundo pelos próximos segundos. */
 F.acordar = (seg = 1.2) => { acordado = Math.max(acordado, performance.now() + seg * 1000); };
+/** Só um detalhe se mexe (quem bipou faz o gesto, a seta do mouse passa) e a câmera está parada. Se a placa dá conta de 60 quadros com a mesma nitidez, corre a 60; se não,
+ *  fica nos 30: baixar a nitidez da imagem inteira por causa de um detalhe aparece mais do que o próprio detalhe. */
+F.agir = (seg = 1.2) => { agindo = Math.max(agindo, performance.now() + seg * 1000); };
+const cabeInteiro = () => escala.mexendo > escala.parado - 0.06;
 let ratoX = null, ratoY = 0;
 /** O mouse só conta quando anda de verdade: a mesa que treme, ou a tela que muda debaixo dele, não acorda ninguém. */
 const mexeuMesmo = e => { if (!e || e.type !== 'pointermove' || e.pointerType !== 'mouse') return true; if (ratoX !== null && Math.hypot(e.screenX - ratoX, e.screenY - ratoY) < 4) return false; ratoX = e.screenX; ratoY = e.screenY; return true; };
-const tocou = e => { if (!mexeuMesmo(e)) return; tocado = performance.now(); F.acordar(1.5); }, tocouFora = e => { if (mexeuMesmo(e)) tocado = performance.now(); };
+const tocou = e => { if (!mexeuMesmo(e)) return; tocado = performance.now(); if (e && e.type === 'pointermove' && !e.buttons) F.agir(1.5); else F.acordar(1.5); }, tocouFora = e => { if (mexeuMesmo(e)) tocado = performance.now(); };
 /** Há quantos milissegundos ninguém toca em nada, nem aqui nem no painel. Com um número, faz de conta que é esse (para os testes). */
 F.semToque = ms => { if (ms !== undefined) tocado = performance.now() - ms; return performance.now() - tocado; };
 const emCena = () => !!(V3.cenas && V3.cenas.ocupado && V3.cenas.ocupado()) || !!(V3.voando && V3.voando());
-function qualRitmo(agora) { return F.coberto ? 'coberto' : agora < acordado || agora - mexeuCamera < 260 || emCena() ? 'mexendo' : agora - tocado < 300000 ? 'parado' : 'descanso'; }
+function qualRitmo(agora) { return F.coberto ? 'coberto' : agora < acordado || agora - mexeuCamera < 260 || emCena() || (agora < agindo && cabeInteiro()) ? 'mexendo' : agora < agindo || agora - tocado < 300000 ? 'parado' : 'descanso'; }
 const TOQUES = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'], QUADROS = F.QUADROS = {mexendo: 60, parado: 30, descanso: 20, coberto: 5};
 /** Desenha agora ou deixa este tique passar? */
 F.vez = agora => {
@@ -168,7 +172,9 @@ function guardar(agora) {                                                       
 function ajustar(agora, dt) {
   if (F.carregando || afinando || (V3.cenas && V3.cenas.tocando && V3.cenas.tocando('abertura'))) { conta = []; soma = 0; return; }      // atrás da tela de carregamento os atrasos são da carga, e não da placa. O voo da abertura já sai ajustado (F.afinar), e a imagem não muda no meio dele
   const r = F.ritmo === 'mexendo' ? 'mexendo' : 'parado', alvo = Math.max(menorTique, 1000 / QUADROS[F.ritmo]), piso = PISO[F.nivel], por = v => { escala[r] = Math.max(piso, Math.min(1, v)); F.gpu = 0; espera = agora; }, tentar = () => { subida = {agora, nivel: F.nivel, mexendo: escala.mexendo, parado: escala.parado}; };
-  if (F.ritmo === 'coberto' || dt > 3 || document.hidden) { conta = []; soma = 0; return; }
+  if (F.ritmo === 'coberto' || dt > 3 || document.hidden) {                       // um quadro de mais de 3 segundos é o computador que dormiu; quatro seguidos, com o mapa na tela, é o aparelho que não dá conta
+    longos = dt > 3 && F.ritmo !== 'coberto' && !document.hidden ? longos + 1 : 0; if (longos > 3 && V3.cfg.painel) { longos = 0; V3.ponte.caiu('pesado'); } conta = []; soma = 0; return;
+  } longos = 0;
   conta.push(dt * 1000); soma += dt; if (conta.length < 18 && (soma < 1 || conta.length < 3)) return; if (relogio && !F.gpu && agora - espera < 4000) return;      // mudou há pouco: espera a placa medir de novo
   const l = conta.sort((a, b) => a - b), n = l.length, meio = n > 8 ? l.slice(2, -3) : n > 3 ? l.slice(0, -1) : l, durou = soma; conta = []; soma = 0; ms = meio.reduce((a, b) => a + b, 0) / meio.length;      // sem os extremos: um engasgo só não conta
   arrasto = ms > ARRASTO ? arrasto + durou : 0; if (arrasto > 30 && V3.cfg.painel) { arrasto = 0; V3.ponte.caiu('pesado'); return; }      // meio minuto seguido assim, mesmo com a imagem mais simples: no painel, melhor a planta do que a tela presa

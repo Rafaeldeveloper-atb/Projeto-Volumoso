@@ -41,9 +41,20 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   }
 
   // ===================== a folha =====================
-  const camada = document.body.appendChild(Object.assign(document.createElement('div'), {className: 'rotulos'})), folha = camada.appendChild(document.createElement('canvas')), c = folha.getContext('2d');
+  // A folha é um pedaço de papel transparente por cima da imagem. Ela tem só o tamanho do que está escrito nela, e sai da tela quando não há nada: uma folha da
+  // tela inteira, refeita a cada quadro, pesa mais num aparelho simples do que tudo o que se lê nela.
+  const camada = document.body.appendChild(Object.assign(document.createElement('div'), {className: 'rotulos'}));
+  const novaFolha = () => { const el = camada.appendChild(document.createElement('canvas')); el.style.display = 'none'; return {el, c: el.getContext('2d'), x: 0, y: 0, vista: false}; }, folha = novaFolha(), c = folha.c;
   let W = 1, H = 1, PR = 1, virada = true;                             // virada: a tela mudou de tamanho
-  const medirTela = () => { W = innerWidth; H = innerHeight; PR = Math.min(2, devicePixelRatio || 1); folha.width = Math.round(W * PR); folha.height = Math.round(H * PR); virada = true; }; medirTela(); addEventListener('resize', medirTela);
+  const medirTela = () => { W = innerWidth; H = innerHeight; PR = Math.min(2, devicePixelRatio || 1); virada = true; }; medirTela(); addEventListener('resize', medirTela);
+  const mostrarFolha = (f, on) => { if (f.vista !== on) { f.vista = on; f.el.style.display = on ? 'block' : 'none'; } return on; };
+  /** Põe a folha, limpa, em cima deste pedaço da tela, com os pontos dela em cima dos da tela. O tamanho só muda quando o pedaço não cabe ou, com a câmera parada (justa), quando sobra demais. false: o pedaço está fora da tela. */
+  function caber(f, x0, y0, x1, y1, justa) {
+    x0 = Math.max(0, Math.floor(x0 * PR)); y0 = Math.max(0, Math.floor(y0 * PR)); const w = Math.min(Math.ceil(W * PR), Math.ceil(x1 * PR)) - x0, h = Math.min(Math.ceil(H * PR), Math.ceil(y1 * PR)) - y0, e = f.el, larg = e.width / f.pr, alt = e.height / f.pr; if (w <= 0 || h <= 0) return mostrarFolha(f, false);
+    if (f.pr !== PR || w > e.width || h > e.height || (justa && e.width * e.height > w * h * 2 + 60000)) { const folga = justa ? 1 : 1.3, de = (v, max) => Math.min(Math.ceil(v * folga / 32) * 32, Math.ceil(max * PR)); f.pr = PR; e.width = de(w, W); e.height = de(h, H); }
+    if (e.width / PR !== larg || e.height / PR !== alt) { e.style.width = e.width / PR + 'px'; e.style.height = e.height / PR + 'px'; } if (f.x !== x0 || f.y !== y0 || !f.pos) { f.x = x0; f.y = y0; f.pos = true; e.style.transform = `translate(${x0 / PR}px,${y0 / PR}px)`; }
+    f.c.setTransform(1, 0, 0, 1, 0, 0); f.c.clearRect(0, 0, e.width, e.height); f.c.setTransform(PR, 0, 0, PR, -x0, -y0); return mostrarFolha(f, true);
+  }
   const VP = new THREE.Matrix4(), antes = new Float64Array(16);      // Float64: arredondada em 32 bits, a conta de uma câmera parada parecia mudar a cada quadro
   /** Onde um ponto do galpão cai na tela, em pixels. fora: atrás da câmera. */
   function ver(x, y, z, o = {}) { const e = VP.elements, w = e[3] * x + e[7] * y + e[11] * z + e[15]; o.x = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / w + 1) / 2 * W; o.y = (1 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / w) / 2 * H; o.fora = w <= 0; return o; }
@@ -176,8 +187,8 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   }
   // O feixe de luz, o mesmo da planta: uma faixa amarela atravessa uma vez, da esquerda para a direita, o lado, a rua (com a sombra dela) ou o XPT que
   // acabou de abrir, assim que a câmera chega. A moldura da área, no chão, acende e apaga junto. Quem desenha é o véu: a luz tem a altura das gaiolas.
-  /** A câmera já chegou? O painel só pede a vista dois quadros depois de dizer o que mostrar. */
-  const chegou = (o, agora) => { if (V3.voando()) { o.voou = true; return false; } return o.voou || agora - o.pediu > 250; };
+  /** A câmera já chegou? O painel só pede a vista dois quadros depois de dizer o que mostrar: com o lugar acabando de mudar, espera por ela; se não, começa já. */
+  let lugarNovo = -1e9; const chegou = (o, agora) => { if (V3.voando()) { o.voou = true; return false; } return o.voou || agora - o.pediu > (o.pediu - lugarNovo < 300 ? 250 : 40); };
   const FEIXE = 1150, INCLINA = Math.tan(12 * Math.PI / 180); let feixe = null;      // quanto dura, em ms, e a inclinação; feixe: {areas, de, ate, meio, pediu, t0 (0: ainda esperando a câmera), voou, ha (0 a 1)}
   function pedirFeixe(areas) {
     if (calmo) return; const x0 = Math.min(...areas.map(r => r[0])), x1 = Math.max(...areas.map(r => r[2])), z0 = Math.min(...areas.map(r => r[1])), z1 = Math.max(...areas.map(r => r[3])), d = (z1 - z0) / 2 * INCLINA;
@@ -191,25 +202,42 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   }
   // O arco: a gaiola que não coube na rua e foi para a sombra. Um risco de luz sai da gaiola da mesma rota que já estava na rua e cai no lugar da nova; a
   // ponta corre em CORRE, e o risco se apaga aos poucos até FICA. A trilha é o mesmo risco, da rua até a sombra da rota aberta: fica enquanto o "Ver
-  // sombra" estiver aberto, com um ponto em cada ponta. Os dois são desenhados na folha, por cima da imagem.
-  const CORRE = 800, BRILHA = 260, FICA = 2400; let arcos = [], trilha = null, comTrilha = false;      // arcos: [{a: [x, z], b: [x, z], id, pediu, voou, t0 (0: ainda esperando a câmera)}]; trilha: um deles, que fica; comTrilha: o "Ver sombra" está aberto
+  // sombra" estiver aberto, com um ponto em cada ponta. Cada um tem a própria folha, por cima da dos rótulos, que não se refaz por causa dele. Enquanto a ponta
+  // corre, ele anda a cada vez que a tela se renova, mesmo nos quadros em que o galpão descansa; depois está pronto, e apagar é só mudar a força da folha.
+  const CORRE = 800, BRILHA = 260, FICA = 2400, livres = []; let arcos = [], trilha = null, comTrilha = false, riscando = false;      // arcos: [{a: [x, z], b: [x, z], id, pediu, voou, t0 (0: ainda esperando a câmera), f (a folha), caixa, larg, pronto}]; trilha: um deles, que fica; comTrilha: o "Ver sombra" está aberto; livres: folhas para os próximos
+  const largar = r => { if (r && r.f) { mostrarFolha(r.f, false); r.f.el.style.opacity = ''; livres.push(r.f); r.f = null; } };
   function verTrilha() {
-    const t = comTrilha && P.ids ? V3.dia.ateASombra([...P.ids]) : null; if (!t) { trilha = null; return; }
-    if (trilha && trilha.rota === P.rota) Object.assign(trilha, t); else trilha = Object.assign({rota: P.rota, fica: true, pediu: V3.agora(), voou: false, t0: calmo ? -9e9 : 0}, t);
+    const t = comTrilha && P.ids ? V3.dia.ateASombra([...P.ids]) : null; if (!t) { largar(trilha); trilha = null; return; }
+    if (trilha && trilha.rota === P.rota) Object.assign(trilha, t, {caixa: null}); else { largar(trilha); trilha = Object.assign({rota: P.rota, fica: true, pediu: V3.agora(), voou: false, t0: calmo ? -9e9 : 0}, t); }
   }
-  /** Anda com os dois. true: algum deles mudou, e a folha tem de ser refeita. */
-  function arquear(agora, vale) {
-    if (pedidoNovo) verTrilha(); const cresce = r => { if (!r.t0 && chegou(r, agora)) r.t0 = agora; return !r.t0 || agora - r.t0 < (r.fica ? CORRE + BRILHA + 100 : FICA); };
-    const havia = arcos.length > 0; if (havia) arcos = vale ? arcos.filter(r => !(trilha && P.ids.has(r.id)) && cresce(r)) : []; if (!(vale && trilha && cresce(trilha)) && !havia) return false; V3.fluidez.acordar(0.3); return true;
+  /** Quais riscos estão na tela agora. vale: a tela não é só do galpão (passeio, abertura). */
+  function arquear(agora, vale, andou) {
+    if (pedidoNovo) verTrilha(); riscando = vale; if (!vale) { arcos.forEach(largar); arcos = []; largar(trilha); return; }
+    if (trilha && !trilha.t0 && chegou(trilha, agora)) trilha.t0 = agora;
+    if (arcos.length) arcos = arcos.filter(r => { if (!r.t0 && chegou(r, agora)) r.t0 = agora; const fica = !(trilha && P.ids.has(r.id)) && (!r.t0 || agora - r.t0 < FICA); if (!fica) largar(r); return fica; }); riscar(agora, andou);
   }
-  const BEIRA = GD / 2 - 0.25;                                         // as duas pontas ficam na beira de trás da gaiola, em cima: o rótulo dela, na beira da frente, continua inteiro
-  function pintarArco(r, agora) {
-    const s = agora - r.t0, foi = prender(s / CORRE, 0, 1), k = foi * foi * (3 - 2 * foi), some = r.fica ? 1 : prender((FICA - s) / 900, 0, 1), alto = prender(Math.hypot(r.a[0] - r.b[0], r.a[1] - r.b[1]) * 0.42, 4, 11), l = [], N = 36;
-    for (let i = 0; i <= N; i++) { const t = i / N * k, u = 1 - t, m = 3 * u * t, x = r.a[0] * (u * u * u + m * u) + r.b[0] * (t * t * t + m * t), z = r.a[1] * (u * u * u + m * u) + r.b[1] * (t * t * t + m * t) - BEIRA, p = ver(x, GH + alto * m, z); if (p.fora) return; l.push(p); }
-    const p = l[N], perto = ver(r.a[0] + 1, GH, r.a[1] - BEIRA), o = ver(r.a[0], GH, r.a[1] - BEIRA), w = prender(Math.hypot(perto.x - o.x, perto.y - o.y) * 0.15, 2.2, 5), risco = (cor, larg, q) => { c.globalAlpha = some * q; c.strokeStyle = cor; c.lineWidth = larg; c.beginPath(); l.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.stroke(); };
+  function riscar(agora, andou) {
+    for (const r of trilha ? [trilha, ...arcos] : arcos) {
+      if (!r.t0) continue; const s = agora - r.t0, corre = s < CORRE + BRILHA; if (corre || andou || !r.f || !r.caixa || !r.pronto) { pintarArco(r, s, andou); r.pronto = !corre; }
+      if (r.f && !r.fica) r.f.el.style.opacity = s < FICA - 900 ? '' : prender((FICA - s) / 900, 0, 1).toFixed(3);
+    }
+  }
+  V3.entreQuadros((dt, t, agora) => { if (riscando) riscar(agora, false); });
+  const BEIRA = GD / 2 - 0.25, N = 36;                                 // as duas pontas ficam na beira de trás da gaiola, em cima: o rótulo dela, na beira da frente, continua inteiro
+  /** O risco, da saída até a parte ate do caminho, em pontos da tela. null: ele passa por trás da câmera. */
+  function caminho(r, ate) {
+    const alto = prender(Math.hypot(r.a[0] - r.b[0], r.a[1] - r.b[1]) * 0.42, 4, 11), l = [];
+    for (let i = 0; i <= N; i++) { const t = i / N * ate, u = 1 - t, m = 3 * u * t, x = r.a[0] * (u * u * u + m * u) + r.b[0] * (t * t * t + m * t), z = r.a[1] * (u * u * u + m * u) + r.b[1] * (t * t * t + m * t) - BEIRA, p = ver(x, GH + alto * m, z); if (p.fora) return null; l.push(p); } return l;
+  }
+  function pintarArco(r, s, andou) {
+    if (andou || !r.caixa || !r.f) {                                   // onde ele cabe inteiro, com o brilho da ponta: a folha não muda enquanto ela corre
+      const l = caminho(r, 1); if (!l) { largar(r); r.caixa = null; return; } const perto = ver(r.a[0] + 1, GH, r.a[1] - BEIRA), o = l[0], xs = l.map(p => p.x), ys = l.map(p => p.y), w = r.larg = prender(Math.hypot(perto.x - o.x, perto.y - o.y) * 0.15, 2.2, 5), m = w * 5.5 + 4;
+      r.caixa = [Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m]; if (!r.f) r.f = livres.pop() || novaFolha();
+    }
+    if (!caber(r.f, ...r.caixa, !andou)) return; const c = r.f.c, foi = prender(s / CORRE, 0, 1), l = caminho(r, foi * foi * (3 - 2 * foi)), p = l[N], w = r.larg, risco = (cor, larg, q) => { c.globalAlpha = q; c.strokeStyle = cor; c.lineWidth = larg; c.beginPath(); l.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.stroke(); };
     c.lineCap = c.lineJoin = 'round'; risco('rgba(8,10,36,.9)', w + 3, 0.5); risco('#FFD400', w + 7, 0.22); risco('#FFE600', w, 1);
     if (r.fica) for (const q of foi < 1 ? [l[0]] : [l[0], p]) { c.beginPath(); c.arc(q.x, q.y, w * 1.45, 0, Math.PI * 2); c.fillStyle = '#FFE600'; c.fill(); c.strokeStyle = 'rgba(8,10,36,.95)'; c.lineWidth = Math.max(1.5, w * 0.5); c.stroke(); }
-    if (foi < 1 || s < CORRE + BRILHA) { const R = w * 5.5, g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, R); g.addColorStop(0, 'rgba(255,252,220,1)'); g.addColorStop(0.2, 'rgba(255,240,120,.95)'); g.addColorStop(0.45, 'rgba(255,220,0,.4)'); g.addColorStop(1, 'rgba(255,210,0,0)'); c.globalAlpha = some * prender((CORRE + BRILHA - s) / BRILHA, 0, 1); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, R, 0, Math.PI * 2); c.fill(); }
+    if (s < CORRE + BRILHA) { const R = w * 5.5, g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, R); g.addColorStop(0, 'rgba(255,252,220,1)'); g.addColorStop(0.2, 'rgba(255,240,120,.95)'); g.addColorStop(0.45, 'rgba(255,220,0,.4)'); g.addColorStop(1, 'rgba(255,210,0,0)'); c.globalAlpha = prender((CORRE + BRILHA - s) / BRILHA, 0, 1); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, R, 0, Math.PI * 2); c.fill(); }
   }
   // rua fora de uso: o mesmo véu, só em cima dela e da sombra dela, que escurece e clareia aos poucos
   const paradas = new Map();                                           // 'B7' → {lado, rua, q (quanto escurece agora)}
@@ -260,7 +288,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   const escreverConta = (m, v) => { const t = String(Math.round(v)), era = m.b.textContent; if (era !== t) { if (era.length !== t.length) mediu = -9e9; m.b.textContent = t; m.s.textContent = t === '1' ? 'gaiola' : 'gaiolas'; } };
 
   // ===================== quadro a quadro =====================
-  const itens = new Map(); let mexendo = false, parada = 0, ultima = [], firmeAntes = null, inicioAntes = null, mostrou = 0, ligou = -9e9, comNomes = false, listaA = 0, sobe = 0, emBranco = false, placaW = 1, mediu = -9e9, encolhe = '';      // itens: gaiola → {txt, estilo, a (0 a 1), l (a luz), …}; ultima: o que está desenhado; ligou: quando as rotas foram pedidas; listaA: a força da lista do início; sobe: o caminho das placas dos lados até o alto dela; emBranco: a folha já está vazia; placaW: a largura da placa de um lado, medida em mediu; encolhe: o último --k
+  const itens = new Map(); let mexendo = false, parada = 0, ultima = [], firmeAntes = null, inicioAntes = null, mostrou = 0, ligou = -9e9, comNomes = false, listaA = 0, sobe = 0, placaW = 1, mediu = -9e9, encolhe = '';      // itens: gaiola → {txt, estilo, a (0 a 1), l (a luz), …}; ultima: o que está desenhado; ligou: quando as rotas foram pedidas; listaA: a força da lista do início; sobe: o caminho das placas dos lados até o alto dela; placaW: a largura da placa de um lado, medida em mediu; encolhe: o último --k
   /** No passeio e na abertura, a tela é só do galpão. chegando: a abertura já está no fim, com a câmera quase na visão geral. */
   let chegando = false; const deFora = () => { const cena = V3.vistas.atual().tipo === 'cena'; if (!cena) chegando = false; return !V3.noPasseio() && (chegando || !cena); };
   V3.animar((dt, t, agora) => {
@@ -307,7 +335,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     }
     const querLista = comLista ? 1 : 0; if (listaA !== querLista) { listaA = calmo || querLista ? querLista : Math.max(0, listaA - dt * 6); mudou = true; }
     // os rótulos
-    if (arquear(agora, vale)) mudou = true; const riscos = !vale ? [] : (trilha ? [trilha, ...arcos] : arcos).filter(r => r.t0);
+    arquear(agora, vale, andou);
     const firme = !andou && agora - parada > 90; if (!mudou && !mexendo && firme === firmeAntes) return; const seguia = mexendo; mexendo = entrando; firmeAntes = firme; ultima = [];
     if (vale) {
       if (listaA) for (const lado of ['B', 'A']) ultima.push(...lista(lado, desde, !P.nomes));
@@ -317,13 +345,15 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
       if (livre.length) ultima.push(...soltos(livre.flatMap(x => x[0]), livre.flatMap(x => x[1])));
       for (const it of andando) { const f = prender(it.g.s * 13, MENOR, 15), q = it.g.quem, s = it.sobe; if (s) ver(it.wx + (q.x - it.wx) * s, GH + it.g.y + (q.piso + 4.4 * q.alt - GH - it.g.y) * s, it.wz + (q.z - it.wz) * s, it); ultima.push({txt: it.txt, estilo: it.estilo, a: it.a, x: it.x, y: it.y - f * LINHA * 0.75, w: f * (largo(it.txt) + 0.34) + 2, h: f * LINHA, f, tipo: 'andando', id: it.g.id}); }
     }
-    pedidoNovo = false; const vazia = !ultima.length && !riscos.length; if (vazia && emBranco) return; emBranco = vazia; c.setTransform(PR, 0, 0, PR, 0, 0); c.clearRect(0, 0, W, H); const exato = firme && !mexendo; let seg = [];
+    pedidoNovo = false; if (!ultima.length) { mostrarFolha(folha, false); return; } const exato = firme && !mexendo; let seg = [], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const r of ultima) { const w = r.w / 2 + 6 + (r.tipo === 'gaiola' ? r.w * 0.05 : 0), h = r.h / 2 + 6 + (r.tipo === 'gaiola' ? r.w * 0.17 : 0); if (r.x - w < x0) x0 = r.x - w; if (r.x + w > x1) x1 = r.x + w; if (r.y - h < y0) y0 = r.y - h; if (r.y + h > y1) y1 = r.y + h; }      // a folga: o contorno, a sombra e a inclinação da faixa
+    if (!caber(folha, x0, y0, x1, y1, firme)) return;
     for (const r of ultima) {
       if (r.tipo === 'gaiola') { seg.push(r); if (r.fim) { if (seg.some(r => r.x > -60 && r.x < W + 60 && r.y > -30 && r.y < H + 30)) regua(seg, exato); seg = []; } continue; }
       if (r.x < -120 || r.y < -30 || r.x > W + 120 || r.y > H + 30) continue; c.globalAlpha = r.tipo === 'lista' ? r.a * listaA * (r.parada ? 0.5 : 1) : r.a; if (r.tipo === 'lista') { pintarLista(r); continue; }
       const [fundo, cor] = CORES[r.estilo]; vidro(r.x - r.w / 2, r.y - r.h / 2, r.w, r.h, fundo || VIDRO); letra(r.txt, r.x, r.y, r.f, cor, r.w - 3, exato);
     }
-    for (const r of riscos) pintarArco(r, agora); c.globalAlpha = 1;
+    c.globalAlpha = 1;
   }, true);
   const deArea = r => [V3.X(r[0]), V3.Z(r[1]), V3.X(r[2]), V3.Z(r[3])], BIG = deArea(V3.G.big), TINT = deArea(V3.G.tint);
 
@@ -333,7 +363,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     aberta: (rua, g) => P.rua !== null && daRua(rua, P.lado, P.rua) && !(g && P.rota && !g.rotas.includes(P.rota)),
     /** O painel manda a cada mudança de lugar. contas: {B, A, xB, xA}, quantas gaiolas; sobras: [{lado, rua, n}], as da sombra além do desenho; paradas: [{lado, rua}], as ruas fora de uso. */
     mostrar(o) {
-      const de = P; P = Object.assign({}, NADA, o, {rua: o.rua === undefined ? null : o.rua, ids: o.ids ? new Set(o.ids) : null, sobras: o.sobras || [], paradas: o.paradas || []}); pedidoNovo = true; ordem = new Map((o.ids || []).map((id, i) => [id, i + 1])); if (de.rota !== P.rota) comTrilha = false;
+      const de = P; P = Object.assign({}, NADA, o, {rua: o.rua === undefined ? null : o.rua, ids: o.ids ? new Set(o.ids) : null, sobras: o.sobras || [], paradas: o.paradas || []}); pedidoNovo = true; ordem = new Map((o.ids || []).map((id, i) => [id, i + 1])); if (de.rota !== P.rota) comTrilha = false; if (de.lado !== P.lado || de.rua !== P.rua || de.rota !== P.rota || de.falta !== P.falta) lugarNovo = V3.agora();
       if (acabouDeAbrir(de, P)) pedirFeixe(P.rua === null ? [area(P.lado)] : areasDaRua(P.lado, P.rua)); else if (de.lado !== P.lado || de.rua !== P.rua || de.rota !== P.rota || de.falta !== P.falta) feixe = null;      // o feixe de antes não fica sobre o lugar novo
       if (V3.dia.cenario) V3.dia.cenario(!P.falta); },
     /** O que está debaixo da seta do mouse, como vai para V3.ponte.tocou (nada: null). */

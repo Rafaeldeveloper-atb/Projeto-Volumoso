@@ -10,9 +10,9 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b), rua = (lado, n)
 const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], DO_SOFTWARE = /GPU stall|GL Driver Message/;
 
 // ================= no galpão, com o relógio na mão =================
-/** O que se usa dentro da página do galpão: nada é pintado, só a folha dos rótulos. */
+/** O que se usa dentro da página do galpão: nada é pintado, só as folhas por cima da imagem (a dos rótulos e a de cada risco). */
 function ferramentas() {
-  const V3 = window.V3; V3.ren.render = () => {}; const uV = V3.cena.getObjectByName('veu').material.uniforms, folha = document.querySelector('.rotulos canvas'), copia = document.createElement('canvas').getContext('2d', {willReadFrequently: true}), {h: GH, d: GD} = V3.GAIOLA; window.GAIOLAS = {B: 9, A: 9, xB: 0, xA: 0};
+  const V3 = window.V3; V3.ren.render = () => {}; const uV = V3.cena.getObjectByName('veu').material.uniforms, copia = document.createElement('canvas').getContext('2d', {willReadFrequently: true}), {h: GH, d: GD} = V3.GAIOLA; window.GAIOLAS = {B: 9, A: 9, xB: 0, xA: 0};
   /** Anda seg segundos e conta o que passou: quantos feixes e quantos arcos nasceram, quando, por quanto tempo, e se algum andou com a câmera voando. */
   window.anda = async seg => {
     const r = {feixes: 0, areas: 0, durou: 0, meio: 0, voando: false, arcos: 0, arcoDurou: 0}; let f = V3.rotulos.feixe() > 0, a = V3.rotulos.arcos();
@@ -25,9 +25,13 @@ function ferramentas() {
   window.pede = (mostrar, ver) => { V3.ponte.mostrar(Object.assign({contas: GAIOLAS}, mostrar)); if (ver) V3.ponte.ver(ver); };
   window.abre = async (mostrar, ver, seg = 5) => { pede(mostrar, ver); return anda(seg); };
   window.manda = async (dia, seg = 3) => { V3.ponte.estado(dia); return anda(seg); };
-  /** A folha dos rótulos, ponto por ponto (4 números cada), num pedaço dela medido na tela. */
-  const pontos = (x = 0, y = 0, w = innerWidth, h = innerHeight) => { const e = folha.width / innerWidth; copia.canvas.width = folha.width; copia.canvas.height = folha.height; copia.drawImage(folha, 0, 0); return copia.getImageData(Math.round(x * e), Math.round(y * e), Math.max(1, Math.round(w * e)), Math.max(1, Math.round(h * e))).data; };
-  /** Quantos pontos da folha têm alguma cor. */
+  /** Tudo o que está por cima da imagem, ponto por ponto (4 números cada), num pedaço medido na tela. */
+  const pontos = (x = 0, y = 0, w = innerWidth, h = innerHeight) => {
+    const e = devicePixelRatio; copia.canvas.width = Math.round(innerWidth * e); copia.canvas.height = Math.round(innerHeight * e);
+    for (const f of document.querySelectorAll('.rotulos canvas')) { const r = f.getBoundingClientRect(); if (!r.width) continue; copia.globalAlpha = f.style.opacity === '' ? 1 : +f.style.opacity; copia.drawImage(f, r.left * e, r.top * e, r.width * e, r.height * e); }
+    return copia.getImageData(Math.round(x * e), Math.round(y * e), Math.max(1, Math.round(w * e)), Math.max(1, Math.round(h * e))).data;
+  };
+  /** Quantos pontos têm alguma cor. */
   window.pintada = () => { const d = pontos(); let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
   /** As pontas do caminho na tela, e quantos números têm tinta amarela por cima. */
   window.pontas = () => { const t = V3.rotulos.trilha(), l = V3.rotulos.caixas(); if (!t) return null; const v = new THREE.Vector3(), p = [t.a, t.b].map(([x, z]) => { v.set(x, GH, z - GD / 2 + 0.25).project(V3.cam); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; }); return {p, dentro: p.every(([x, y]) => x > 0 && y > 0 && x < innerWidth && y < innerHeight), cobre: l.filter(r => { const d = pontos(r.x - r.w / 2, r.y - r.h / 2, r.w, r.h); for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 170 && d[i + 2] < 90 && d[i + 3] > 200) return true; return false; }).length}; };
@@ -63,8 +67,16 @@ async function noGalpao() {
         const abriu = await manda(3); chk('arco · o que já tinha acontecido quando a página abriu não anima', abriu.arcos === 0, abriu); const branca = await pg.evaluate(() => { for (const g of V3.gaiolas.lista) if (g) g.novo = 0; return anda(0.5).then(pintada); }); chk('arco · no início, a folha está limpa', branca === 0, branca);
         bip(1, DA_RUA); let r = await manda(3.2); chk('arco · a gaiola que não coube na rua: um risco, que some em até 2,5 segundos', r.arcos === 1 && r.arcoDurou > 2 && r.arcoDurou < 2.6, r);
         const resto = await pg.evaluate(() => { for (const g of V3.gaiolas.lista) if (g) g.novo = 0; return anda(0.5).then(pintada); }); chk('arco · acabou, não fica nenhum ponto na tela', resto === 0, resto);
+        const fora = await pg.evaluate(() => [...document.querySelectorAll('.rotulos canvas')].filter(e => e.offsetWidth).length); chk('arco · sem nada escrito, nenhuma folha fica por cima da imagem', fora === 0, fora);
         for (const [oque, prev, mais] of [['a gaiola que coube na rua', null], ['um lugar que não existe', {side: 'B', rua: 99, area: 'r', pos: 1}], ['um lugar pela metade', {side: 'B'}], ['um bip já desfeito', DA_RUA, {desfeito: true}]]) { bip(0, prev, mais); r = await manda(1.5); chk(`arco · ${oque}: nenhum`, r.arcos === 0, r); d.cages.pop(); await manda(0.2); }
         await pg.evaluate(([m, v]) => abre(m, v), [B3, verB3]); bip(2, DA_RUA); r = await manda(3.2); chk('arco · com a rua dela aberta, também', r.arcos === 1, r);
+        // sem atraso e sem peso: ele começa junto com a gaiola que entrou, e a folha dos rótulos não se refaz por causa dele
+        bip(4, DA_RUA); d.agora += 2000; const leve = await pg.evaluate(async d => {
+          const conta = () => { const l = [...document.querySelectorAll('.rotulos canvas')].filter(e => e.offsetWidth); return l.map(e => Math.round(e.offsetWidth * e.offsetHeight / innerWidth / innerHeight * 100)); }; V3.ponte.estado(d); let ms = 0; while (!V3.rotulos.arcos() && ms < 1000) { await V3.adiantar(1 / 60, 1 / 60); ms += 1000 / 60; }
+          await V3.adiantar(0.6, 1 / 60); const c = document.querySelector('.rotulos canvas').getContext('2d'), limpar = c.clearRect; let n = 0; c.clearRect = (...a) => { n++; limpar.apply(c, a); }; const antes = pintada(); await V3.adiantar(0.3, 1 / 60); const depois = pintada(), folhas = conta(); await V3.adiantar(1.2, 1 / 60); c.clearRect = limpar; return {ms: Math.round(ms), rotulosRefeitos: n, folhas, antes, depois};
+        }, d); chk('arco · começa em até um décimo de segundo depois que a gaiola entra', leve.ms > 0 && leve.ms <= 100, leve); chk('arco · enquanto ele corre, a folha dos rótulos não se refaz', leve.rotulosRefeitos === 0 && leve.depois > leve.antes, leve); chk('arco · cada folha tem só o tamanho do que está nela', leve.folhas.length === 2 && leve.folhas.every(q => q < 55), leve.folhas);
+        // o lugar muda junto com o bip (stage feito no painel): ele espera a câmera chegar
+        await manda(3); await pg.evaluate(() => abre({}, {tipo: 'geral'})); bip(5, DA_RUA); d.agora += 2000; const junto = await pg.evaluate(async ([d, m, v]) => { V3.ponte.estado(d); V3.ponte.mostrar(Object.assign({contas: GAIOLAS}, m)); await V3.adiantar(0.1, 0.05); V3.ponte.ver(v); return anda(6); }, [d, B3, verB3]); chk('arco · com a câmera indo para lá, só depois que ela chega', junto.arcos === 1 && !junto.voando, junto);
         await pg.evaluate(() => { pede({}, {tipo: 'geral'}); return anda(4); }); await pg.evaluate(() => { V3.irPara('passeio'); return anda(2); }); bip(3, DA_RUA); r = await manda(3); chk('arco · no passeio, nenhum', r.arcos === 0, r); r = await pg.evaluate(() => { V3.vistas.sair(); return anda(4); }); chk('arco · nem quando ele acaba', r.arcos === 0, r);
         chk('arco · nenhum erro', igual(await pg.evaluate(() => V3.erros), []), await pg.evaluate(() => V3.erros)); await pg.close();
       })(),
@@ -116,6 +128,16 @@ async function noPainel(mapa) {
   await pg.click('[data-act="som"]'); chk(`${nome} · Ver sombra: o caminho e os números`, await ate(caminho) && await ate(async () => igual((await numeros()).join(' ').match(/\d(?= |$)/g).filter((n, i, l) => l.indexOf(n) === i).sort(), ['1', '2', '3'].slice(em4D ? 0 : 1))), await numeros()); await pg.click('#bBack'); chk(`${nome} · Voltar: o caminho sai`, await ate(async () => !await caminho()), null);
   d.outro('saida', {gaiola: QRG(1), expedicao: EXPED}); chk(`${nome} · saiu a gaiola da rua: os números são refeitos`, await ate(async () => (await numeros()).join(' ').includes('de 2')), await numeros());
   for (let n = 6; n <= 11; n++) d.noStage(n, 'VS1', rua('B', 3)); const sobra = () => pg.evaluate(() => alemDoDesenho('B', 3)); await pg.evaluate(() => { go({v: 'side', side: 'B'}); }); chk(`${nome} · a sombra cheia: "+N", com a conta certa`, await ate(async () => await sobra() > 0 && (await numeros()).includes('+' + await sobra())), [await sobra(), await numeros()]);
+  // a planilha demora 3 segundos para responder: o stage feito no painel não espera por ela
+  if (em4D) {
+    await pg.evaluate(() => { go({v: 'rua', side: 'B', r: 3}); }); await pg.waitForTimeout(3000); d.s.estado.atraso = 3000;
+    const r = await pg.evaluate(async () => {
+      const t0 = performance.now(), a = CONTA.arco, ha = () => Math.round(performance.now() - t0), acesa = () => V.gaiolas.lista.filter(g => g && g.novo && V.agora() - g.novo < 6000).length, antes = acesa(); let arco = 0, luz = 0, respondeu = 0; const p = stageAoVivo(['VS3'], {side: 'B', rua: 3}, true).then(() => { respondeu = ha(); });
+      while (!respondeu) { await new Promise(ok => setTimeout(ok, 10)); if (!arco && CONTA.arco > a) arco = ha(); if (!luz && acesa() > antes) luz = ha(); } await p; await new Promise(ok => setTimeout(ok, 1500)); return {arco, respondeu, arcos: CONTA.arco - a, toast: $('#toast').classList.contains('on')};
+    }); d.s.estado.atraso = 40; chk('4D · stage feito no painel: o arco sai na hora, sem esperar a planilha, e não se repete quando ela responde', r.arco > 0 && r.arco < 1500 && r.respondeu > 2800 && r.arcos === 1 && r.toast, r);
+  }
+  // enquanto o galpão descansa entre um quadro e outro, o arco continua andando: ele não espera por ninguém
+  if (em4D) { d.noStage(12, 'VS3', rua('B', 3)); await esperar(pg, () => V.rotulos.arcos() > 0, null, 15000); const anda = await pg.evaluate(async () => { const F = V.fluidez, vez = F.vez, l = [...document.querySelector('iframe').contentDocument.querySelectorAll('.rotulos canvas')].slice(1).map(e => e.getContext('2d')), q = V.quadros; let n = 0; for (const c of l) { const limpar = c.clearRect; c.clearRect = (...a) => { n++; limpar.apply(c, a); }; } F.vez = () => false; for (let i = 0; i < 100 && n < 4; i++) await new Promise(ok => setTimeout(ok, 20)); F.vez = vez; for (const c of l) delete c.clearRect; return {passos: n, quadros: V.quadros - q}; }); chk('4D · o arco anda mesmo nos quadros em que o galpão não desenha', anda.passos >= 4 && anda.quadros <= 1, anda); }
   chk(`${nome}: console limpo`, sujeira.length === 0 && (!em4D || await pg.evaluate(() => V.erros.length) === 0), sujeira); await d.fechar();
 }
 

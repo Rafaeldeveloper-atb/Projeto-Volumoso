@@ -1,7 +1,7 @@
 /* Galpão 4D do volumoso · rótulos: a camada por cima do 3D, no modo painel. Quem põe cada um no lugar é js/rotulos.js.
    As placas do início têm a mesma cara e a mesma luz das placas da planta (.zp, em css/painel.css). */
 .rotulos{position:fixed;inset:0;overflow:hidden;pointer-events:none;user-select:none;-webkit-user-select:none}
-.rotulos canvas{position:absolute;inset:0;width:100%;height:100%}
+.rotulos canvas{position:absolute;left:0;top:0;will-change:transform}
 .rotulos .zp{position:absolute;left:0;top:0;visibility:hidden;opacity:0;transition:opacity .3s,visibility .3s}
 .rotulos .zp>div{display:grid;justify-items:center;gap:9px;transform:translate(-50%,-50%) scale(calc(var(--k,1)*var(--s,1)))}
 .rotulos .zp.x>div{gap:6px}

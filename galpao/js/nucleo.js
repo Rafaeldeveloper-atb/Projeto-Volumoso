@@ -67,12 +67,14 @@ window.V3 = (() => {
   });
 
   // ===================== registro dos módulos e do quadro a quadro =====================
-  const modulos = [], animacoes = [], finais = [], noQuadro = [];
+  const modulos = [], animacoes = [], finais = [], noQuadro = [], entre = [];
   V3.modulo = (nome, fn, ordem = 50) => modulos.push({nome, fn, ordem});
   // fn(dt, t, agora) a cada quadro. fim: depois de tudo já ter andado; vital: sem ela o mapa mostraria coisa errada
   V3.animar = (fn, fim, vital) => (fim ? finais : animacoes).push({fn, vital, falhas: 0});
   /** Roda na hora de desenhar, com a câmera já no lugar: é onde se escolhe o que vai para a placa de vídeo (V3.naVista já vale para este quadro). */
   V3.aoDesenhar = fn => noQuadro.push({fn, vital: true, falhas: 0});
+  /** Roda a cada vez que a tela se renova e o galpão não desenha (parado, ele desenha metade das vezes): é para o que anda por cima da imagem, fora dela, e precisa correr liso (js/rotulos.js). */
+  V3.entreQuadros = fn => entre.push({fn, falhas: 0});
   V3.picaveis = [];                                                              // {objetos: [mesh], resolver(hit) → coisa clicada}
 
   // ===================== texturas e materiais =====================
@@ -558,7 +560,7 @@ window.V3 = (() => {
     V3.adiantar = async (seg, passo = 1 / 30) => { for (let n = Math.max(1, Math.round(seg / passo)); n > 0; n--) { while (V3.carregando.size) await Promise.all(V3.carregando); adiante += passo * 1000; andar(passo); await respirar(); } desenhar(); };
     const quadro = agora => {
       requestAnimationFrame(quadro); if (F.perdida) { antes = agora; V3.quadros++; return; }      // sem placa de vídeo o tempo para: tudo continua do ponto onde estava
-      if (!F.vez(agora)) return; const bruto = agora - antes, passa = liso(bruto); antes = agora; hora += passa;
+      if (!F.vez(agora)) { const t = V3.agora() + agora - antes; for (const a of entre) rodar(a, 0, t); return; } const bruto = agora - antes, passa = liso(bruto); antes = agora; hora += passa;
       F.passar(agora, bruto / 1000, () => { for (let t = Math.min(0.25, passa / 1000), k = Math.max(1, Math.ceil(t / 0.05)), i = 0; i < k; i++) andar(t / k); }, desenhar);      // aparelho lento: mais passos por quadro, para ninguém andar em câmera lenta
     };
     const desenhar = () => {

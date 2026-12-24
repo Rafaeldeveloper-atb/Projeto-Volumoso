@@ -16,6 +16,8 @@ V3.ponte = (() => {
     montou: avisar('montou'),                                          // tudo no lugar: o painel manda o dia, que já entra no primeiro quadro
     // ---------- do painel para cá ----------
     estado(d) { if (V3.dia && V3.dia.receber) V3.dia.receber(d); },    // {ini, agora, cages, ev}, no formato da planilha. Pode chegar com os arquivos do galpão ainda carregando: em montou o painel manda de novo
+    /** O próprio painel stageou: a gaiola c acende já, com o arco de onde ela veio (de), sem esperar a planilha responder. c e de: {side, rua, area, pos}. */
+    entrou(c, de) { if (V3.dia.entrou) V3.dia.entrou(c, de); },
     retrato: () => (V3.dia.retrato ? V3.dia.retrato() : []),           // o que está na tela, gaiola por gaiola
     cobrir(on) { if (V3.dia.cobrir) V3.dia.cobrir(on); },              // uma janela cheia do painel abriu ou fechou por cima
     /** Para onde olhar: uma vista de V3.vistas ou {tipo: 'gaiolas', ids}. */
@@ -31,5 +33,5 @@ V3.ponte = (() => {
 if (V3.cfg.painel) V3.modulo('ponte', V3 => {
   const inteira = V3.areaLivre; V3.areaLivre = () => V3.ponte.livre() || inteira();
   // a placa de vídeo soltou o galpão: ele se refaz sozinho e só chama a planta, com V3.ponte.caiu('placa'), se em 2 segundos ela não voltar (js/fluidez.js)
-  if (V3.gaiolas && V3.dia.receber && V3.vistas && V3.diretor) V3.ponte.montou(); else V3.ponte.caiu('montagem');
+  if (V3.gaiolas && V3.dia && V3.dia.receber && V3.vistas && V3.diretor && V3.cenas) V3.ponte.montou(); else V3.ponte.caiu('montagem');
 }, 99);

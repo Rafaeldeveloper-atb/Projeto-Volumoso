@@ -78,17 +78,25 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
     let g = null; if (estava) { g = l.g; l.c = l.g = null; } if (!g) { g = nova(l); if (g) GA.rotular(g, {id: c.id, rota: c.rota, rotas: c.r, fora: c.fora}); }
     if (!g) return; GA.soltar(g); if (diretor('bipouSaida', g, {dev}) === true) saindo.push({g, l, ate: V3.agora() + SUMIR}); else GA.apagar(g);
   }
+  /** Uma gaiola acabou de entrar no stage: a rota dela acende por uns segundos (js/rotulos.js) e, se ela não coube na rua, o arco mostra para onde foi. O stage feito no
+   *  próprio painel acende na hora, antes de a planilha responder; quando o bip dele chega, nada se repete. */
+  const jaEntrou = new Map(), faz = k => (jaEntrou.has(k) ? V3.agora() - jaEntrou.get(k) : Infinity);      // lugar → quando acendeu
+  function acender(l, c, veio) { if (l.g) l.g.novo = V3.agora(); if (veio) proteger('rotulos.arco', () => V3.rotulos.arco(ponto(veio), ponto(c), c.id)); jaEntrou.set(chave(c), V3.agora()); }
+  function entrou(onde, de) { const p = doLugar(onde), l = p && lugares.get(chave(p)); if (l && l.c && faz(chave(p)) > 1500) acender(l, l.c, doLugar(de)); }
+  /** O primeiro dia que chega com a câmera voando se arruma em partes, dez lugares por quadro: tudo de uma vez, o voo da abertura perdia uns quatro quadros. */
+  let fila = []; const umaParte = n => { for (const [k, l, c, saiu] of fila.splice(0, n)) { arrumar(l, c, saiu); if (!c) jaEntrou.delete(k); if (!l.desenhado && !l.c) lugares.delete(k); } };
+  V3.animar(() => { if (fila.length) umaParte(V3.voando() ? 10 : fila.length); });
   function receber(d) {
-    const e = ler(d); if (!e) return; const outroDia = antes && e.ini !== antes.ini, primeira = !antes || outroDia; desvio = e.agora - Date.now();
-    if (outroDia) { parar(true); proteger('vistas.parar', () => V3.vistas.parar()); }
+    const e = ler(d); if (!e) return; umaParte(fila.length); const outroDia = antes && e.ini !== antes.ini, primeira = !antes || outroDia; desvio = e.agora - Date.now();
+    if (outroDia) { jaEntrou.clear(); parar(true); proteger('vistas.parar', () => V3.vistas.parar()); }
     const noStage = new Map(), sairam = new Set(), porId = new Map();
     for (const c of e.cages) { const k = chave(c); porId.set(c.id, c); if (c.st !== 'arm') { sairam.add(k); continue; } const o = noStage.get(k); if (!o || c.seq >= o.seq) noStage.set(k, c); }
     for (const s of saindo.slice()) { const c = porId.get(s.g.id); if (!c || c.st === 'arm') diretor('desfez', s.g.id); }      // desfizeram a saída, mesmo que o aviso chegue tarde: uma gaiola nunca está em dois lugares
     const bips = primeira ? [] : e.ev.filter(v => v.seq > visto && !v.desfeito && v.t > desde && e.agora - v.t < RECENTE), daMao = v => v.origem !== 'painel';      // daMao: de coletor ou celular
     for (const v of bips) for (const id of v.ids) { if (v.tipo === 'desfazer') diretor('desfez', id); else if (daMao(v) && (v.tipo === 'saida' || v.tipo === 'chegada')) sair(porId.get(id), v.dev); }
     for (const c of noStage.values()) lugarDe(c);
-    for (const [k, l] of lugares) { arrumar(l, noStage.get(k) || null, sairam.has(k)); if (!l.desenhado && !l.c) lugares.delete(k); }
-    for (const v of bips) if (v.tipo === 'stage') for (const id of v.ids) { const c = porId.get(id), l = c && lugares.get(chave(c)); if (!l || l.c !== c) continue; if (l.g) l.g.novo = V3.agora(); if (v.veio) proteger('rotulos.arco', () => V3.rotulos.arco(ponto(v.veio), ponto(c), id)); if (daMao(v)) diretor('bipouStage', l.g || semFigura(l, c), {dev: v.dev}); }      // novo: a rota dela aparece por uns segundos (js/rotulos.js)
+    fila = [...lugares].map(([k, l]) => [k, l, noStage.get(k) || null, sairam.has(k)]); if (!primeira || !V3.voando()) umaParte(fila.length);
+    for (const v of bips) if (v.tipo === 'stage') for (const id of v.ids) { const c = porId.get(id), l = c && lugares.get(chave(c)); if (!l || l.c !== c) continue; if (daMao(v) || faz(chave(c)) > 30000) acender(l, c, v.veio); if (daMao(v)) diretor('bipouStage', l.g || semFigura(l, c), {dev: v.dev}); }
     visto = e.ev.reduce((m, v) => Math.max(m, v.seq), primeira ? 0 : visto); antes = e; conhecidas = porId; if (primeira) assistir();
     for (const f of ouvintes) proteger('aoMudar', f);
   }
@@ -100,7 +108,7 @@ if (V3.cfg.painel) V3.modulo('dia', V3 => {
   // ===================== o que se pergunta sobre o dia =====================
   const cheios = () => [...lugares.values()].filter(l => l.c), ponto = c => { const p = GA.lugar(ruaDe(c.side, c.rua), c.area, c.pos); return [p.x, p.z]; };
   Object.assign(V3.dia, {
-    receber, agora,
+    receber, entrou, agora,
     fase() { const s = antes ? antes.cages : [], ha = s.some(c => c.st === 'arm'), foi = s.some(c => c.st !== 'arm'); return ha ? (foi ? 'expedicao' : 'stage') : foi ? 'fim' : 'inicio'; },
     ruas() {
       const m = new Map(); for (const {c} of cheios()) { const k = c.side + c.rua, r = m.get(k) || m.set(k, {lado: c.side, rua: c.rua, letras: [], fora: [], gaiolas: 0}).get(k); r.gaiolas++; for (const x of c.r.map(letra)) { const l = c.fora ? r.fora : r.letras; if (!l.includes(x)) l.push(x); } }

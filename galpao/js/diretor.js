@@ -32,7 +32,7 @@ V3.modulo('diretor', V3 => {
     while (fila.length || !q.sai) {
       const b = fila.shift();
       if (!b) { if (V3.calmo) await c.quando(chamou); else await a.gesto('espera', {rua: f.alvo, ate: chamou}); continue; }
-      const g = b.g, onde = {get x() { return g.x; }, y: b.saiu ? 2 : 1.6, get z() { return g.z; }}; V3.fluidez.acordar(b.saiu ? 4.4 : 1.8);
+      const g = b.g, onde = {get x() { return g.x; }, y: b.saiu ? 2 : 1.6, get z() { return g.z; }}; if (b.saiu) V3.fluidez.acordar(4.4); else V3.fluidez.agir(1.8);
       if (!b.saiu || !fila.length) await a.gesto('bipar', {alvo: f.alvo, anel: (naTela(g) || g.i < 0) && g}); else if (naTela(g)) GA.onda(g.x, g.z);      // com mais gente esperando, a saída vai direto para a prancheta
       if (b.saiu) await a.gesto('bipar-prancheta', {aoBip: () => levar(b)});
       if (chamou() || !naTela(g)) continue;                            // sem outro bip, acompanha com o olhar a gaiola que entrou, ou a que está indo embora
