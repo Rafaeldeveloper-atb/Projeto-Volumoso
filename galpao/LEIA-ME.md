@@ -1,6 +1,6 @@
 # Galpão 4D do volumoso
 
-O galpão inteiro em 3D, na hora do turno que a linha do tempo mostrar. Nada se mexe sozinho: gaiola só entra ou sai com os botões Simular stage e Simular saída. São dados de exemplo: nada aqui fala com a planilha.
+O galpão inteiro em 3D, na hora do turno que a linha do tempo mostrar. Nada se mexe sozinho: gaiola só entra ou sai com os botões Simular stage e Simular saída. A única que anda sem botão é a do reprocesso, que é do cenário, a pedido do dono. São dados de exemplo: nada aqui fala com a planilha.
 
 - **Endereço:** `https://project-rafael-antonio.github.io/ProjetovolumososSSP025/galpao/`
 - **Separado do sistema:** o painel, o coletor e o teste não usam nada desta pasta. Ela só lê as páginas deles, para mostrar a réplica.
@@ -107,15 +107,17 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 ## 5. Goleiro, PS e reprocesso · `cenas/goleiro.js`
 
-**O que tem de acontecer**
-1. O PS conversa com o goleiro.
-2. Enquanto isso, uma terceira pessoa empurra a gaiola do reprocesso do corredor da expedição de volta para a bancada do Flow.
+**Pronta.** As duas cenas rodam sozinhas, em volta sem fim, no galpão e no mapa do painel.
 
-**Já existe:** o PS vai até o goleiro, os dois se revezam falando e voltam. O reprocesso faz o caminho pelas setas do chão: corredor da expedição, corredor do Lado B e CAMINHO DO FLOW.
+1. O PS sai do posto e vai até o goleiro. Os dois se viram de frente, falam um de cada vez, com gestos, apontam o volume da mesa e o reprocesso, concordam com a cabeça e voltam.
+2. Enquanto isso, outra pessoa entra pela passagem, pega a gaiola do REPROCESSO e a leva pelo corredor da expedição, pelo do Lado B e pelo CAMINHO DO FLOW até a bancada do Flow.
+3. Na bancada, ela confere volume por volume com o coletor, e a gaiola se esvazia. Depois traz a gaiola vazia de volta e vai embora. A gaiola enche de novo aos poucos.
 
-**Falta**
-- Gestos de conversa de verdade.
-- A gaiola do reprocesso não bater com as de saída no corredor de baixo. Sugestão: encostar na área REPROCESSO e esperar.
+**Como mexer**
+- Essa gaiola é do cenário (`V3.reprocesso`): não tem rota, não entra em conta nenhuma e não fala com o sistema.
+- **Ela dá a vez.** Onde o caminho dela cruza o de uma gaiola que sai, só entra uma. O reprocesso espera quem já está ali e quem vai chegar antes de ele sair. Quem aparece depois é que espera. Depois de 30 segundos parado, ele pede passagem. É a função `podeIr`; a espera das que saem entra por `V3.saida.freios`.
+- **Os volumes só saem e só voltam quando ninguém está olhando a gaiola de perto.** Com a câmera perto, a pessoa fica conferindo.
+- Mudou o caminho, a velocidade ou um objeto do chão? `node telas/entorno.test.js goleiro reprocesso vez`, na pasta `testes`, mede tudo de novo.
 
 ## 6. Bancada do Flow · `cenas/bancada.js`
 
@@ -127,9 +129,17 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 ## 7. As outras áreas · `cenas/areas.js`
 
-- **Área BIG e Tintas e Pneus:** basta um gesto simples em volta, sem fim. O sistema ainda não usa essas áreas. Não mexer em mais nada nelas.
+**Prontas,** em volta sem fim:
+
+- **Área BIG e Tintas e Pneus:** a pessoa anda pela fila de volumes, mira o coletor em três deles, olha a tela e volta para o lugar. É de propósito que seja simples: o sistema ainda não usa essas áreas. Não mexer em mais nada nelas.
+- **Líderes:** cada um faz a ronda dele com a prancheta, para, olha os volumes e anota.
+
+`node telas/entorno.test.js areas`, na pasta `testes`, confere que ninguém atravessa mesa, palete ou volume.
+
+### A parte de cima · `cenas/topo.js`
+
 - **Área PS:** um gesto próprio, como conferir o que veio na caixa.
-- **Quem abastece a esteira, líderes e recebimento:** o gesto do trabalho de cada um.
+- **Quem abastece a esteira e o recebimento:** o gesto do trabalho de cada um.
 
 **Já existe:** uma volta curta para cada um.
 

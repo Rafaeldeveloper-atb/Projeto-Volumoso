@@ -1,8 +1,12 @@
-// O que acontece em volta das ruas do Galpão 4D, sem bip nenhum. Os veículos: um por vez, na ordem, entram pela ENTRADA DE VEÍCULOS, dobram à direita de
-// quem dirige e somem na passagem, sem encostar em poste, parede, baliza, defensa ou gente (a folga é medida com as peças de verdade).
-//   node telas/entorno.test.js [veiculos]
+// O que acontece em volta das ruas do Galpão 4D, sem bip nenhum. Cada parte roda sozinha: node telas/entorno.test.js [veiculos goleiro reprocesso vez areas]
+//   veiculos     um por vez, na ordem, entram pela ENTRADA DE VEÍCULOS, dobram à direita de quem dirige e somem na passagem, sem encostar em nada
+//   goleiro      o PS vai até o goleiro, os dois conversam de frente um para o outro e voltam para o posto
+//   reprocesso   alguém leva a gaiola do reprocesso até a bancada do Flow e a traz de volta, sem atravessar nada, e parada no meio ela volta ao lugar
+//   vez          com gaiolas saindo das 14 ruas, o reprocesso dá a vez: ninguém se encosta e ninguém fica preso
+//   areas        Área BIG, Tintas e Pneus e os líderes: a volta simples, sem atravessar nada
+// As folgas são medidas com as peças de verdade (1 = 40 cm).
 'use strict';
-const {abrirGalpao} = require('./galpao');
+const {abrirGalpao, medidor} = require('./galpao');
 const PARTES = {}, so = process.argv.slice(2), LEVE = {rapido: 1, semao: 1};
 let ok = 0, falhas = 0;
 const chk = (nome, cond, got) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, (JSON.stringify(got) || '').slice(0, 900)); } };
@@ -30,6 +34,13 @@ function regua() {
     },
   };
 }
+/** Vai para dentro da página: as voltas sem fim ficam paradas, e só acontece a cena que o teste pedir, com TOCAR(nome). */
+function porPedido() {
+  for (const [, d] of V3.cenas.lista) { const roda = d.roda; d.roda = (c, x) => (c.sempre ? c.espera(1e9) : roda(c, x)); } V3.cenas.parar();
+  window.TOCAR = (nome, o) => { V3.cenas.parar(nome); return V3.cenas.tocar(nome, null, Object.assign({camera: false}, o)); }; window.GENTE = m => m.name === 'pessoas' || m.name.startsWith('na-mao');
+}
+/** O corpo não atravessa nada: tronco, cabeça, pernas e pés não chegam mais perto do que o combinado; mão e braço podem pousar na mesa. */
+const inteiro = (r, folga) => Object.entries(r).every(([nome, partes]) => nome === 'gente' || Object.entries(partes).every(([k, v]) => /^(mão|braço)$/.test(k) || v[0] >= folga));
 
 PARTES.veiculos = async () => {
   const g = await abrirGalpao(); let pg = await g.pagina({passo: true, tam: {width: 480, height: 270}, busca: LEVE}); await pg.evaluate(regua);
@@ -79,6 +90,76 @@ PARTES.veiculos = async () => {
   pg = await g.pagina({passo: true, tam: {width: 480, height: 270}, busca: Object.assign({painel: 1}, LEVE)}); const painel = await pg.evaluate(async () => { V3.cena.visible = false; let veio = null; for (let i = 0; i < 40 && !veio; i++) { await V3.adiantar(0.5, 0.25); const t = V3.veiculos.tipos.find(t => t.g.visible); if (t) veio = t.nome; } return {veio, erros: V3.erros, ocupado: V3.cenas.ocupado()}; });
   chk('veículos: também chegam no mapa do painel, sem ocupar a vez das cenas do bip', painel.veio === 'caminhão' && !painel.erros.length && !painel.ocupado, painel); await pg.context().close();
   chk('veículos: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
+};
+
+PARTES.goleiro = async () => {
+  const g = await abrirGalpao(); let pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); chk('goleiro: tudo montou', (await g.naoMontou(pg)).length === 0, await g.naoMontou(pg));
+  await pg.evaluate(regua); await pg.evaluate(porPedido); await pg.evaluate(() => { window.DIST = REGUA.mapa([8, 24, 30, 43], GENTE); }); await pg.evaluate(medidor);
+  const r = await pg.evaluate(async () => {
+    const ps = V3.quem('ps'), gol = V3.quem('goleiro'), l = [ps, gol], casa = () => l.map(p => [p.x, p.z, p.ry, p.pose === p.casa.pose, !p.em].join(' ')).join(' | '), volta = a => Math.atan2(Math.sin(a), Math.cos(a)), d = V3.cenas.diario, r = {vira: 0, perto: 9, longe: 0, poses: new Set(), cortes: []}, era = casa(); let vendo = false;
+    V3.animar(() => { if (!vendo || !d.length || !/pergunta|explica|mostra/.test(d[d.length - 1].texto)) return; const e = Math.hypot(ps.x - gol.x, ps.z - gol.z); r.perto = Math.min(r.perto, e); r.longe = Math.max(r.longe, e); for (const [a, b] of [[ps, gol], [gol, ps]]) { r.vira = Math.max(r.vira, Math.abs(volta(Math.atan2(b.x - a.x, b.z - a.z) - a.ry))); r.poses.add(a.pose); } }, true);
+    d.length = 0; vendo = true; TOCAR('conversa').then(ok => { r.foi = ok; }); r.roca = await MEDIR.roca(l, DIST, 45); vendo = false; r.passos = d.filter(q => q.cena === 'conversa').map(q => q.texto); r.voltou = casa() === era; r.poses = r.poses.size;
+    for (let n = 1; n <= r.passos.length; n++) { d.length = 0; let fim = null; TOCAR('conversa').then(ok => { fim = ok; }); for (let t = 0; t < 60 && d.filter(q => q.cena === 'conversa').length < n; t += 0.1) await V3.adiantar(0.1, 0.05); await V3.adiantar(0.9, 0.05); V3.cenas.parar('conversa'); await V3.adiantar(1, 0.05); if (casa() !== era || fim !== false) r.cortes.push([n, fim, casa()]); } return r;
+  });
+  chk('goleiro: a conversa vai até o fim, com todos os passos', r.foi === true && r.passos.length === 5, r); chk('goleiro: ninguém atravessa mesa, gaiola ou poste', inteiro(r.roca, 0.1), r.roca); chk('goleiro: ninguém se encosta', r.roca.gente[0] > 1.4, r.roca.gente);
+  chk('goleiro: conversam de frente um para o outro, a um passo e meio, com gestos variados', r.vira < 0.12 && r.perto > 1.9 && r.longe < 3 && r.poses >= 5, [r.vira, r.perto, r.longe, r.poses]); chk('goleiro: no fim, e parada em qualquer passo, os dois estão no posto', r.voltou && !r.cortes.length, [r.voltou, r.cortes]); await pg.context().close();
+  // ---------- como no ar: sozinha, de novo e de novo ----------
+  pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); const ar = await pg.evaluate(async () => { V3.cena.visible = false; const d = V3.cenas.diario; let n = 0, i = 0; for (let t = 0; t < 130; t++) { await V3.adiantar(1, 0.1); for (; i < d.length; i++) if (d[i].cena === 'conversa' && d[i].n === 1) n++; if (i >= 300) i = d.length = 0; } return {n, ocupado: V3.cenas.ocupado()}; });
+  chk('goleiro: a conversa se repete sozinha, sem ocupar a vez das cenas do bip', ar.n >= 3 && ar.n <= 5 && !ar.ocupado, ar); await pg.context().close(); chk('goleiro: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
+};
+
+PARTES.reprocesso = async () => {
+  const g = await abrirGalpao(); let pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); await pg.evaluate(regua); await pg.evaluate(porPedido);
+  await pg.evaluate(() => { const R = V3.reprocesso[0], x = R.x; R.x = 900; V3.gaiolas.desenhar(R); window.DIST = REGUA.mapa([-22, 49, -39, 46], GENTE); R.x = x; V3.gaiolas.desenhar(R); }); await pg.evaluate(medidor);
+  const r = await pg.evaluate(async () => {
+    const R = V3.reprocesso[0], era = JSON.stringify([R.x, R.z, R.ry, R.s, R.cx.length]), agora = () => JSON.stringify([R.x, R.z, R.ry, R.s, R.cx.length]), d = V3.cenas.diario, r = {gaiola: [9], salto: 0, menos: 9, mais: 0, cortes: [], sombras: 0, acordou: 0}, W = V3.GAIOLA.w / 2, D = V3.GAIOLA.d / 2, borda = []; let vendo = false, antes = null, mexeu = false, t = 0;
+    for (let k = -1; k <= 1.001; k += 0.2) borda.push([k * W, -D], [k * W, D], [-W, k * D], [W, k * D]); const sombra = V3.sombra, acorda = V3.fluidez.acordar; V3.sombra = () => { mexeu = true; sombra(); }; V3.fluidez.acordar = (...a) => { if (vendo) r.acordou++; return acorda.apply(V3.fluidez, a); };
+    V3.animar(dt => {                                                 // a cada quadro: a gaiola inteira longe do que está parado, sem salto, e quantas vezes a sombra das paradas se refaz
+      if (!vendo) { mexeu = false; antes = null; return; } t += dt; if (mexeu) { r.sombras++; mexeu = false; } r.menos = Math.min(r.menos, R.cx.length); if (antes) r.salto = Math.max(r.salto, Math.hypot(R.x - antes[0], R.z - antes[1])); antes = [R.x, R.z]; const c = Math.cos(R.ry), s = Math.sin(R.ry);
+      for (const [a, b] of borda) for (const y of [0.6, 1.6, 2.7]) { const v = DIST(R.x + a * c + b * s, y, R.z - a * s + b * c); if (v < r.gaiola[0]) r.gaiola = [+v.toFixed(2), +t.toFixed(1), +R.x.toFixed(1), +R.z.toFixed(1)]; }
+    }, true);
+    const quem = () => V3.pessoas.find(p => !p.some && !p.casa && !ja.has(p)), ja = new Set(V3.pessoas.filter(p => !p.some)); d.length = 0; vendo = true; TOCAR('reprocesso', {ensaio: true}).then(ok => { r.foi = ok; }); let p = null; for (let i = 0; i < 40 && !p; i++) { await V3.adiantar(0.1, 0.05); p = quem(); }
+    p.nome = 'leva'; r.roca = await MEDIR.roca([p], DIST, 130); vendo = false; r.passos = d.filter(q => q.cena === 'reprocesso').map(q => q.texto); r.voltou = agora() === era; r.foiEmbora = p.some; delete p.nome;
+    // de perto ela não se esvazia no ar; e o corpo, com a malha de verdade, não entra nela nem nas outras
+    let cheia = 9, visto = 0; V3.animar(dt => { if (visto < 45) cheia = Math.min(cheia, R.cx.length); if (R.x > 4 && R.z < -31.9) visto += dt; V3.naVista = () => visto < 45; }, true); V3.cenas.parar('reprocesso'); r.corpo = await MEDIR.corpo('reprocesso', {p: {g: R}}, 230); r.deperto = [cheia, agora() === era];
+    for (const seg of [2.5, 9, 14.5, 17, 24, 33, 46, 55, 66, 80, 96, 101, 108, 115]) { let fim = null; TOCAR('reprocesso', {ensaio: true}).then(ok => { fim = ok; }); await V3.adiantar(seg, 0.1); const q = quem(), onde = [seg, +R.x.toFixed(1), +R.z.toFixed(1), R.cx.length]; V3.cenas.parar('reprocesso'); await V3.adiantar(1, 0.1); if (agora() !== era || fim !== false || quem() || V3.saida.freios.some(f => f({c: {tot: 0}}) !== Infinity)) r.cortes.push([onde, fim, agora(), !!quem()]); } return r;
+  });
+  chk('reprocesso: a volta inteira acontece, do posto à bancada do Flow e de volta', r.foi === true && r.passos.length === 6 && r.voltou && r.foiEmbora && r.menos === 0, r); chk('reprocesso: a gaiola não encosta em nada, e anda sem salto', r.gaiola[0] >= 0.1 && r.salto < 0.45, [r.gaiola, r.salto]);
+  chk('reprocesso: quem leva não atravessa nada nem ninguém', inteiro(r.roca, 0.1) && r.roca.gente[0] > 1.15, r.roca); chk('reprocesso: o corpo não entra na gaiola que leva nem nas outras', r.corpo.fim === true && Object.entries(r.corpo.r).every(([k, v]) => v <= (/^(tronco|cabeça)/.test(k) ? 0.06 : 0.2)), r.corpo);
+  chk('reprocesso: com alguém olhando de perto, nenhum volume some no ar', r.deperto[0] === 6 && r.deperto[1], r.deperto); chk('reprocesso: parado em qualquer momento, a gaiola volta ao lugar, cheia, e a rua fica livre', !r.cortes.length, r.cortes);
+  chk('reprocesso: a sombra do que está parado só se refaz quando ela sai, chega ou muda de carga, e o galpão segue no ritmo de descanso', r.sombras > 2 && r.sombras <= 24 && r.acordou === 0, [r.sombras, r.acordou]); await pg.context().close();
+  // ---------- no painel, e com pouco movimento pedido ----------
+  const andou = async o => { pg = await g.pagina(Object.assign({passo: true, tam: {width: 320, height: 180}}, o)); const q = await pg.evaluate(async () => { V3.cena.visible = false; const R = V3.reprocesso[0], x = R.x, z = R.z, saiu = new Set(); let foi = 0; for (let t = 0; t < 60; t++) { await V3.adiantar(1, 0.1); foi = Math.max(foi, Math.hypot(R.x - x, R.z - z)); for (const p of V3.pessoas) if (p.nome && p.casa && Math.hypot(p.x - p.casa.x, p.z - p.casa.z) > 1) saiu.add(p.nome); } return {foi, saiu: [...saiu], ocupado: V3.cenas.ocupado(), erros: V3.erros}; }); await pg.context().close(); return q; };
+  const [painel, calmo] = [await andou({busca: Object.assign({painel: 1}, LEVE)}), await andou({calmo: true, busca: LEVE})];
+  chk('reprocesso: também anda no mapa do painel, sem ocupar a vez das cenas do bip', painel.foi > 20 && !painel.ocupado && !painel.erros.length, painel); chk('com pouco movimento pedido no aparelho, ninguém sai do lugar', calmo.foi === 0 && !calmo.saiu.length, calmo); chk('reprocesso: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
+};
+
+PARTES.vez = async () => {
+  const g = await abrirGalpao(), pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); await pg.evaluate(porPedido); await pg.evaluate(medidor);
+  const r = await pg.evaluate(async () => {
+    const quais = [], R = V3.reprocesso[0]; for (let i = 0; i < 4; i++) for (const n of [4, 7, 1, 6, 3, 5, 2]) for (const lado of ['B', 'A']) quais.push(lado + n + (i === 3 ? 's' : 'r') + (i === 3 ? n % 2 : (n * 5 + i * 7 + (lado === 'A' ? 3 : 0)) % 18)); MEDIR.encher();
+    const parada = new Map(), r = {voltas: 0, maior: 0}; let indo = false, foi = 0; V3.longeDaCamera = () => 100; V3.naVista = () => false;
+    V3.animar(dt => { for (const a of V3.saida.lista) if (a.saiu && a.v < 0.03) { const q = (parada.get(a) || 0) + dt; parada.set(a, q); if (q > r.maior) { r.maior = q; r.quem = a.g.rua ? a.g.rua.lado + a.g.rua.n : '?'; } } foi = Math.max(foi, Math.hypot(R.x - V3.reprocesso[1].x, R.z - V3.reprocesso[1].z)); if (!indo) { indo = true; TOCAR('reprocesso').then(ok => { indo = false; if (ok) r.voltas++; }); } }, true);
+    r.saidas = await MEDIR.saidas(quais, 6); for (let t = 0; t < 200 && !r.voltas; t++) await V3.adiantar(1, 0.1); r.longe = foi; r.n = quais.length; return r;
+  });
+  chk('a vez: com seis gaiolas saindo juntas das 14 ruas, ninguém se encosta: nem gaiola, nem gente', Object.values(r.saidas.menor).every(m => m[0] >= 0) && r.saidas.salto < 0.2, r); chk('a vez: todas as saídas chegam, e o reprocesso faz a volta dele', r.saidas.chegou === r.n - r.saidas.recusou.length && r.saidas.recusou.length <= 2 && !r.saidas.presas.length && r.saidas.indo === 0 && r.voltas >= 1 && r.longe > 60, r);
+  chk('a vez: nenhuma saída fica muito tempo esperando', r.maior < 22, [r.maior, r.quem]); chk('a vez: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
+};
+
+PARTES.areas = async () => {
+  const g = await abrirGalpao(); let pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); await pg.evaluate(regua); await pg.evaluate(porPedido);
+  await pg.evaluate(() => { window.MAPAS = {'area-big': [-48.5, -24, -10, 1], tintas: [-48.5, -25, 14, 24], 'lider-b': [-40, -20, -4, 8], 'lider-topo': [-14, 8, -39, -26]}; for (const k in MAPAS) MAPAS[k] = REGUA.mapa(MAPAS[k], GENTE); }); await pg.evaluate(medidor);
+  const r = await pg.evaluate(async () => {
+    const r = {}; for (const [cena, quem] of [['area-big', ['area-big']], ['tintas', ['tintas']], ['lideres', ['lider-b', 'lider-topo']]]) for (let vez = 0; vez < 3; vez++) {
+      const l = quem.map(n => V3.quem(n)), casa = () => l.map(p => [p.x, p.z, p.ry, p.pose === p.casa.pose, !p.em].join(' ')).join(' | '), era = casa(); let foi = null; const longe = Object.fromEntries(quem.map(n => [n, 0])), ver = quem.map(n => MAPAS[n]); V3.animar(() => { for (const p of l) longe[p.nome] = Math.max(longe[p.nome], Math.hypot(p.x - p.casa.x, p.z - p.casa.z)); });
+      TOCAR(cena).then(ok => { foi = ok; }); const o = await MEDIR.roca(l, (x, y, z) => Math.min(...ver.map(f => f(x, y, z))), 42); r[cena + vez] = {foi, voltou: casa() === era, longe, o};
+      foi = null; TOCAR(cena).then(ok => { foi = ok; }); await V3.adiantar(6 + vez * 5, 0.1); V3.cenas.parar(cena); await V3.adiantar(1, 0.1); r[cena + vez].cortada = foi === false && casa() === era;
+    } return r;
+  });
+  for (const [nome, folga] of [['area-big', 0.3], ['tintas', 0.7], ['lideres', 0.2]]) { const l = [0, 1, 2].map(k => r[nome + k]); chk(`${nome}: a volta sai do lugar, termina e devolve cada um ao posto, também parada no meio`, l.every(q => q.foi === true && q.voltou && q.cortada && Object.values(q.longe).every(d => d > 3)), l); chk(`${nome}: ninguém atravessa mesa, palete ou volume, nem encosta em gente`, l.every(q => inteiro(q.o, folga) && q.o.gente[0] > 1.3), l.map(q => q.o)); }
+  await pg.context().close();
+  pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca: LEVE}); const ar = await pg.evaluate(async () => { V3.cena.visible = false; const d = V3.cenas.diario, n = {}; let i = 0; for (let t = 0; t < 130; t++) { await V3.adiantar(1, 0.1); for (; i < d.length; i++) if (d[i].n === 1) n[d[i].cena] = (n[d[i].cena] || 0) + 1; if (i >= 300) i = d.length = 0; } return n; });
+  chk('areas: as voltas se repetem sozinhas', ['area-big', 'tintas', 'lideres'].every(k => ar[k] >= 3 && ar[k] <= 9), ar); await pg.context().close(); chk('areas: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
 };
 
 (async () => {

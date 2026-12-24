@@ -32,7 +32,7 @@ V3.modulo('cenas-goleiro', V3 => {
       b.pose('parado', 0.5); a.mira(o, 0.35); await c.espera(0.22); const braco = a.pose(apontar(a.p, o), 0.46, {antes: 0.35, depois: 0.3}); await c.espera(0.45); b.mira(o, 0.4); await braco; await c.espera(c.acaso(0.9, 1.5));
       encara(a, 0.35); await a.pose(FALA[0], 0.46, {antes: 0.1, depois: 0.3}); encara(b, 0.4); await c.espera(0.35); await concorda(b, 2);
     };
-    c.passo('o PS vai até o goleiro'); ps.pose('parado', 0.45); await c.espera(0.25); const veio = ajeita(ps, FORA, 0.8).then(() => ps.anda([...IDA_PS, JUNTO], {vel: 2.5, raio: 0.9})); await c.espera(1.3); encara(gol, 0.5); await c.espera(0.35);
+    c.passo('o PS vai até o goleiro'); ps.pose('parado', 0.45); await c.espera(0.25); const veio = ajeita(ps, FORA, 0.8).then(() => ps.anda([...IDA_PS, JUNTO], {vel: 2.5, raio: 0.9})); veio.catch(() => {}); await c.espera(1.3); encara(gol, 0.5); await c.espera(0.35);
     gol.pose('parado', 0.5); await ajeita(gol, RECUA, 0.8); await c.junto([gol.vira(ps, 2.8), veio.then(() => { encara(ps, 0.4); return ps.vira(gol, 2.8); })]);
     c.passo('o PS pergunta do volume que está na mesa'); await fala(ps, gol, 2); await mostra(ps, gol, MESA);
     c.passo('o goleiro explica'); await fala(gol, ps, 3);
@@ -58,7 +58,7 @@ V3.modulo('cenas-goleiro', V3 => {
     return {tipo: 'reprocesso', x0: LUGAR.x, z0: LUGAR.z, tot, etapas, em, achados: new WeakMap(), pontos: Array.from({length: Math.ceil(tot / 0.3) + 1}, (_, i) => { const d = Math.min(tot, i * 0.3); return Object.assign(em(d), {d}); })};
   }
   const X = LUGAR.x + 0.25, D = BAIXO - LUGAR.z, IDA = trajeto(({etapa, ponto, reto, curva, perto}) => {
-    etapa('chega', {v: 2.4, maos: false, para: true}, () => { ponto(LUGAR.x, LUGAR.z, 0, X, BEIRA, PI); ponto(LUGAR.x, LUGAR.z, 0, X, LUGAR.z + 2, PI); });
+    etapa('chega', {v: 2.4, maos: false, para: true}, () => { const h = Math.atan2(LUGAR.x - X, -2); ponto(LUGAR.x, LUGAR.z, 0, X, BEIRA, PI); ponto(LUGAR.x, LUGAR.z, 0, X, LUGAR.z + 3, h); ponto(LUGAR.x, LUGAR.z, 0, X, LUGAR.z + 2, h); });      // chega já virada para ela: quem gira parado antes de puxar começa com o pé errado
     perto('tira', {v: 2.2, para: true, pausa: 0.5}, k => { const d = D * k, q = Math.max(0, d - 0.1) / (D - 0.1) * 1.28; return [LUGAR.z + d, LUGAR.x + entre(0.25, ATRAS, suave(q)), LUGAR.z + d + entre(2, 0, suave(q - 0.28))]; });      // puxa de frente, com as duas mãos, e contorna a quina enquanto ela vem
     reto('expedicao', 4, SOBE + VIRA, BAIXO, -PI / 2, -PI / 2); curva('sobe', -PI / 2, -PI / 2, -PI / 2); reto('corredor', 4, SOBE, FLOW + VIRA, -PI, -PI / 2); curva('dobra', -PI, -PI / 2, -PI / 2); reto('flow', 3.4, FIM, FLOW, -PI * 1.5, -PI / 2, true);
   }), VOLTA = trajeto(({etapa, ponto, reto, curva, perto}) => {

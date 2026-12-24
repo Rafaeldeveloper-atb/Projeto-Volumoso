@@ -77,7 +77,7 @@ async function medidas(livre) {
   await pg.context().close();
 
   // ---------- o corpo e as mãos ----------
-  pg = await g.pagina({passo: true, tam: {width: 96, height: 54}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)}); await pg.evaluate(medidor);
+  pg = await g.pagina({passo: true, tam: {width: 96, height: 54}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)}); await pg.evaluate(medidor); await pg.evaluate(() => { V3.cenas.lista.get('reprocesso').roda = c => c.espera(1e9); });      // quem leva o reprocesso é medido em entorno.test.js
   const pes = await pg.evaluate(() => MEDIR.pes()); chk('o pé não escorrega nem afunda: andando, virando e trocando de pose', Object.values(pes).every(p => p.escorrega < 0.01 && p.afunda < 0.01), pes);
   const maos = await pg.evaluate(() => MEDIR.maos()); chk('a mão encosta no coletor e na prancheta sem atravessar', Object.values(maos).every(m => m.entra <= 4 && m.passa === 0 && m.encosta < 0.02), maos);
   const mira = await pg.evaluate(() => MEDIR.mira()); chk('em frente a cada rua e ao XPT, o coletor aponta para a placa', mira.pessoas === 16 && mira.erro < 1.5 && mira.longe < 3.2, mira);
@@ -108,7 +108,7 @@ async function medidas(livre) {
   for (const [nome, de, passos, tempo] of [['stage', 'B3', 6, 40], ['saida', 'B7r0', 6, 90]]) {
     pg = await g.pagina({passo: true, tam: {width: 160, height: 90}, busca: Object.assign({vista: 'geral', semui: 1, de}, LEVE)});
     const r = await pg.evaluate(async ([nome, tempo]) => {
-      V3.cena.visible = false; V3.tempo.tocando = false; V3.cenas.lista.get('pedestres').roda = c => c.espera(1e9); V3.cenas.parar(); await V3.adiantar(1);      // quem só passa por ali fica fora da conta
+      V3.cena.visible = false; V3.tempo.tocando = false; for (const n of ['pedestres', 'reprocesso']) V3.cenas.lista.get(n).roda = c => c.espera(1e9); V3.cenas.parar(); await V3.adiantar(1);      // quem só passa por ali fica fora da conta
       const estado = () => ({gente: V3.pessoas.filter(p => !p.some).length, semRota: V3.gaiolas.lista.filter(g => g && g.rua && !g.rota).length, presas: V3.tempo.plano.filter(p => p.presa).length, telas: document.querySelectorAll('.replica').length, legenda: document.getElementById('legenda').hidden, tortas: V3.gaiolas.lista.filter(g => g && (g.dx || g.dz)).length, naCena: V3.cena.children.length, limpa: document.body.classList.contains('comtela')});
       const roda = async (ate = 1e9) => { const n0 = V3.cenas.diario.length; let foi = null; V3.cenas.tocar(nome, null, {ensaio: true, camera: false}).then(ok => { foi = ok; }); for (let t = 0; t < tempo * 4 && foi === null; t++) { await V3.adiantar(0.25, 0.05); if (foi === null && V3.cenas.diario.length - n0 >= ate) { V3.cenas.parar(nome); break; } if (!(t % 20)) await new Promise(ok => setTimeout(ok, 5)); } const n = V3.cenas.diario.length - n0; for (let t = 0; t < tempo && (V3.diretor.andando() || t < 1); t++) await V3.adiantar(1, 0.05); return {foi, n}; };
       await roda(); const antes = estado(), mem = () => [V3.ren.info.memory.geometries, V3.ren.info.memory.textures], m0 = mem(), cheia = await roda(), depois = estado(), m1 = mem(), cortes = []; for (let n = 1; n < cheia.n; n++) { await roda(n); const e = estado(); if (JSON.stringify(e) !== JSON.stringify(antes)) cortes.push([n, e]); }
