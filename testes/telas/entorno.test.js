@@ -70,12 +70,7 @@ PARTES.veiculos = async () => {
     r.chegadas = l; r.dentro = l.every(u => u.de[1] < C.Z0 - 20 && u.de[0] > V3.px(92) && u.de[0] < V3.px(380)) && l.slice(0, -1).every(u => u.para[0] < C.X0 - 8 && u.para[1] > V3.pz(122) && u.para[1] < V3.pz(250) && Math.abs(u.para[2] + Math.PI / 2) < 0.12); r.parado = V3.caminhao.g.visible; r.passos = V3.cenas.diario.filter(d => d.cena === 'veiculos').map(d => d.texto); return r;
   });
   chk('veículos: um caminhão, um carro, um furgão, e de novo, um por vez', v.juntos === 1 && v.chegadas.map(c => c.nome).join() === 'caminhão,carro,furgão,caminhão,carro', v); chk('veículos: entram pelo portão, dobram à direita de quem dirige e somem na passagem', v.dentro, v.chegadas);
-  chk('veículos: entre um e outro, uma pausa', v.chegadas.slice(1).every(c => c.espera >= 5.9 && c.espera <= 14.3) && v.chegadas.slice(0, -1).every(c => c.dura > 6 && c.dura < 16), v.chegadas); chk('veículos: ninguém fica no caminho deles', v.gente.length === 0, v.gente.slice(0, 5)); chk('veículos: o carro volta de outra cor', v.chegadas[1].cor !== v.chegadas[4].cor, v.chegadas); chk('veículos: o caminhão parado do turno saiu de cena', !v.parado, v.parado);
-  // ---------- quem anda por dentro está bem no caminho: o próximo espera ----------
-  const espera = await pg.evaluate(async () => {
-    V3.cenas.parar('veiculos'); V3.travado = true; const ativo = () => V3.veiculos.tipos.some(t => t.g.visible), poe = (x, y, z) => { V3.cam.position.set(x, y, z); V3.ctl.target.set(x - 4, y, z); }; poe(-36, 5, -34); for (let i = 0; i < 250; i++) { poe(-36, 5, -34); await V3.adiantar(0.1, 0.1); } const dentro = V3.dentro, veio = ativo(); poe(-20, 90, 60); let foi = false; for (let i = 0; i < 40 && !foi; i++) { poe(-20, 90, 60); await V3.adiantar(0.1, 0.1); foi = ativo(); } V3.travado = false; return {dentro, veio, foi};
-  });
-  chk('veículos: com a câmera bem no caminho, o próximo espera ela sair', espera.dentro && !espera.veio && espera.foi, espera); await pg.context().close();
+  chk('veículos: entre um e outro, uma pausa', v.chegadas.slice(1).every(c => c.espera >= 5.9 && c.espera <= 14.3) && v.chegadas.slice(0, -1).every(c => c.dura > 6 && c.dura < 16), v.chegadas); chk('veículos: ninguém fica no caminho deles', v.gente.length === 0, v.gente.slice(0, 5)); chk('veículos: o carro volta de outra cor', v.chegadas[1].cor !== v.chegadas[4].cor, v.chegadas); chk('veículos: o caminhão parado do turno saiu de cena', !v.parado, v.parado); await pg.context().close();
   // ---------- o peso ----------
   pg = await g.pagina({passo: true, tam: {width: 1280, height: 720}, busca: {vista: 'geral', semui: 1, nitidez: 0.4}});
   const peso = await pg.evaluate(async () => {

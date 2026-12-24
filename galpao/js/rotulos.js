@@ -208,8 +208,8 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
 
   // ===================== quadro a quadro =====================
   const itens = new Map(); let mexendo = false, parada = 0, ultima = [], firmeAntes = null, inicioAntes = null, mostrou = 0, ligou = -9e9, comNomes = false, listaA = 0, sobe = 0, emBranco = false, placaW = 1, mediu = -9e9, encolhe = '';      // itens: gaiola → {txt, estilo, a (0 a 1), l (a luz), …}; ultima: o que está desenhado; ligou: quando as rotas foram pedidas; listaA: a força da lista do início; sobe: o caminho das placas dos lados até o alto dela; emBranco: a folha já está vazia; placaW: a largura da placa de um lado, medida em mediu; encolhe: o último --k
-  /** Andando por dentro, no passeio e na abertura, a tela é só do galpão. chegando: a abertura já está no fim, com a câmera quase na visão geral. */
-  let chegando = false; const deFora = () => { const onde = V3.vistas.atual().tipo; if (onde !== 'cena') chegando = false; return !V3.andandoPorDentro() && !V3.noPasseio() && (chegando || !/^(cena|dentro)$/.test(onde)); };
+  /** No passeio e na abertura, a tela é só do galpão. chegando: a abertura já está no fim, com a câmera quase na visão geral. */
+  let chegando = false; const deFora = () => { const cena = V3.vistas.atual().tipo === 'cena'; if (!cena) chegando = false; return !V3.noPasseio() && (chegando || !cena); };
   V3.animar((dt, t, agora) => {
     cam.updateMatrixWorld(); VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); let andou = virada; for (let i = 0; i < 16; i++) if (Math.abs(antes[i] - VP.elements[i]) > 1e-6) { antes[i] = VP.elements[i]; andou = true; } if (andou) parada = agora;
     const vale = deFora(), k = calmo ? 1 : 1 - Math.exp(-dt * 11); let mudou = andou || pedidoNovo, nl = 0, luzMudou = false; virada = false;

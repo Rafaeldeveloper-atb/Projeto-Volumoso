@@ -1,5 +1,5 @@
 // Fotógrafo do Galpão 4D: tira foto de qualquer vista, hora ou momento de uma cena, sem precisar de placa de vídeo.
-//   node testes/foto-galpao.js --vista flow --hora 22.5                    uma foto (vistas: geral, planta, B, A, esteira, flow, big, dentro)
+//   node testes/foto-galpao.js --vista flow --hora 22.5                    uma foto (vistas: geral, planta, B, A, esteira, flow, big)
 //   node testes/foto-galpao.js --cena stage --em 6                         a cena no segundo 6
 //   node testes/foto-galpao.js --cena stage --de 0 --ate 20 --cada 2       uma tira com várias fotos: é assim que se confere movimento
 //   --perto x,y,z,ax,ay,az,abertura   câmera em (x, y, z) olhando para (ax, ay, az), em unidades do galpão (1 = 40 cm)

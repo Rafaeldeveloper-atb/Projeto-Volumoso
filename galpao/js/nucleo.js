@@ -402,7 +402,7 @@ window.V3 = (() => {
   // Silhueta: uma peça simples que só existe na hora de fazer a sombra (a peça detalhada fica com castShadow desligado).
   const silhuetas = [];
   V3.silhueta = o => { o.castShadow = true; o.receiveShadow = false; o.visible = false; silhuetas.push(o); V3.cena.add(o); return o; };
-  // De perto, a peça detalhada; de longe, a leve. Distância já descontada a lente (andar por dentro usa lente aberta).
+  // De perto, a peça detalhada; de longe, a leve. Distância já descontada a lente (a da planta de cima é bem fechada).
   V3.longeDaCamera = (x, y, z) => { const c = V3.cam; return Math.hypot(c.position.x - x, c.position.y - y, c.position.z - z) * Math.tan(c.fov * Math.PI / 360) * 2.904; };
 
   // Sombra de verdade: nítida onde o objeto encosta no chão e cada vez mais macia conforme ele se afasta (luz grande de galpão).

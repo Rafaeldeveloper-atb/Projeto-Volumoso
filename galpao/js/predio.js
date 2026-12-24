@@ -1,17 +1,16 @@
 // Galpão 3D do volumoso · PRÉDIO: paredes de telha metálica com a capa escura do desenho, portões vermelhos, portão da
-// entrada, doca 5, proteções zebradas, guarda-corpos e, para quem olha de dentro, a parte alta das paredes, as
-// treliças do telhado, as luminárias e as placas penduradas. A parede que ficaria na frente da câmera sai do caminho.
+// entrada, doca 5, proteções zebradas e guarda-corpos. É uma maquete cortada: as paredes param em ALT, e não há telhado.
+// A parede que ficaria na frente da câmera sai do caminho.
 'use strict';
 V3.modulo('predio', V3 => {
-  const {M, px, pz, RUAS, mtx} = V3, cena = V3.cena;
-  const {X0, X1, Z0, Z1} = V3.CASA, LARG = X1 - X0, FUNDO = Z1 - Z0, ZM = (Z0 + Z1) / 2;
-  const ALT = 6.9, TETO = 21, ESP = 0.7;                             // corte da maquete, altura do telhado e espessura
+  const {M, px, pz, mtx} = V3, cena = V3.cena;
+  const {X0, X1, Z0, Z1} = V3.CASA, LARG = X1 - X0;
+  const ALT = 6.9, ESP = 0.7;                                        // corte da maquete e espessura
   const grupo = nome => { const g = new THREE.Group(); g.name = nome; cena.add(g); return g; };
   const G = {fundo: grupo('parede-fundo'), esq: grupo('parede-esq'), dir: grupo('parede-dir')};   // cada parede some inteira quando atrapalha
-  const alto = V3.alto = {fundo: grupo('alto-fundo'), esq: grupo('alto-esq'), dir: grupo('alto-dir'), teto: grupo('teto')};
 
   // ---------- telha metálica: relevo de verdade nas nervuras (perfil trapezoidal) ----------
-  const COR = '#b4b9c3', CORALTA = '#c3c8d0';
+  const COR = '#b4b9c3';
   function telha(b, x0, x1, y0, y1, cor, passo = 1.04) {              // pano de parede ao longo de x, de frente para +z, em z = 0
     const n = Math.max(1, Math.round((x1 - x0) / passo)), p = (x1 - x0) / n, pts = [], F = [[0, 0], [0.1, 0], [0.115, 0.014], [0.145, 0.014], [0.16, 0], [0.285, 0], [0.3, 0.008], [0.335, 0.085], [0.35, 0.096], [0.63, 0.096], [0.645, 0.085], [0.68, 0.008], [0.695, 0], [0.82, 0], [0.835, 0.014], [0.865, 0.014], [0.88, 0]];
     for (let i = 0; i < n; i++) for (const [a, z] of F) pts.push([x0 + (i + a) * p, z]); pts.push([x1, 0]);
@@ -24,18 +23,13 @@ V3.modulo('predio', V3 => {
   const laminas = (b, u0, u1, y0, y1, cor, z = 0.02, passo = 0.42) => { const n = Math.max(1, Math.round((y1 - y0) / passo)), p = (y1 - y0) / n, pts = []; for (let i = 0; i < n; i++) for (const [a, q] of [[0, 0], [0.05, 0.008], [0.1, 0.05], [0.24, 0.088], [0.46, 0.1], [0.68, 0.088], [0.86, 0.05], [0.93, 0.01]]) pts.push([y0 + (i + a) * p, z + q]); pts.push([y1, z]); b.geo(V3.varrer(pts.reverse(), [[[u0, 0, 0], [0, 1, 0], [0, 0, 1]], [[u1, 0, 0], [0, 1, 0], [0, 0, 1]]]), cor, V3.ZERO0); };
 
   // ---------- parede do fundo (com o portão da entrada e a doca 5) ----------
-  const pf = V3.obra('p-fundo', M.tinta, {pai: G.fundo}), af = V3.obra('a-fundo', M.tinta, {pai: alto.fundo, sombra: false});
-  const GX0 = px(92), GX1 = px(380), DX0 = px(2038), DX1 = px(2216), GH = 11.2, DH = 7.6;   // vãos: entrada (4,5 m) e doca (3 m)
+  const pf = V3.obra('p-fundo', M.tinta, {pai: G.fundo});
+  const GX0 = px(92), GX1 = px(380), DX0 = px(2038), DX1 = px(2216);   // vãos: a entrada de veículos e a doca 5
   pf.em(0, 0, Z0, 0, () => {
     for (const [a, b] of [[X0, GX0], [GX1, DX0], [DX1, X1]]) { telha(pf, a, b, 0, ALT, COR); rodape(pf, a, b); capa(pf, a, b, ALT); }
     // batentes dos vãos
     for (const xx of [GX0, GX1]) { pf.cubo('#3c414d', xx, ALT / 2, -0.2, 0.5, ALT, 1.1, {b: 0.07}); pf.cubo('#2c313c', xx + (xx === GX0 ? 0.27 : -0.27), ALT / 2, 0.02, 0.1, ALT, 0.3, {b: 0.03}); pf.laje('#2c313c', xx, 0.05, -0.1, 0.9, 0.1, 1.5, {rc: 0.08, b: 0.02}); }
     for (const xx of [DX0, DX1]) { pf.cubo('#2c313c', xx, ALT / 2, -0.1, 0.46, ALT, 1.3, {b: 0.08}); }
-  });
-  af.em(0, 0, Z0, 0, () => {
-    telha(af, X0, GX0, ALT, TETO, CORALTA); telha(af, GX1, X1, ALT, TETO, CORALTA); telha(af, GX0, GX1, GH, TETO, CORALTA); telha(af, DX0, DX1, DH, ALT + 0.02, CORALTA);
-    af.cubo('#3c414d', (GX0 + GX1) / 2, GH - 0.1, 0.1, GX1 - GX0 + 0.6, 0.5, 0.9);
-    for (const xx of [GX0, GX1]) af.cubo('#3c414d', xx, (ALT + GH) / 2, -0.2, 0.5, GH - ALT, 1.1);
   });
   // caixa do portão de enrolar (o tubo cinza por cima da entrada) e o pátio de fora
   const enrola = (b, x0, x1, y, z, r) => {
@@ -77,8 +71,8 @@ V3.modulo('predio', V3 => {
   for (const [a, y0, y1] of [[41, 268, 492], [2286, 308, 498], [40, 1335, 1467], [2282, 1262, 1467]]) V3.zebra(px(a), 0.42, (pz(y0) + pz(y1)) / 2, 0.46, 0.84, pz(y1) - pz(y0));
 
   // ---------- paredes dos lados: trechos claros e portões vermelhos de enrolar ----------
-  function lateral(pai, paiAlto, xx, giro, trechos) {                  // trechos: [y0, y1, 'parede' | 'portao' | 'vao'] no desenho
-    const b = V3.obra('p-' + pai.name, M.tinta, {pai}), a = V3.obra('a-' + pai.name, M.tinta, {pai: paiAlto, sombra: false}), z = v => giro > 0 ? -pz(v) : pz(v);
+  function lateral(pai, xx, giro, trechos) {                           // trechos: [y0, y1, 'parede' | 'portao' | 'vao'] no desenho
+    const b = V3.obra('p-' + pai.name, M.tinta, {pai}), z = v => giro > 0 ? -pz(v) : pz(v);
     for (const [y0, y1, tipo] of trechos) {
       const u0 = Math.min(z(y0), z(y1)), u1 = Math.max(z(y0), z(y1));
       b.em(xx, 0, 0, giro, () => {
@@ -91,17 +85,11 @@ V3.modulo('predio', V3 => {
         }
         if (tipo === 'vao') for (const u of [u0, u1]) { b.cubo('#3c414d', u, ALT / 2, 0, 0.5, ALT, 1.1, {b: 0.08}); b.laje('#2a2f39', u, 0.05, 0, 0.86, 0.1, 1.4, {rc: 0.08, b: 0.02}); }
       });
-      a.em(xx, 0, 0, giro, () => {
-        if (tipo === 'portao') { telha(a, u0, u1, 10.4, TETO, CORALTA); a.cubo('#7f0610', (u0 + u1) / 2, (ALT + 10.4) / 2, -ESP / 2, u1 - u0, 10.4 - ALT, ESP * 0.8); laminas(a, u0 + 0.2, u1 - 0.2, ALT, 10.3, '#aa0612'); a.cubo('#4b515d', (u0 + u1) / 2, 10.5, 0.25, u1 - u0 + 0.5, 0.9, 0.9); }
-        else telha(a, u0, u1, tipo === 'vao' ? 9.6 : ALT, TETO, CORALTA);
-        // janela alta de policarbonato, para a luz do dia
-        a.cubo('#dfeaf6', (u0 + u1) / 2, 17.2, 0.08, Math.max(1, u1 - u0 - 1.2), 2.2, 0.1);
-      });
     }
   }
   const PA = V3.PASSAGENS;                                             // cada portão vermelho tem uma passagem aberta ao lado
-  lateral(G.esq, alto.esq, X0, Math.PI / 2, [[100, PA.veiculos.y0, 'parede'], [PA.veiculos.y0, PA.veiculos.y1, 'vao'], [PA.veiculos.y1, 268, 'parede'], [268, 492, 'portao'], [492, 1335, 'parede'], [1335, PA.expedicao.y0, 'portao'], [PA.expedicao.y0, PA.expedicao.y1, 'vao'], [PA.expedicao.y1, 1580, 'parede']]);
-  lateral(G.dir, alto.dir, X1, -Math.PI / 2, [[100, PA.recebimento.y0, 'parede'], [PA.recebimento.y0, PA.recebimento.y1, 'vao'], [PA.recebimento.y1, 308, 'parede'], [308, 498, 'portao'], [498, 1262, 'parede'], [1262, PA.corredor.y0, 'portao'], [PA.corredor.y0, PA.corredor.y1, 'vao'], [PA.corredor.y1, 1580, 'parede']]);
+  lateral(G.esq, X0, Math.PI / 2, [[100, PA.veiculos.y0, 'parede'], [PA.veiculos.y0, PA.veiculos.y1, 'vao'], [PA.veiculos.y1, 268, 'parede'], [268, 492, 'portao'], [492, 1335, 'parede'], [1335, PA.expedicao.y0, 'portao'], [PA.expedicao.y0, PA.expedicao.y1, 'vao'], [PA.expedicao.y1, 1580, 'parede']]);
+  lateral(G.dir, X1, -Math.PI / 2, [[100, PA.recebimento.y0, 'parede'], [PA.recebimento.y0, PA.recebimento.y1, 'vao'], [PA.recebimento.y1, 308, 'parede'], [308, 498, 'portao'], [498, 1262, 'parede'], [1262, PA.corredor.y0, 'portao'], [PA.corredor.y0, PA.corredor.y1, 'vao'], [PA.corredor.y1, 1580, 'parede']]);
   // meio-fio da frente (o galpão fica aberto para quem olha)
   { const b = V3.obra('predio', M.fosco); b.cubo('#4e535d', (X0 + X1) / 2, 0.1, Z1 + 0.35, LARG + 2.6, 0.46, 0.7); b.cubo('#d3d7da', (X0 + X1) / 2, 0.35, Z1 + 0.35, LARG + 2.6, 0.06, 0.7); }
   // o piso do lado de fora de cada passagem
@@ -135,42 +123,9 @@ V3.modulo('predio', V3 => {
   const faixaNome = (a, b, y0, y1, nome) => aviso(a, b, y0, y1, '#0e1762', (g, w, h, u) => { g.fillStyle = '#f4d91f'; g.fillRect(0, h - 0.13 * u, w, 0.13 * u); V3.escrever(g, nome, w / 2, h * 0.46, h * 0.62, '#f3f1ec', {esp: 0.04}); });
   faixaNome(1429, 1563, 4.6, 6.4, 'FLOW'); faixaNome(2054, 2200, 7.45, 8.85, 'DOCA 5');
 
-  // ---------- parte alta: pilares, treliças, terças, telhado, luminárias e placas penduradas (só para vista de dentro) ----------
-  const aco = V3.obra('aco', M.tinta, {pai: alto.teto, sombra: false});
-  const NP = 7, vao = LARG / (NP - 1);
-  for (let i = 0; i < NP; i++) {
-    const x = X0 + i * vao + (i === 0 ? 0.6 : i === NP - 1 ? -0.6 : 0), y0 = 17.6, y1 = 20;
-    for (const z of [Z0 + 0.7, Z1 - 0.4]) if (z < 0 || i === 0 || i === NP - 1) { aco.cubo('#8d949f', x, TETO / 2, z, 0.16, TETO, 0.9); for (const dx of [-0.36, 0.36]) aco.cubo('#a3a9b3', x + dx, TETO / 2, z, 0.1, TETO, 0.9); }
-    aco.cubo('#8a919c', x, y0, ZM, 0.34, 0.3, FUNDO - 1); aco.cubo('#8a919c', x, y1, ZM, 0.34, 0.3, FUNDO - 1);
-    const n = 18; for (let k = 0; k < n; k++) { const za = Z0 + 0.6 + k * (FUNDO - 1.2) / n, zb = za + (FUNDO - 1.2) / n; aco.tubo('#7b828d', [x, k % 2 ? y0 : y1, za], [x, k % 2 ? y1 : y0, zb], 0.09, 6); }
-  }
-  for (let z = Z0 + 3; z < Z1; z += 6.4) aco.cubo('#9aa0ab', (X0 + X1) / 2, 20.35, z, LARG, 0.3, 0.16);
-  const telhado = new THREE.Mesh(new THREE.BoxGeometry(LARG + 1.4, 0.14, FUNDO + 1.4), V3.mat('#8f959f', {roughness: 0.7, envMapIntensity: 0.3})); telhado.position.set((X0 + X1) / 2, 20.7, ZM); alto.teto.add(telhado);
-  const claraboia = new THREE.MeshBasicMaterial({color: '#dfeaf8', toneMapped: false}); for (let i = 0; i < NP - 1; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, FUNDO - 8), claraboia); o.position.set(X0 + (i + 0.5) * vao, 20.58, ZM); alto.teto.add(o); }
-  const corpoLed = V3.obra('luminarias', M.metal, {pai: alto.teto, sombra: false});
-  const pontos = []; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) pontos.push([X0 + (i + 0.5) * LARG / 6, Z0 + (j + 0.5) * FUNDO / 6]);
-  for (const [x, z] of pontos) { corpoLed.cubo('#4c525d', x, 16.5, z, 4.4, 0.22, 0.95); for (const dx of [-1.7, 1.7]) corpoLed.cil('#5a606b', x + dx, 17.6, z, 0.025, 2.2, {seg: 6}); }
-  // placas penduradas: RUA N em cada rua, LADO B e LADO A
-  const penduradas = V3.obra('penduradas', M.tinta, {pai: alto.teto, sombra: false}), placasAltas = [];
-  const pend = (x, y, z, w, h, desenho, ry = 0) => {
-    penduradas.em(x, y, z, ry, () => { penduradas.cubo('#0c1250', 0, 0, 0, w, h, 0.16); for (const dx of [-w * 0.4, w * 0.4]) penduradas.cil('#5a606b', dx, h / 2 + (17.4 - y - h / 2) / 2, 0, 0.022, 17.4 - y - h / 2, {seg: 6}); });
-    placasAltas.push([w, h, desenho, x, y, z, ry]);
-  };
-  for (const r of RUAS) pend(px(r.lado === 'B' ? 911.5 : 2077), 8.6, r.zc, 5.4, 1.7, (g, w, h, u) => { g.fillStyle = '#141d73'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4d91f'; g.fillRect(0, h * 0.89, w, h * 0.11); V3.escrever(g, 'RUA ' + r.n, w * 0.38, h * 0.45, h * 0.6, '#f5f2ec', {cabe: w * 0.62}); V3.escrever(g, 'LADO ' + r.lado, w * 0.86, h * 0.45, h * 0.17, '#c6caf0', {peso: 800, esp: 0.06, cabe: w * 0.22}); });
-  // as placas altas têm textura própria (somem junto com o telhado)
-  { const u = V3.fraco ? 40 : 64, cw = Math.ceil(5.4 * u), ch = Math.ceil(1.7 * u), cols = 4, lin = Math.ceil(placasAltas.length / cols);
-    const tex = V3.tela(cw * cols, ch * lin, g => placasAltas.forEach(([w, h, f], i) => { g.save(); g.translate(i % cols * cw, Math.floor(i / cols) * ch); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); f(g, cw, ch, u); g.restore(); }));
-    const pos = [], uv = [], ind = []; placasAltas.forEach(([w, h, f, x, y, z], i) => { for (const lado of [1, -1]) { const b = pos.length / 3, c0 = i % cols / cols, c1 = c0 + 1 / cols, l1 = 1 - Math.floor(i / cols) / lin, l0 = l1 - 1 / lin; for (const [a, c] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { pos.push(x + a * lado * w / 2, y + c * h / 2, z + lado * 0.09); uv.push(a > 0 ? c1 : c0, c > 0 ? l1 : l0); } ind.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } });
-    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(ind); gg.computeVertexNormals();
-    alto.teto.add(new THREE.Mesh(gg, V3.mat('#ffffff', {map: tex, roughness: 0.5, envMapIntensity: 0.5}))); }
-
-  // ---------- o que aparece conforme a câmera: de cima, a maquete cortada; de dentro, o galpão inteiro ----------
-  let dentro = null;
-  const olhar = () => {
-    const c = V3.cam.position, m = V3.cam.matrixWorld.elements, d = c.y < TETO - 5 && m[9] < 0.36 && c.x > X0 && c.x < X1 && c.z < Z1 + 1 && c.z > Z0;
-    if (d !== dentro) { dentro = d; for (const k of ['fundo', 'esq', 'dir', 'teto']) alto[k].visible = d; V3.dentro = d; V3.sombra(); }
-    const e = c.x > X0 - 0.5 || c.y > 62, r = c.x < X1 + 0.5 || c.y > 62, f = c.z > Z0 - 0.5 || c.y > 62; if (e !== G.esq.visible || r !== G.dir.visible || f !== G.fundo.visible) { G.esq.visible = e; G.dir.visible = r; G.fundo.visible = f; V3.sombra(); }      // a parede some junto com a sombra dela
-  };
-  const im = new THREE.InstancedMesh(V3.geo.cub, new THREE.MeshBasicMaterial({color: '#fffaf0', toneMapped: false}), pontos.length); pontos.forEach(([x, z], i) => im.setMatrixAt(i, mtx(x, 16.36, z, 0, 4.1, 0.08, 0.74))); im.frustumCulled = false; alto.teto.add(im);
-  V3.animar(olhar);
+  // ---------- a parede que ficaria na frente da câmera some, junto com a sombra dela ----------
+  V3.animar(() => {
+    const c = V3.cam.position, e = c.x > X0 - 0.5 || c.y > 62, r = c.x < X1 + 0.5 || c.y > 62, f = c.z > Z0 - 0.5 || c.y > 62;
+    if (e !== G.esq.visible || r !== G.dir.visible || f !== G.fundo.visible) { G.esq.visible = e; G.dir.visible = r; G.fundo.visible = f; V3.sombra(); }
+  });
 }, 20);

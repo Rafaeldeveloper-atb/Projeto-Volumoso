@@ -1,4 +1,4 @@
-// A abertura do mapa 4D: um voo só, de cinco segundos, do Flow até a visão geral. Sem tranco, sem atravessar nada, sem o telhado aparecer, com o dia se
+// A abertura do mapa 4D: um voo só, de cinco segundos, do Flow até a visão geral. Sem tranco, sem atravessar nada, com o dia se
 // atualizando no meio, e sempre fácil de pular. No painel, as barras esperam e entram de cima para baixo quando a câmera está chegando.
 //   node telas/abertura.test.js [voo painel pular semvoo queda]
 'use strict';
@@ -16,10 +16,11 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
       for (const [nome, tam] of [['computador', {width: 1366, height: 768}], ['celular', {width: 412, height: 860}]]) {
         const pg = await G.pagina({passo: true, tam, busca: {painel: 1, rapido: 1, semao: 1}});
         const r = await pg.evaluate(async () => {
-          const l = [], anota = () => { const c = V3.cam.position, e = V3.cam.matrixWorld.elements; let perto = 1e9; for (const g of V3.gaiolas.lista) if (g) perto = Math.min(perto, Math.hypot(Math.max(0, Math.abs(c.x - g.x) - 1.06), Math.max(0, c.y - 3.4), Math.max(0, Math.abs(c.z - g.z) - 0.86))); l.push({t: V3.agora(), p: c.toArray(), y: c.y, incl: Math.asin(e[9]) * 180 / Math.PI, alvo: V3.ctl.target.toArray(), fov: V3.cam.fov, dentro: V3.dentro, perto, em: V3.cenas.tocando('abertura'), placas: document.querySelector('.rotulos').classList.contains('inicio')}); };
+          const l = [], anota = () => { const c = V3.cam.position, e = V3.cam.matrixWorld.elements; let perto = 1e9; for (const g of V3.gaiolas.lista) if (g) perto = Math.min(perto, Math.hypot(Math.max(0, Math.abs(c.x - g.x) - 1.06), Math.max(0, c.y - 3.4), Math.max(0, Math.abs(c.z - g.z) - 0.86))); l.push({t: V3.agora(), p: c.toArray(), y: c.y, incl: Math.asin(e[9]) * 180 / Math.PI, alvo: V3.ctl.target.toArray(), fov: V3.cam.fov, perto, em: V3.cenas.tocando('abertura'), placas: document.querySelector('.rotulos').classList.contains('inicio')}); };
           V3.animar(anota, true); V3.rotulos.mostrar({contas: {A: 2, B: 3, xA: 0, xB: 1}}); let acabou = null; const fim = V3.vistas.abertura().then(v => { acabou = v; }); await V3.adiantar(6, 1 / 30); await fim;
           const G = V3.vistas.lugar({tipo: 'geral'}), c = V3.vistas.guardar(), voo = l.filter(q => q.em); const d = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), passo = voo.slice(1).map((q, i) => d(q.p, voo[i].p)), tranco = passo.slice(1).map((v, i) => d(voo[i + 2].p.map((v, k) => v - voo[i + 1].p[k]), voo[i + 1].p.map((v, k) => v - voo[i].p[k])) / Math.max(1, voo[i + 2].y / 12));
-          return {dura: (voo[voo.length - 1].t - voo[0].t) / 1000, acabou, vista: c.vista.tipo, erra: Math.max(d(c.p, G.p), d(c.a, G.a)), partida: voo[0].alvo, baixo: Math.min(...voo.map(q => q.y)), incl: Math.min(...voo.map(q => q.incl)), teto: voo.some(q => q.dentro), perto: Math.min(...voo.map(q => q.perto)), tranco: Math.max(...tranco), parou: Math.min(...passo.slice(30, -30)) * 30, passos: V3.cenas.diario.filter(p => p.cena === 'abertura').length, placas: (voo[voo.length - 1].t - (voo.find(q => q.placas) || voo[0]).t) / 1000, erros: V3.erros};
+          const raio = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, 1, 0)), teto = [-38, -12, 12, 38].flatMap(x => [-30, 0, 30].flatMap(z => { raio.camera = V3.cam; raio.ray.origin.set(x, 12, z); return raio.intersectObjects(V3.cena.children, true); })).filter(h => h.object.name !== 'ceu').length;      // o que há por cima das paredes, à vista ou escondido, fora o céu
+          return {dura: (voo[voo.length - 1].t - voo[0].t) / 1000, acabou, vista: c.vista.tipo, erra: Math.max(d(c.p, G.p), d(c.a, G.a)), partida: voo[0].alvo, baixo: Math.min(...voo.map(q => q.y)), incl: Math.min(...voo.map(q => q.incl)), teto, perto: Math.min(...voo.map(q => q.perto)), tranco: Math.max(...tranco), parou: Math.min(...passo.slice(30, -30)) * 30, passos: V3.cenas.diario.filter(p => p.cena === 'abertura').length, placas: (voo[voo.length - 1].t - (voo.find(q => q.placas) || voo[0]).t) / 1000, erros: V3.erros};
         });
         chk(`${nome}: o voo dura cinco segundos e vai até o fim`, r.dura > 4.5 && r.dura <= 5.2 && r.acabou === true, r);
         chk(`${nome}: as placas dos lados entram com a câmera chegando, nem antes nem depois`, r.placas > 0.8 && r.placas < 1.4, r);
@@ -27,7 +28,7 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
         chk(`${nome}: termina exatamente na visão geral`, r.vista === 'geral' && r.erra < 0.01, r);
         chk(`${nome}: sem tranco e sem parar no meio`, r.tranco < 0.04 && r.parou > 3, r);
         chk(`${nome}: passa por cima das pessoas e das gaiolas, sem encostar`, r.baixo > 5 && r.perto > 1.4, r);
-        chk(`${nome}: o telhado nunca aparece no caminho`, !r.teto && r.incl > 21.6, r);
+        chk(`${nome}: a câmera nunca desce demais, e por cima das paredes não existe telhado`, r.teto === 0 && r.incl > 21.6, r);
         chk(`${nome}: nenhum erro`, !r.erros.length, r.erros); await pg.close();
       }
       const calma = await G.pagina({passo: true, calmo: true, tam: {width: 960, height: 540}, busca: {painel: 1, rapido: 1, semao: 1, abertura: 1}});
