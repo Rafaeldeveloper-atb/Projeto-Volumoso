@@ -132,14 +132,18 @@ V3.modulo('vistas', V3 => {
   /** A câmera de uma cena. */
   V3.filmar = (p, a, seg, fov) => { chegar(false); atual = {tipo: 'cena'}; mexeu = false; const l = lugar({p, a}); voar(l.p, l.a, seg * 1000, fov); return true; };
 
-  // roda do mouse no painel: aproxima do ponto que está debaixo da seta, e não do meio da tela
+  // roda do mouse e dois cliques no painel: aproximam do ponto que está debaixo da seta, e não do meio da tela
   const chao = new THREE.Plane(ALTO, 0), raio = new THREE.Raycaster(), ptr = new THREE.Vector2(), LIM = [7, 260];
   if (V3.cfg.painel) {
     ctl.mouseButtons = {LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE}; ctl.touches = {ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE}; ctl.enableZoom = matchMedia('(pointer: coarse)').matches;
+    /** O ponto do chão debaixo da seta passa a ser o que não sai do lugar. */
+    const segurar = e => { V3.mexeram(); ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); raio.setFromCamera(ptr, cam); const p = raio.ray.intersectPlane(chao, new THREE.Vector3()); ancora = p && Math.abs(p.x) < 60 && Math.abs(p.z) < 55 ? p : null; };
     V3.ren.domElement.addEventListener('wheel', e => {
       e.preventDefault(); const t = e.timeStamp; if (firme || V3.descansando() || t - rodou < 200) { rodou = t; return; }      // a roda que pulou a abertura ou acordou o standby manda dezenas de avisos seguidos: nenhum deles mexe no mapa
-      V3.mexeram(); ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); raio.setFromCamera(ptr, cam); const p = raio.ray.intersectPlane(chao, new THREE.Vector3()); ancora = p && Math.abs(p.x) < 60 && Math.abs(p.z) < 55 ? p : null; zoom -= M3.clamp(e.deltaY * (e.deltaMode ? 16 : 1), -160, 160) * 0.0016;
+      segurar(e); zoom -= M3.clamp(e.deltaY * (e.deltaMode ? 16 : 1), -160, 160) * 0.0016;
     }, {passive: false});
+    // Só com a câmera parada: se o primeiro clique abriu um lado ou uma rua, ela já está indo para lá, e o segundo não atrapalha
+    V3.ren.domElement.addEventListener('dblclick', e => { if (voo || firme || V3.noPasseio()) return; segurar(e); zoom += Math.log(1.8); });
   }
   function aproxima(dt) {
     if (!zoom || voo) return; const anda = calmo || Math.abs(zoom) < 0.002 ? zoom : zoom * (1 - Math.exp(-dt * 9)), d = cam.position.distanceTo(ctl.target) * meia(cam.fov) / meia(38), f = Math.exp(-anda), quer = d * f; zoom -= anda;

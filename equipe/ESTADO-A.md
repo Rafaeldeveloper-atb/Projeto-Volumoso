@@ -89,7 +89,7 @@ A conversa entre o painel e o galpão não mudou (`VERSAO` continua 2). Tudo iss
 | Lista da direita, busca, Ver tudo, Expedição, Voltar e o endereço da página | leva o mapa | leva a câmera | `painel4d`, `caminho` |
 | Mouse em cima do lado, da rua ou do quadradinho da ficha | acende | acende | `rotulos` |
 | Arrastar, roda do mouse, pinça e os botões + e − | sim | sim, e ainda gira com o botão direito | `vistas`, `galpao` |
-| Dois cliques aproximam | sim | **falta:** veja "Preciso do B" | |
+| Dois cliques aproximam | sim | sim, no ponto clicado | `vistas` |
 | Stage | a gaiola cai no lugar | entra com luz e a rota por 6 segundos; na rua aberta, quem bipou aparece | `dia`, `diretor` |
 | Saída | a gaiola some | na rua aberta, alguém a leva até a expedição | `diretor`, `galpao` |
 | Chegada, Desfazer, novo dia | sim | sim | `dia`, `painel4d`, `turno` |

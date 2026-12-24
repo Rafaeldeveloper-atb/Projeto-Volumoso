@@ -131,10 +131,11 @@ function tela(V3) {
   /** O passeio está na tela, pelo botão ou pelo modo standby? Enquanto ele dura, a tela é só do galpão. */
   V3.noPasseio = () => !!passeio || V3.descansando();
   // Pediram outra vista com o passeio andando: ele para. No modo standby ele continua, e é para a vista nova que a câmera volta quando a pessoa mexer.
-  // No painel, o passeio guarda de onde a câmera saiu: V3.vistas.sair() acaba com ele e a devolve ao ponto exato.
+  // No painel, o passeio guarda de onde a câmera saiu: V3.vistas.sair() acaba com ele e a devolve ao ponto exato. Pedido no meio da abertura, não há
+  // ponto nenhum para guardar (ela estava voando), e a volta é para a visão geral.
   let deOnde = null;
   { const ir = V3.vistas.ir;
-    V3.vistas.ir = (v, o) => { if (v.tipo === 'passeio') deOnde = deOnde || (V3.cfg.painel ? V3.vistas.guardar() : null); else { deOnde = null; if (tomou) V3.ponte.filme(tomou = false); if (V3.descansando()) { descanso.nova = v; return Promise.resolve(false); } if (passeio) parar(); } return ir(v, o); };
+    V3.vistas.ir = (v, o) => { if (v.tipo === 'passeio') deOnde = deOnde || (V3.cfg.painel && V3.vistas.atual().tipo !== 'cena' ? V3.vistas.guardar() : null); else { deOnde = null; if (tomou) V3.ponte.filme(tomou = false); if (V3.descansando()) { descanso.nova = v; return Promise.resolve(false); } if (passeio) parar(); } return ir(v, o); };
     V3.vistas.sair = ms => { if (!passeio) return Promise.resolve(false); const g = deOnde; deOnde = null; largar(); parar(); V3.ponte.filme(tomou = false); return g ? V3.vistas.voltar(g, ms || 900) : ir({tipo: 'geral'}, {ms, preso: true}); }; }
   function passoPasseio(agora) {
     if (!passeio || V3.voando()) return; const s = Math.max(0, (agora - passeio.t) / 1000), t = s + 0.3 * (Math.exp(-s / 0.3) - 1), [p, a] = naRota(t); V3.fluidez.passeio(t, DURA / 1000, PARTES); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);      // sai parada e pega velocidade em menos de um segundo

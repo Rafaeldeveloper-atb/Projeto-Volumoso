@@ -540,7 +540,7 @@ window.V3 = (() => {
     // O da tela é o instante em que o quadro vai aparecer, que o navegador diz, e não a hora em que a conta começou, que varia alguns milissegundos: com ela,
     // cada quadro andava um pouco a mais ou a menos, e um voo parecia engasgar. E quando um quadro se perde, o seguinte não dá o salto inteiro: o
     // atraso se desfaz aos poucos, sem ninguém notar (ver liso).
-    let passou = 0, adiante = 0, hora = performance.now(), atraso = 0, comum = 16.7, antes = 0; V3.agora = () => (V3.cfg.passo ? adiante : hora);
+    let passou = 0, adiante = 0, hora = performance.now(), atraso = 0, comum = 16.7, antes = 0; V3.agora = () => (V3.cfg.passo ? 0 : hora) + adiante;
     /** Quantos milissegundos as animações andam neste quadro. ms: quanto passou de verdade desde o anterior. */
     const liso = ms => {
       if (!(ms > 0)) return 0; if (ms > 250 || atraso > 180) { ms += atraso; atraso = 0; comum = Math.min(comum, 50); return ms; }      // a página dormiu: vai direto para a hora certa

@@ -1,6 +1,6 @@
 // As vistas do mapa 4D no painel: o botão da coluna do zoom, a visão geral, a planta de cima e o passeio. No passeio as barras do painel somem, e
 // na saída a câmera volta ao ponto exato de onde a pessoa estava. Com a planta de sempre o botão nem aparece.
-//   node telas/vistas.test.js [lista passeio standby celular]
+//   node telas/vistas.test.js [lista duplo passeio standby celular]
 'use strict';
 const {montar, criarVigia, esperar, qrDe} = require('./comum');
 const {cheio} = require('./dia-exemplo');
@@ -55,6 +55,24 @@ const EM_3D = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--igno
   const velho = await d.abrir('endereço antigo', 'computador', 'about:blank', {viewport: {width: 640, height: 360}}); aceitar.set(velho, DO_SOFTWARE); await velho.goto(`${d.s.SITE}galpao/?vista=dentro&rapido&semao&passo`); await esperar(velho, () => document.querySelector('#carga.fora, #carga.erro'), null, 60000);
   const v = await velho.evaluate(async () => { await V3.adiantar(0.5, 0.1); const g = V3.vistas.lugar({tipo: 'geral'}), c = V3.vistas.guardar(); return {vista: c.vista.tipo, longe: Math.max(...[...c.p, ...c.a].map((v, i) => Math.abs(v - [...g.p, ...g.a][i]))), botao: document.querySelector('.vistas [aria-pressed="true"]').dataset.v, botoes: [...document.querySelectorAll('.vistas button')].map(b => b.dataset.v).join(), solta: V3.ctl.enabled, erros: V3.erros}; });
   chk('o endereço antigo galpao/?vista=dentro abre a visão geral', v.vista === 'geral' && v.longe < 0.01 && v.botao === 'geral' && v.botoes === 'geral,planta,B,A,esteira,flow,big,passeio' && v.solta && !v.erros.length, v); await velho.close();
+  }
+
+  // ---------- dois cliques aproximam, como na planta ----------
+  if (faz('duplo')) {
+  const doInicio = async () => { await pg.evaluate(() => go({v: 'home'})); await adiante(3); await escolher('geral'); await adiante(3); return cam(); }, perto = g => Math.hypot(g.n[0] - g.n[3], g.n[1] - g.n[4], g.n[2] - g.n[5]);
+  /** Um ponto do chão sem nada em cima, perto do meio da tela, e onde ele aparece. */
+  const livre = () => la(() => { const r = new THREE.Raycaster(), p = new THREE.Vector2(), chao = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v = new THREE.Vector3(); r.camera = V3.cam; for (let y = 0.35; y < 0.85; y += 0.02) for (let x = 0.2; x < 0.8; x += 0.02) { p.set(x * 2 - 1, 1 - y * 2); r.setFromCamera(p, V3.cam); if (V3.picaveis.some(q => r.intersectObjects(q.objetos, false).length)) continue; if (r.ray.intersectPlane(chao, v) && Math.abs(v.x) < 48 && Math.abs(v.z) < 38) return {tela: [x * innerWidth, y * innerHeight], chao: [v.x, v.z]}; } return null; });
+  const naTela = ([x, z]) => la(([x, z]) => { V3.cam.updateMatrixWorld(); const v = new THREE.Vector3(x, 0, z).project(V3.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, z]);
+  let antes = await doInicio(); const p = await livre(); await pg.mouse.dblclick(...p.tela); c = await parou(); const fica = await naTela(p.chao);
+  chk('dois cliques no chão: o mapa se aproxima 1,8 vez, sem abrir nada', Math.abs(perto(antes) / perto(c) - 1.8) < 0.03 && await onde() === 'home', [perto(antes), perto(c), await onde()]); chk('dois cliques: o ponto clicado não sai de debaixo da seta', Math.hypot(fica[0] - p.tela[0], fica[1] - p.tela[1]) < 3, [p.tela, fica]);
+  await doInicio(); const b3 = await la(() => { const r = V3.RUAS.find(r => r.lado === 'B' && r.n === 3), g = r.gaiolas.find(Boolean) || {x: 0, z: r.zc}; V3.cam.updateMatrixWorld(); const v = new THREE.Vector3(g.x, 1, g.z).project(V3.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+  await pg.mouse.dblclick(...b3); await esperar(pg, () => st.v !== 'home', null, 5000); await esperar(pg, () => ['lado', 'rua', 'pontos'].includes(document.querySelector('iframe').contentWindow.V3.vistas.atual().tipo), null, 5000); c = await parou(); const certo = await la(() => { const v = V3.vistas.atual(), l = V3.vistas.lugar(v); return {tipo: v.tipo, n: [...l.p, ...l.a, V3.cam.fov], mao: V3.naMao()}; });
+  chk('dois cliques numa rua: ela abre, e o segundo clique não tira a câmera do lugar certo', ['lado', 'rua', 'pontos'].includes(certo.tipo) && longe(c, certo) < 0.01 && !certo.mao, [certo, c, await onde()]);
+  antes = await doInicio(); await escolher('passeio'); await limpa('Passeio'); await adiante(3); await pg.mouse.dblclick(480, 300); chk('dois cliques no passeio: ele para, e a câmera volta ao ponto exato', await voltou() && longe(await cam(), antes) < 0.01, [longe(await cam(), antes), await barras()]);
+
+  // ---------- o Passeio pedido no último segundo da abertura ----------
+  const voava = await la(async () => { window.PINTA = V3.ren.render; V3.ren.render = () => {}; V3.vistas.abertura(); await V3.adiantar(0.5, 0.1); for (let i = 0; i < 60 && !document.querySelector('.rotulos').classList.contains('inicio'); i++) await V3.adiantar(0.1, 0.1); return V3.cenas.tocando('abertura') && V3.vistas.atual().tipo === 'cena'; }); await escolher('passeio'); await limpa('Passeio'); await adiante(3); await pg.mouse.move(500, 300); await pg.click('#sair4d button'); const veio = await voltou(); c = await parou(); await la(() => { V3.ren.render = PINTA; });      // sem desenhar enquanto voa: o relógio de verdade também anda, e o 3D por software é lento
+  const geral = await la(() => { const g = V3.vistas.lugar({tipo: 'geral'}); return {n: [...g.p, ...g.a, V3.cam.fov], placas: document.querySelector('.rotulos').classList.contains('inicio')}; }); chk('o Passeio pedido no fim da abertura: na saída, a visão geral certa e com as placas, e não o meio do voo', voava && veio && c.vista === 'geral' && longe(c, geral) < 0.01 && geral.placas, [voava, veio, c, geral]);
   }
 
   // ---------- o passeio ----------
