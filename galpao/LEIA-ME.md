@@ -181,6 +181,11 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 **Pronto.** Uma volta só e rápida, de 25 segundos, por dentro de cada setor: pico de velocidade, freada, pico de velocidade, freada. O dono trocou por ela o vídeo comprido, em 23/12/2026. No modo standby, ela se repete.
 
+- **Nada estreia no meio da volta.** Atrás da tela de carregamento, `V3.fluidez.subir()` manda para a placa de vídeo tudo o que existe no galpão. Uma peça que só aparece no meio de uma cena, como a prancheta, se declara com `V3.prever(() => [malhas])`.
+- **A nitidez se ajusta antes.** Na primeira volta, cada meio segundo aprende quanto a placa aguenta. Nas outras, a imagem já chega ajustada ao pedaço pesado e volta a ser inteira logo depois. Fica lembrado no aparelho (`V3.fluidez.passeio`, em `js/fluidez.js`).
+- **Só se desenha o que a câmera vê.** Quem põe muita peça que anda escolhe, em `V3.aoDesenhar`, as que vão para a placa: `V3.naVista(x, y, z, raio, true)`.
+- **Sair no meio:** mexeu o mouse, para no mesmo quadro e volta ao ponto exato. Depois de mexer em qualquer uma destas quatro coisas, rode `node telas/galpao.test.js sair`.
+
 ## 10. A abertura · `cenas/abertura.js`
 
 **Pronta.** Um voo só, sem corte, de menos de 8 segundos: sai de baixo, do fundo do galpão, onde o Flow etiqueta; recua por cima da esteira, entre as gaiolas; sobe por cima da planta e abre a visão geral.

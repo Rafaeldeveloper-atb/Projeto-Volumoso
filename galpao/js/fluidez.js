@@ -177,7 +177,7 @@ const semAtraso = n => { if (!travou[n]) { aguenta[n] = Math.min(1, aguenta[n] +
 /** A câmera está no passeio, no segundo t de uma volta de dura segundos. Sem t: saiu dele. */
 F.passeio = (t, dura) => {
   const n = t === undefined ? -1 : Math.floor(t % dura / PEDACO), l = Math.ceil(dura / PEDACO);
-  if (n >= 0 && (deNivel !== F.nivel || aguenta.length !== l)) { const v = fixo < 0 && ler(() => JSON.parse(localStorage.getItem(DA_VOLTA))); deNivel = F.nivel; pesos = Array(l).fill(0); travou = []; aguenta = v && v.onde === daqui() && v.aguenta.length === l ? v.aguenta : Array(l).fill(escala.mexendo); }
+  if (n >= 0 && (deNivel !== F.nivel || aguenta.length !== l)) { const v = fixo < 0 && ler(() => JSON.parse(localStorage.getItem(DA_VOLTA))); deNivel = F.nivel; pesos = Array(l).fill(0); travou = []; aguenta = v && v.onde === daqui() && Array.isArray(v.aguenta) && v.aguenta.length === l && v.aguenta.every(x => x >= PISO[F.nivel] && x <= 1) ? v.aguenta : Array(l).fill(escala.mexendo); }
   if (n === pedaco) return; if (pedaco >= 0 && !relogio && vistos > 5 && !atrasou) semAtraso(pedaco); vistos = lentos = 0; atrasou = false;
   if (pedaco < 0) previsto = F.nitidez; if (n < pedaco) { presos = 0; if (n >= 0 && fixo < 0) ler(() => localStorage.setItem(DA_VOLTA, JSON.stringify({onde: daqui(), aguenta: aguenta.map(v => Math.round(v * 100) / 100)}))); } pedaco = n;
 };
