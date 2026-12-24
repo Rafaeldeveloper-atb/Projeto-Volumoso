@@ -109,7 +109,7 @@ F.sombra = (ren, silhuetas) => {
         for (const r of V3.regioes) r.o.geometry.setDrawRange(0, Infinity);      // a sombra guardada tem tudo, até o que de longe não se desenha
         cam.layers.mask = 1; desenha(); guarda = guarda || new THREE.WebGLRenderTarget(T, T, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false}); copiar(s.map, guarda, tudo); refazer = false; inteiro = true; F.refez.fixa++; comparar(ren); const e = volta.copy(s.matrix).invert().elements; daSombra.sombraAltura.value.set(e[1], e[5], e[9], e[13]);      // a altura no galpão de um ponto do mapa de sombras
       } else {
-        if (performance.now() - limpou > 280) { limpou = performance.now(); fatia = (fatia + 1) % GRADE; usados.fill(1, fatia * GRADE, (fatia + 1) * GRADE); }      // a cada pouco, uma fatia inteira de novo: nenhum risco de sombra esquecida, e nenhum quadro com o mapa todo para refazer
+        if (performance.now() - limpou > 280) { limpou = performance.now(); fatia = (fatia + 1) % GRADE; usados.fill(1, fatia * GRADE, (fatia + 1) * GRADE); }      // a cada pouco, uma fatia inteira de novo: nenhum risco de sombra esquecida, e nenhum quadro com o mapa inteiro para refazer
         const l = deUsados(usados); if (l.length) copiar(guarda, s.map, l);
       }
       mudaram.set(usados); usados.fill(0); for (const f of vivos) f((x, y, z, r) => marcar(s, x, y, z, r)); for (let i = 0; i < usados.length; i++) mudaram[i] |= usados[i];
@@ -219,7 +219,7 @@ const prevista = dt => {
   let quer = 1; for (let k = pedaco; k <= ate; k++) quer = Math.min(quer, aguenta[k % aguenta.length]); return previsto += Math.max(-2.5 * dt, Math.min(sobe * dt, quer - previsto));
 };
 
-/** O ensaio da abertura, atrás da tela de carregamento: a câmera passa por todo o voo e a placa mede quanto cada ponto dele pesa. No fim, a nitidez e o nível já ficam no
+/** O ensaio da abertura, atrás da tela de carregamento: a câmera passa pelo voo inteiro e a placa mede quanto cada ponto dele pesa. No fim, a nitidez e o nível já ficam no
  *  que ela aguenta no pedaço mais pesado, e não mudam mais até a câmera chegar. true: começa a medir; false: acabou. */
 let afinando = null;
 F.afinar = on => {
