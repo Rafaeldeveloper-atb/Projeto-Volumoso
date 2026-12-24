@@ -5,7 +5,7 @@
 'use strict';
 const MAPA_PADRAO = '2d';
 const MAPA4D = window.MAPA4D = (() => {
-  const GALPAO = 'galpao/index.html?v=8d72323f&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
+  const GALPAO = 'galpao/index.html?v=7fb68c3b&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
   const PASSO = 500, PARADO = 4;                                       // olha se o galpão está vivo a cada PASSO ms; PARADO olhadas sem um quadro novo: travou
   const SEM_ANDAR = 15000, NO_MAXIMO = 45000;                          // a paciência com a carga: sem nenhum avanço, e no máximo
   const ERROS = 3, JANELA = 5000;                                      // três erros em 5 s: alguma coisa quebrou de vez
@@ -82,7 +82,7 @@ const MAPA4D = window.MAPA4D = (() => {
   function mostrar() {
     if (!vivo()) return; const R = (st.v === 'route' || st.v === 'som') && routes().get(st.code), lados = ['B', 'A'], contas = {}, sobras = [];
     for (const l of lados) { contas[l] = sideStats(l).arm; contas['x' + l] = xptInfo(l).all.length; for (let r = 1; r <= 7; r++) { const n = alemDoDesenho(l, r); if (n) sobras.push({lado: l, rua: r, n}); } }
-    const o = {lado: R ? R.side : st.side || '', rua: R ? R.rua : st.v === 'xpt' ? 0 : st.v === 'rua' ? st.r : null, rota: R ? st.code : '', ids: R && R.N ? R.arm.map(c => c.id) : null, nomes: verRotas && st.v !== 'falta', falta: st.v === 'falta', contas, sobras, paradas: [...foraDeUso].sort().map(k => ({lado: k[0], rua: +k[1]}))}, k = JSON.stringify(o);
+    const o = {lado: R ? R.side : st.side || '', rua: R ? R.rua : st.v === 'xpt' ? 0 : st.v === 'rua' ? st.r : null, rota: R ? st.code : '', ids: R && R.N ? R.arm.map(c => c.id) : null, escolhida: R && R.N > 1 ? selId : 0, nomes: verRotas && st.v !== 'falta', falta: st.v === 'falta', contas, sobras, paradas: [...foraDeUso].sort().map(k => ({lado: k[0], rua: +k[1]}))}, k = JSON.stringify(o);
     if (k !== mostrado) { mostrado = k; pedir(V => V.ponte.mostrar(o)); }
   }
   /** A rua ({lado, rua}, 0 = XPT) ou a gaiola ({id}) apontada na lista do painel acende no mapa. */

@@ -131,6 +131,7 @@ function renderPanel() {
   const R = RMp.get(st.code), list = R.N ? viewList(R) : [];
   if (!R.N) { setPanel(`<div class="stg"><div class="rc">${esc(R.code)}</div><div class="where"><span>${R.rua ? 'Rua ' + R.rua : 'XPT'}</span><span>${SIDE[R.side]}</span></div><p class="ok1">${CHECK}${R.cam.length ? `${R.cam.length} a caminho${daVaga(R) || ' da vaga'} · ${R.exp} ${R.exp === 1 ? 'chegou' : 'chegaram'}` : gaiolasProntas(R.code, R.exp, R.vagas)}</p></div>`); return; }
   if (!list.some(c => c.id === selId)) selId = list[0].id;               // a gaiola escolhida é sempre uma da tela (rua ou sombra)
+  MAPA4D.mostrar();                                                    // no 4D ela acende em branco, no meio das outras da rota
   const sel = R.arm.find(c => c.id === selId);
   const tag = c => c.rua === 0 ? 'XPT' : c.area === 's' ? 'sombra' : c.area === 'i' ? 'ilhota' : 'fileira';
   const chain = R.arm.map((c, i) => `${i ? '<i class="lk"></i>' : ''}<button type="button" class="ck${c.area === 's' ? ' s' : c.area === 'i' ? ' i' : ''}${FORA.has(c.id) ? ' fo' : ''}${c.id === selId ? ' on' : ''}" data-id="${c.id}" style="--d:${130 + i * 55}ms" aria-label="Gaiola ${i + 1}, ${tag(c)}"><span class="cg">${CAGE}${R.N > 1 ? `<b>${i + 1}</b>` : ''}</span><span>${tag(c)}</span></button>`).join('');

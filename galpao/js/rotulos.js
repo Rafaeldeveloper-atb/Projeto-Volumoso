@@ -1,5 +1,5 @@
 // Galpão 4D do volumoso · RÓTULOS: o que se lê por cima do galpão no modo painel (galpao/?painel). Quem diz o que mostrar é o painel, por
-// V3.ponte.mostrar({lado, rua, rota, ids, nomes, falta, contas, sobras}). Sem nomes, o mapa fica limpo: só as placas dos lados e do XPT e, por uns
+// V3.ponte.mostrar({lado, rua, rota, ids, escolhida, nomes, falta, contas, sobras}). Sem nomes, o mapa fica limpo: só as placas dos lados e do XPT e, por uns
 // segundos, a rota da gaiola que acabou de ser stageada. Com nomes ("Ver rotas no mapa"):
 //   Início               uma faixa por rua, com o número e as letras que estão nela; as placas dos lados sobem para o alto da lista
 //   Lado, rua ou XPT     a rota de cada gaiola dali, numa faixa por fileira
@@ -8,7 +8,7 @@
 // nem assim cabe, a rua vira um rótulo só ("VF ×18"). O texto é desenhado numa folha por cima da imagem, e não dentro dela: continua nítido
 // mesmo quando o galpão baixa a nitidez para não travar.
 'use strict';
-V3.rotulos = {mostrar() {}, sobre() {}, acender() {}, aberta: () => false, caixas: () => []};
+V3.rotulos = {mostrar() {}, sobre() {}, acender() {}, aberta: () => false, caixas: () => [], luzes: () => []};
 
 if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   const {RUAS, ruaXpt, cam, cena, px, pz, calmo} = V3, GA = V3.gaiolas, {w: GW, d: GD, h: GH} = V3.GAIOLA, prender = THREE.MathUtils.clamp;
@@ -17,7 +17,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   const xPlaca = {B: px(911.5), A: px(2077)};
 
   // ===================== o que o painel pediu =====================
-  const NADA = {lado: '', rua: null, rota: '', ids: null, nomes: false, falta: false, contas: null, sobras: [], paradas: []}; let P = NADA, naMira = null, aceso = null, pedidoNovo = true;      // naMira: debaixo da seta do mouse; aceso: o que o painel destacou
+  const NADA = {lado: '', rua: null, rota: '', ids: null, escolhida: 0, nomes: false, falta: false, contas: null, sobras: [], paradas: []}; let P = NADA, naMira = null, aceso = null, pedidoNovo = true;      // naMira: debaixo da seta do mouse; aceso: o que o painel destacou
   const daRua = (r, lado, n) => r.lado === lado && r.n === n;
   /** A gaiola faz parte do que está em foco? */
   const noFoco = g => (P.ids ? P.ids.has(g.id) : P.rua !== null ? daRua(g.rua, P.lado, P.rua) : P.lado ? g.rua.lado === P.lado && (g.rua.n > 0 || P.falta) : true);
@@ -28,10 +28,10 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     const novo = g.novo && agora - g.novo < NOVO; if (novo || (aceso && aceso.id === g.id)) return novo && !g.fora ? 'novo' : comum;
     return P.ids ? (P.ids.has(g.id) ? comum : '') : P.nomes && (P.lado || P.rua !== null) && noFoco(g) ? comum : '';
   }
-  /** A luz em volta dela: 0 nenhuma | 1 amarela, piscando (falta expedir) | 2 amarela (a rota aberta, ou acabou de entrar) | 3 laranja (fora do lugar) | 4 branca (o painel apontou). */
+  /** A luz em volta dela: 0 nenhuma | 1 amarela, piscando (falta expedir) | 2 amarela (a rota aberta, ou acabou de entrar) | 3 laranja (fora do lugar) | 4 branca (o painel apontou ou, na rota aberta, a gaiola escolhida na ficha). */
   function luzDe(g, agora) {
     if (!g.rota || g.solta) return 0; if (aceso && aceso.id === g.id) return 4;
-    if (P.falta && !P.ids && P.rua === null) return noFoco(g) ? 1 : 0; if (P.ids && P.ids.has(g.id)) return 2; if (g.novo && agora - g.novo < NOVO) return 2;
+    if (P.falta && !P.ids && P.rua === null) return noFoco(g) ? 1 : 0; if (P.ids && P.ids.has(g.id)) return g.id === P.escolhida ? 4 : 2; if (g.novo && agora - g.novo < NOVO) return 2;
     return g.fora && (P.ids || noFoco(g)) ? 3 : 0;
   }
 
@@ -283,6 +283,8 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     acender(o) { aceso = o || null; },
     /** O que está escrito na tela: [{txt, estilo, x, y, w, h, f, tipo: 'gaiola' | 'rua' | 'lista' | 'mais' | 'andando', id}], x e y no meio. */
     caixas: () => ultima.filter(r => r.a > 0.5).map(({txt, estilo, x, y, w, h, f, tipo, id}) => ({txt, estilo, x, y, w, h, f, tipo, id})),
+    /** As gaiolas com luz em volta: [[id, 'pisca' | 'amarela' | 'laranja' | 'branca']]. */
+    luzes: () => [...itens.values()].filter(it => it.l > 0.5).map(it => [it.g.id, ['', 'pisca', 'amarela', 'laranja', 'branca'][it.q]]),
   });
   lerRuas();
 }, 90);
