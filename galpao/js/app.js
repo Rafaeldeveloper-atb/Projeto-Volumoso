@@ -117,12 +117,14 @@ function tela(V3) {
     const [x, z, longe, el, giro] = [2, 3, 4, 5, 6].map(k => (w === CALMA ? b[k] + (c[k] - b[k]) * u : b[k] + (c[k] - b[k]) * e + pressa(i, k) * w * solta(u) - pressa(i + 1, k) * w * solta(1 - u)));
     const q = el * Math.PI / 180, g = giro * Math.PI / 180; return [[x + longe * Math.cos(q) * Math.sin(g), 1.2 + longe * Math.sin(q), z + longe * Math.cos(q) * Math.cos(g)], [x, 1.2, z], b[0]];
   }
+  // As partes da volta, para a fluidez: [início, fim, se é calma, por onde a câmera passa na parte calma dali ou na próxima].
+  const PARTES = calmo ? null : ROTA.map((l, i) => { let k = i; while (linha(k)[1] !== CALMA) k++; return [HORA[i], HORA[i + 1], k === i, [0, 0.5, 0.999].map(u => naRota(HORA[k % NR] + CALMA * u)[0])]; });
   const DURA = 1000 * (calmo ? ROTA.filter(l => l[1] === CALMA).length * 5 : VOLTA);      // uma volta, em milissegundos
   /** Para os testes: o passeio inteiro, sem precisar esperar por ele. */
-  V3.rotaDoPasseio = {volta: VOLTA, onde: naRota};
+  V3.rotaDoPasseio = {volta: VOLTA, onde: naRota, partes: PARTES};
   function comecarPasseio() {
     sairDeDentro(); if (!descanso) fecharInfo(); marcarVista('passeio');
-    V3.fluidez.subir(); const [p, a] = naRota(0); passeio = {t: V3.agora() + CHEGA}; voar(p, a, CHEGA);
+    V3.fluidez.subir(); V3.passaPor = PARTES && PARTES[0][3]; V3.antecipa = 0.75; const [p, a] = naRota(0); passeio = {t: V3.agora() + CHEGA}; voar(p, a, CHEGA);
   }
   function parar() { V3.cenas.soltarCamera(); if (passeio) { passeio = null; ctl.autoRotate = false; V3.fluidez.passeio(); } }
   V3.pararPasseio = parar;
@@ -135,7 +137,7 @@ function tela(V3) {
     V3.vistas.ir = (v, o) => { if (toma(v)) deOnde = deOnde || (V3.cfg.painel ? V3.vistas.guardar() : null); else { deOnde = null; if (tomou) V3.ponte.filme(tomou = false); } if (v.tipo !== 'passeio') { if (V3.descansando()) { descanso.nova = v; return Promise.resolve(false); } if (passeio) parar(); } return ir(v, o); };
     V3.vistas.sair = ms => { if (!passeio && !pe) return Promise.resolve(false); const g = deOnde; deOnde = null; baixo = null; parar(); sairDeDentro(); V3.ponte.filme(tomou = false); return g ? V3.vistas.voltar(g, ms || 900) : ir({tipo: 'geral'}, {ms, preso: true}); }; }
   function passoPasseio(agora) {
-    if (!passeio || V3.voando()) return; const s = Math.max(0, (agora - passeio.t) / 1000), t = s + 0.3 * (Math.exp(-s / 0.3) - 1), [p, a] = naRota(t); V3.fluidez.passeio(t, DURA / 1000); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);      // sai parada e pega velocidade em menos de um segundo
+    if (!passeio || V3.voando()) return; const s = Math.max(0, (agora - passeio.t) / 1000), t = s + 0.3 * (Math.exp(-s / 0.3) - 1), [p, a] = naRota(t); V3.fluidez.passeio(t, DURA / 1000, PARTES); cam.position.set(...p); ctl.target.set(...a); cam.lookAt(ctl.target);      // sai parada e pega velocidade em menos de um segundo
   }
 
   // ===================== por dentro: andar no galpão a pé =====================

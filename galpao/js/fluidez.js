@@ -6,18 +6,19 @@
 //   Sem fôlego      nem na imagem mais simples o galpão anda, por meio minuto: no painel, a planta de reserva entra.
 //   Prever          tudo sobe para a placa de vídeo atrás da tela de carregamento, até o que ninguém vê ainda: nada mais sobe com a câmera andando.
 //   Prevenir        na primeira volta do passeio, cada pedaço diz quanto pesa; nas outras, a nitidez já chega ajustada ao pedaço pesado.
-//   Sombra          a do que está parado fica guardada pronta; só a de quem anda se refaz, por cima.
+//   Sombra          a do que está parado fica guardada pronta; só a de quem anda se refaz, por cima. Um resumo do mapa de sombras diz, com uma leitura,
+//                   onde é tudo claro ou tudo escuro: só a beirada das sombras dá trabalho.
 //   Placa de vídeo  se ela soltar a página (outro aplicativo na frente, computador que dormiu), tudo se refaz no lugar, do ponto onde estava.
 //   Medidor         Shift + M, ou medidor no fim do endereço: como o galpão está correndo aqui, numa caixa para fotografar.
 // Trocar de nível não refaz nenhum programa da placa de vídeo nem nenhum quadro: não dá tranco.
 'use strict';
 {
 const V3 = window.V3, CHAVE = 'galpao4d.aparelho', PROVA = 1;                      // PROVA: muda quando a prova ou os níveis mudam, e aí cada aparelho é medido de novo
-const NIVEIS = [                                                       // busca e filtro: as leituras da sombra macia por ponto; fino: o sombreado dos cantos; longe: até onde vai a peça detalhada; cada: de quantos em quantos ms a sombra de quem anda se refaz
-  {nome: 'mínimo', busca: 4, filtro: 7, fino: false, longe: 0.6, cada: 90},
-  {nome: 'leve', busca: 6, filtro: 13, fino: false, longe: 0.8, cada: 60},
-  {nome: 'bom', busca: 8, filtro: 22, fino: true, longe: 1, cada: 30},
-  {nome: 'cheio', busca: 10, filtro: 34, fino: true, longe: 1, cada: 0}];
+const NIVEIS = [                                                       // busca: o lado do quadrado do resumo em que se procura quem faz a sombra; filtro: as leituras da beirada macia; fino: o sombreado dos cantos; longe: até onde vai a peça detalhada; cada: de quantos em quantos ms a sombra de quem anda se refaz
+  {nome: 'mínimo', busca: 2, filtro: 5, fino: false, longe: 0.6, cada: 90},
+  {nome: 'leve', busca: 3, filtro: 8, fino: false, longe: 0.8, cada: 60},
+  {nome: 'bom', busca: 4, filtro: 14, fino: true, longe: 1, cada: 30},
+  {nome: 'cheio', busca: 5, filtro: 20, fino: true, longe: 1, cada: 0}];
 const PISO = [0.5, 0.6, 0.66, 0.75], FORTE = [1.6, 4.5, 12], ARRASTO = 200;      // PISO: a menor nitidez de cada nível; ARRASTO: mais ms que isto em cada quadro (menos de 5 por segundo) ninguém consegue usar; FORTE: quantos bilhões de leituras por segundo pedem os níveis 1, 2 e 3, numa tela de 1920 x 1080
 const q = new URLSearchParams(location.search), ler = f => { try { return f(); } catch (e) { return null; } };
 // nos ensaios e nas fotos, sempre o mesmo nível. Para ver um deles: nivel=0 a 3 e nitidez=0.5 a 1 no endereço
@@ -60,16 +61,39 @@ V3.vivo = f => { vivos.push(f); };
 V3.viva = (o, raio) => { o.traverse(m => m.layers.set(1)); vivos.push(marca => { let v = o; while (v && v !== V3.cena && v.visible) v = v.parent; if (v === V3.cena) { luz.setFromMatrixPosition(o.matrixWorld); marca(luz.x, luz.y, luz.z, raio); } }); return o; };
 
 let silhuetasDe = [], subindo = false;                                             // subindo: F.subir está mandando tudo para a placa, sem mostrar nada
+// O que a sombra macia lê (o programa dela está em js/nucleo.js, sombraMacia). São os mesmos para todos os materiais: o three.js copia os de cada um, e estes não se copiam.
+const PONTOS = 4, unico = t => { t.clone = () => t; return t; }, comparada = unico(new THREE.DepthTexture(1, 1, THREE.UnsignedIntType, undefined, undefined, undefined, THREE.LinearFilter, THREE.LinearFilter));      // PONTOS: cada ponto do resumo vale 4 x 4 do mapa de sombras
+const daSombra = F.daSombra = {sombraFunda: {value: comparada}, sombraPerto: {value: null}, sombraVolta: {value: null}, sombraAltura: {value: unico(new THREE.Vector4(0, 0, 1, 0))}}; let mapa = null, resumo = null;
+/** A própria placa compara a altura de quatro pontos vizinhos e mistura as respostas: a beirada sai lisa, sem pontinhos. */
+function comparar(ren) { const t = ren.properties.get(comparada).__webglTexture, g = ren.getContext(); if (!t) return; ren.state.activeTexture(g.TEXTURE0); ren.state.bindTexture(g.TEXTURE_2D, t); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_COMPARE_FUNC, g.LEQUAL); }
+/** O mapa de sombras, de lado x lado, e o resumo dele: a maior e a menor altura de cada quadradinho (sombraPerto) e, com três vizinhos para cada lado, a maior e a menor em volta (sombraVolta). */
+F.mapaDeSombra = (ren, lado) => {
+  const o = {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter}; mapa = new THREE.WebGLRenderTarget(lado, lado, Object.assign({depthTexture: comparada}, o)); resumo = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(lado / PONTOS, lado / PONTOS, Object.assign({depthBuffer: false}, o)));
+  daSombra.sombraPerto.value = unico(resumo[0].texture); daSombra.sombraVolta.value = unico(resumo[2].texture); nascer(ren); return mapa;
+};
+/** Os dois precisam existir na placa antes do primeiro desenho que recebe sombra, na partida e quando ela volta vazia. */
+const nascer = ren => { const antes = ren.getRenderTarget(); ren.setRenderTarget(mapa); comparar(ren); for (const r of resumo) ren.setRenderTarget(r); ren.setRenderTarget(antes); };
+F.resumoDaSombra = () => resumo;                                                 // para os testes
 F.sombra = (ren, silhuetas) => {
-  const sm = ren.shadowMap, fazer = sm.render, p = new THREE.Vector4(); silhuetasDe = silhuetas;
+  const sm = ren.shadowMap, fazer = sm.render, p = new THREE.Vector4(); silhuetasDe = silhuetas; if (mapa) nascer(ren);
   // O remendo: retângulos que devolvem ao mapa a cor e a profundidade guardadas. É um desenho só, que qualquer placa de vídeo faz depressa.
   const pos = new THREE.BufferAttribute(new Float32Array(GRADE * GRADE * 9), 3), geo = new THREE.BufferGeometry(), cola = new THREE.Scene(), olho = new THREE.Camera(); pos.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', pos);
   const mat = new THREE.ShaderMaterial({uniforms: {t: {value: null}}, blending: THREE.NoBlending, depthFunc: THREE.AlwaysDepth, toneMapped: false, vertexShader: 'varying vec2 u; void main() { u = position.xy; gl_Position = vec4( position.xy * 2.0 - 1.0, 0.0, 1.0 ); }',
     fragmentShader: '#include <packing>\nuniform sampler2D t; varying vec2 u; void main() { gl_FragColor = texture2D( t, u ); gl_FragDepthEXT = unpackRGBAToDepth( gl_FragColor ); }'}), folha = new THREE.Mesh(geo, mat); folha.frustumCulled = false; cola.add(folha);
-  const copiar = (de, para, blocos) => {                               // blocos: [x0, y0, x1, y1], de 0 a 1
-    const v = pos.array, antes = ren.getRenderTarget(), limpa = ren.autoClear; let n = 0; for (const [a, b, c, d] of blocos) for (const [x, y] of [[a, b], [c, b], [c, d], [a, b], [c, d], [a, d]]) { v[n++] = x; v[n++] = y; v[n++] = 0; }
-    pos.updateRange.count = n; pos.needsUpdate = true; geo.setDrawRange(0, n / 3); mat.uniforms.t.value = de.texture; ren.autoClear = false; ren.setRenderTarget(para); ren.render(cola, olho); ren.setRenderTarget(antes); ren.autoClear = limpa;
-  };
+  // O resumo: a altura do que a luz encontra primeiro, na conta do chão para cima. Assim um piso ou um tampo inteiro tem um número só, mesmo com a luz inclinada.
+  const ALTURAS = `vec2 cabe( float n ) { return vec2( floor( n / 255.0 ), mod( n, 255.0 ) ) / 255.0; } float le( vec2 g ) { return ( g.x + g.y / 255.0 ) * 65025.0; }`, resumir = (fs, u) => new THREE.ShaderMaterial({uniforms: Object.assign({t: {value: null}}, u), blending: THREE.NoBlending, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'void main() { gl_Position = vec4( position.xy * 2.0 - 1.0, 0.0, 1.0 ); }', fragmentShader: `#include <packing>\nuniform highp sampler2D t; ${ALTURAS} ${fs}`});
+  const mPerto = resumir(`uniform highp vec4 altura; void main() { ivec2 o = ivec2( gl_FragCoord.xy ) * ${PONTOS}; float lado = float( textureSize( t, 0 ).x ), mi = 65025.0, ma = 0.0;
+      for ( int j = 0; j < ${PONTOS}; j ++ ) for ( int i = 0; i < ${PONTOS}; i ++ ) { ivec2 p = o + ivec2( i, j ); float z = unpackRGBAToDepth( texelFetch( t, p, 0 ) ), y = z > 0.9999 ? 0.0 : clamp( ( dot( altura, vec4( ( vec2( p ) + 0.5 ) / lado, z, 1.0 ) ) + 2.0 ) / 28.0, 0.0, 1.0 ) * 65025.0; mi = min( mi, y ); ma = max( ma, y ); }
+      gl_FragColor = vec4( cabe( ceil( ma ) ), cabe( floor( mi ) ) ); }`, {altura: daSombra.sombraAltura});
+  const mVolta = resumir(`uniform vec2 rumo; void main() { ivec2 o = ivec2( gl_FragCoord.xy ), r = ivec2( rumo ), fim = textureSize( t, 0 ) - 1; float mi = 65025.0, ma = 0.0; for ( int i = -3; i < 4; i ++ ) { vec4 v = texelFetch( t, clamp( o + r * i, ivec2( 0 ), fim ), 0 ); ma = max( ma, le( v.xy ) ); mi = min( mi, le( v.zw ) ); } gl_FragColor = vec4( cabe( ma ), cabe( mi ) ); }`, {rumo: {value: new THREE.Vector2()}});
+  /** Pinta retângulos de para com o material m, que lê de. blocos: [x0, y0, x1, y1], de 0 a 1; mx e my: quanto cada um cresce para os lados e para cima e para baixo. */
+  const pintar = (m, de, para, blocos, mx = 0, my = 0) => {
+    const v = pos.array, antes = ren.getRenderTarget(), limpa = ren.autoClear; let n = 0; for (const [a, b, c, d] of blocos) for (const [x, y] of [[a - mx, b - my], [c + mx, b - my], [c + mx, d + my], [a - mx, b - my], [c + mx, d + my], [a - mx, d + my]]) { v[n++] = x; v[n++] = y; v[n++] = 0; }
+    pos.updateRange.count = n; pos.needsUpdate = true; geo.setDrawRange(0, n / 3); folha.material = m; m.uniforms.t.value = de.texture; ren.autoClear = false; ren.setRenderTarget(para); ren.render(cola, olho); ren.setRenderTarget(antes); ren.autoClear = limpa;
+  }, copiar = (de, para, blocos) => pintar(mat, de, para, blocos);
+  /** Refaz o resumo só onde o mapa de sombras mudou. */
+  const resumirDe = (mapa, blocos) => { const p = 3 / resumo[0].width; pintar(mPerto, mapa, resumo[0], blocos); mVolta.uniforms.rumo.value.set(1, 0); pintar(mVolta, resumo[0], resumo[1], blocos, p); mVolta.uniforms.rumo.value.set(0, 1); pintar(mVolta, resumo[1], resumo[2], blocos, p, p); };
+  const deUsados = u => { const l = [], b = 1 / GRADE; for (let k = 0; k < GRADE; k++) for (let i = 0; i < GRADE; i++) if (u[k * GRADE + i]) { const a = i; while (i < GRADE && u[k * GRADE + i]) i++; l.push([a * b, k * b, i * b, (k + 1) * b]); } return l; }, mudaram = new Uint8Array(GRADE * GRADE), tudo = [[0, 0, 1, 1]], volta = new THREE.Matrix4();
   const marcar = (s, x, y, z, r) => {
     p.set(x, y, z, 1).applyMatrix4(s.matrix); const c = s.camera, a = r / (c.right - c.left), b = r / (c.top - c.bottom), i1 = Math.min(GRADE - 1, Math.floor((p.x + a) * GRADE)), k1 = Math.min(GRADE - 1, Math.floor((p.y + b) * GRADE));
     for (let k = Math.max(0, Math.floor((p.y - b) * GRADE)); k <= k1; k++) for (let i = Math.max(0, Math.floor((p.x - a) * GRADE)); i <= i1; i++) usados[k * GRADE + i] = 1;
@@ -80,14 +104,14 @@ F.sombra = (ren, silhuetas) => {
     const camadas = cam.layers.mask, limpar = ren.clear, s = luzes[0].shadow, faixas = V3.regioes.map(r => r.o.geometry.drawRange.count), desenha = () => { sm.needsUpdate = true; fazer.call(sm, luzes, cena, cam); }; for (const o of silhuetas) o.visible = true;
     try { if (!ren.capabilities.isWebGL2) { cam.layers.mask = 3; desenha(); }
     else {
-      const T = s.mapSize.x, tudo = [[0, 0, 1, 1]], b = 1 / GRADE;
+      const T = s.mapSize.x; let inteiro = false;
       if (refazer || !guarda) {
         for (const r of V3.regioes) r.o.geometry.setDrawRange(0, Infinity);      // a sombra guardada tem tudo, até o que de longe não se desenha
-        cam.layers.mask = 1; desenha(); guarda = guarda || new THREE.WebGLRenderTarget(T, T, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false}); copiar(s.map, guarda, tudo); refazer = false; F.refez.fixa++;
-      } else if (performance.now() - limpou > 9000) { limpou = performance.now(); copiar(guarda, s.map, tudo); }      // de tempos em tempos, tudo de novo: nenhum risco de sombra esquecida
-      else { const l = []; for (let k = 0; k < GRADE; k++) for (let i = 0; i < GRADE; i++) if (usados[k * GRADE + i]) { const a = i; while (i < GRADE && usados[k * GRADE + i]) i++; l.push([a * b, k * b, i * b, (k + 1) * b]); } if (l.length) copiar(guarda, s.map, l); }
-      usados.fill(0); for (const f of vivos) f((x, y, z, r) => marcar(s, x, y, z, r));
-      ren.clear = nada; cam.layers.mask = 2; desenha(); F.refez.viva++;
+        cam.layers.mask = 1; desenha(); guarda = guarda || new THREE.WebGLRenderTarget(T, T, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false}); copiar(s.map, guarda, tudo); refazer = false; inteiro = true; F.refez.fixa++; comparar(ren); const e = volta.copy(s.matrix).invert().elements; daSombra.sombraAltura.value.set(e[1], e[5], e[9], e[13]);      // a altura no galpão de um ponto do mapa de sombras
+      } else if (performance.now() - limpou > 9000) { limpou = performance.now(); inteiro = true; copiar(guarda, s.map, tudo); }      // de tempos em tempos, tudo de novo: nenhum risco de sombra esquecida
+      else { const l = deUsados(usados); if (l.length) copiar(guarda, s.map, l); }
+      mudaram.set(usados); usados.fill(0); for (const f of vivos) f((x, y, z, r) => marcar(s, x, y, z, r)); for (let i = 0; i < usados.length; i++) mudaram[i] |= usados[i];
+      ren.clear = nada; cam.layers.mask = 2; desenha(); F.refez.viva++; const l = inteiro ? tudo : deUsados(mudaram); if (l.length) resumirDe(s.map, l);
     } } finally { ren.clear = limpar; cam.layers.mask = camadas; V3.regioes.forEach((r, i) => r.o.geometry.setDrawRange(0, faixas[i])); for (const o of silhuetas) o.visible = false; }      // aconteça o que acontecer, a câmera volta a ver tudo
   };
 };
@@ -146,7 +170,7 @@ function ajustar(agora, dt) {
   const l = conta.sort((a, b) => a - b), n = l.length, meio = n > 8 ? l.slice(2, -3) : n > 3 ? l.slice(0, -1) : l, durou = soma; conta = []; soma = 0; ms = meio.reduce((a, b) => a + b, 0) / meio.length;      // sem os extremos: um engasgo só não conta
   arrasto = ms > ARRASTO ? arrasto + durou : 0; if (arrasto > 30 && V3.cfg.painel) { arrasto = 0; V3.ponte.caiu('pesado'); return; }      // meio minuto seguido assim, mesmo com a imagem mais simples: no painel, melhor a planta do que a tela presa
   const cabe = alvo * 0.74, sabe = relogio && F.gpu > 0, lento = ms > Math.max(alvo * 1.22 + 1, menorTique < 14 ? menorTique * 2.1 : 0), peso = sabe ? F.gpu : lento ? ms : 0, e = escala[r], jsPesa = lento && sabe && F.gpu < cabe * 0.7;      // jsPesa: quem atrasa não é a placa de vídeo, e menos nitidez não resolve
-  if (pedaco >= 0) { if (lento && !jsPesa && F.nitidez < piso + 0.02 && (presos += durou) > (sabe && peso > alvo * 1.6 ? 0.9 : 2.5) && F.nivel > 0) { presos = 0; teto = F.nivel - 1; tetoAte = agora + 600000; mudarNivel(teto); } return; }      // no passeio quem manda na nitidez é cada pedaço (F.passeio). Travou no piso por mais de 2,5 s numa volta: desce um nível
+  if (pedaco >= 0) { if (lento && !jsPesa && F.nitidez < piso + 0.02 && (presos += durou) > (sabe && peso > alvo * 1.6 ? 0.9 : 2.5) && F.nivel > 0 && !V3.devagar) { presos = 0; teto = F.nivel - 1; tetoAte = agora + 600000; mudarNivel(teto); } return; }      // no passeio quem manda na nitidez é cada pedaço (F.passeio). Travou no piso por mais de 2,5 s numa volta: desce um nível
   if (!jsPesa && (sabe ? peso > alvo * 0.9 || (lento && peso > cabe) : lento)) {
     bons = folgado = 0;
     if (subida && agora - subida.agora < 9000) { const v = subida; subida = null; teto = v.nivel; tetoAte = agora + 600000; mudarNivel(v.nivel); escala.mexendo = v.mexendo; escala.parado = v.parado; F.gpu = 0; espera = agora; return; }      // subiu e engasgou: fica exatamente como estava
@@ -162,8 +186,9 @@ function ajustar(agora, dt) {
 // ===================== prevenir: a volta do passeio, já conhecida =====================
 // O passeio é sempre o mesmo. Cada meio segundo dele aprende que nitidez a placa aguenta ali. Na volta seguinte ela já chega ajustada ao pedaço pesado,
 // em vez de baixar depois que a imagem travou, e volta a ser inteira assim que ele passa. Fica lembrado para a próxima vez, neste aparelho e nesta tela.
+// A nitidez só muda nas corridas de um setor para o outro, quando ninguém nota: nas partes calmas ela fica parada, para a imagem não tremer.
 const DA_VOLTA = 'galpao4d.volta', PEDACO = 0.5, ADIANTE = 2, FIXO = 0.3;        // PEDACO: segundos; ADIANTE: quantos pedaços à frente ela olha; FIXO: a parte do peso que não muda com a nitidez
-let pedaco = -1, aguenta = [], pesos = [], travou = [], deNivel = -1, vistos = 0, lentos = 0, atrasou = false, presos = 0, previsto = 1;      // travou: a nitidez em que cada pedaço já engasgou
+let trechos = null, trecho = -1, tarde = 0, pedaco = -1, aguenta = [], pesos = [], travou = [], deNivel = -1, vistos = 0, lentos = 0, atrasou = false, presos = 0, previsto = 1;      // trechos: as partes da volta, [início, fim, calma]; tarde: quantos quadros atrasaram nesta parte; travou: a nitidez em que cada pedaço já engasgou
 const daqui = () => `${F.placa}|${F.nivel}|${innerWidth}x${innerHeight}`, quantoCabe = () => Math.max(menorTique, 1000 / QUADROS.mexendo);
 /** Com o relógio da placa: um quadro deste pedaço levaria c milissegundos com a imagem inteira. */
 function pesou(n, c) { pesos[n] = pesos[n] ? pesos[n] + (c - pesos[n]) * 0.15 : c; aguenta[n] = Math.max(PISO[F.nivel], Math.min(1, Math.sqrt(Math.max(0, (quantoCabe() * 0.78 / pesos[n] - FIXO) / (1 - FIXO))))); }
@@ -174,15 +199,22 @@ function atraso(dt) {
 }
 /** Nenhum quadro atrasado: na volta seguinte a nitidez dele sobe, até perto de onde já engasgou. Tentar de novo ali, só muitas voltas depois. */
 const semAtraso = n => { if (!travou[n]) { aguenta[n] = Math.min(1, aguenta[n] + 0.07); return; } travou[n] = Math.min(1.1, travou[n] + 0.0008); aguenta[n] = Math.max(aguenta[n], Math.min(1, aguenta[n] + 0.02, travou[n] * 0.93)); };
-/** A câmera está no passeio, no segundo t de uma volta de dura segundos. Sem t: saiu dele. */
-F.passeio = (t, dura) => {
+/** A câmera está no passeio, no segundo t de uma volta de dura segundos. partes: [início, fim, calma, por onde a câmera vai passar] de cada parte da volta. Sem t: saiu dele. */
+F.passeio = (t, dura, partes) => {
+  trechos = t === undefined ? null : partes || null; const q = trechos ? trechos.findIndex(v => t % dura < v[1]) : -1; if (q !== trecho) { trecho = q; tarde = 0; V3.devagar = q >= 0 && !!trechos[q][2]; V3.passaPor = q >= 0 ? trechos[q][3] : null; V3.antecipa = 0.5; }
+  V3.solta = V3.devagar ? 0 : 1; if (q >= 0 && !V3.devagar) { const [a, b] = trechos[q], u = (t % dura - a) / (b - a), vizinha = k => trechos[(q + k + trechos.length) % trechos.length][2]; V3.solta = u > 0.85 && vizinha(1) ? 0 : vizinha(-1) ? Math.min(1, Math.max(0, (u - 0.25) / 0.4)) : 1; }
   const n = t === undefined ? -1 : Math.floor(t % dura / PEDACO), l = Math.ceil(dura / PEDACO);
   if (n >= 0 && (deNivel !== F.nivel || aguenta.length !== l)) { const v = fixo < 0 && ler(() => JSON.parse(localStorage.getItem(DA_VOLTA))); deNivel = F.nivel; pesos = Array(l).fill(0); travou = []; aguenta = v && v.onde === daqui() && Array.isArray(v.aguenta) && v.aguenta.length === l && v.aguenta.every(x => x >= PISO[F.nivel] && x <= 1) ? v.aguenta : Array(l).fill(escala.mexendo); }
   if (n === pedaco) return; if (pedaco >= 0 && !relogio && vistos > 5 && !atrasou) semAtraso(pedaco); vistos = lentos = 0; atrasou = false;
   if (pedaco < 0) previsto = F.nitidez; if (n < pedaco) { presos = 0; if (n >= 0 && fixo < 0) ler(() => localStorage.setItem(DA_VOLTA, JSON.stringify({onde: daqui(), aguenta: aguenta.map(v => Math.round(v * 100) / 100)}))); } pedaco = n;
 };
-/** A nitidez que cabe daqui até um segundo à frente. Cai depressa, antes do pedaço pesado; sobe devagar, depois dele. */
-const prevista = dt => { let quer = 1; for (let k = 0; k <= ADIANTE; k++) quer = Math.min(quer, aguenta[(pedaco + k) % aguenta.length]); return previsto += Math.max(-2.5 * dt, Math.min(0.9 * dt, quer - previsto)); };
+/** A nitidez que cabe daqui até um segundo à frente e, numa corrida, até o fim da parte calma em que ela vai dar. Cai depressa, antes do pedaço pesado; sobe
+ *  devagar, depois dele. Numa parte calma ela não muda; só cai, se a imagem está mesmo travando. */
+const prevista = dt => {
+  let ate = pedaco + ADIANTE, sobe = 0.9; if (V3.devagar) { if (tarde < 6) return previsto; sobe = 0; }
+  if (trecho >= 0) { let k = trecho; while (!trechos[k % trechos.length][2] && k < trecho + trechos.length) k++; ate = Math.ceil((trechos[k % trechos.length][1] + (k >= trechos.length ? trechos[trechos.length - 1][1] : 0)) / PEDACO) - 1; }
+  let quer = 1; for (let k = pedaco; k <= ate; k++) quer = Math.min(quer, aguenta[k % aguenta.length]); return previsto += Math.max(-2.5 * dt, Math.min(sobe * dt, quer - previsto));
+};
 
 F.quadro = 0;
 /** Um quadro inteiro: anda, ajusta e desenha. O núcleo chama a cada tique em que é a vez. */
@@ -190,7 +222,7 @@ F.passar = (agora, dt, andar, desenhar) => {
   F.quadro++; const t0 = performance.now(), c = V3.cam; andar();
   const k = [c.position.x, c.position.y, c.position.z, c.quaternion.x * 9, c.quaternion.y * 9, c.quaternion.z * 9, c.fov].map(v => v.toFixed(3)).join(); if (k !== camera) { camera = k; mexeuCamera = agora; }
   if (fixo < 0) ajustar(agora, dt);
-  if (pedaco >= 0 && !relogio && dt < 1) atraso(dt);
+  if (pedaco >= 0 && dt < 1) { if (dt * 1000 > quantoCabe() * 1.3) tarde++; if (!relogio) atraso(dt); }
   const quer = fixo >= 0 ? fixa : pedaco >= 0 ? prevista(dt) : agora - mexeuCamera < 260 || F.ritmo === 'mexendo' ? escala.mexendo : escala.parado; F.nitidez = quer; if (V3.imagem) V3.imagem.esc = quer;
   medir.abre(); desenhar(); medir.fecha(); medir.colhe(); const js = performance.now() - t0; F.cpu += (js - F.cpu) * 0.06; if (medidor) medidor.conta(agora, dt);
 };

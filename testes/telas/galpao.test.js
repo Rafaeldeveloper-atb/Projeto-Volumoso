@@ -2,7 +2,7 @@
 // aberta pelo painel (?painel), ela vem sem botões e sem turno de exemplo. As pessoas pisam firme e seguram as coisas sem atravessar; as
 // cenas do stage e da saída vão até o fim e, paradas em qualquer passo, devolvem tudo; e nenhuma gaiola que sai encosta em nada, com o mapa
 // cheio. Uma página por vez: o 3D aqui é feito por software.
-//   node telas/galpao.test.js [paginas corpo cenas ar peso placa passeio sair bugs]     sem nada, todas as partes; as partes rodam sozinhas, e várias podem ir ao mesmo tempo
+//   node telas/galpao.test.js [paginas corpo cenas ar peso placa passeio luz sair bugs]     sem nada, todas as partes; as partes rodam sozinhas, e várias podem ir ao mesmo tempo
 'use strict';
 const fs = require('fs'), path = require('path'), {abrirGalpao, medidor, RAIZ} = require('./galpao');
 const so = process.argv.slice(2), PARTES = {}; let ok = 0, falhas = 0, g, pg;
@@ -229,6 +229,35 @@ PARTES.passeio = async () => {
   chk('modo standby: mexeu o mouse, para na hora e volta ao ponto exato, sem abrir nada; mesa que treme não acorda', treme && acordou.naHora && acordou.longe < 0.02 && acordou.barras && !acordou.cartao && acordou.livre, [treme, acordou]); await pg.context().close();
 };
 
+PARTES.luz = async () => {
+  // ---------- nada pisca com a câmera andando: nas partes calmas do passeio, nenhuma gaiola que está na tela troca de peça; as trocas ficam para a corrida ----------
+  for (const [nome, tam] of [['placa de vídeo boa', {width: 1366, height: 768}], ['computador comum', {width: 960, height: 540}]]) {
+    pg = await g.pagina({passo: true, tam, busca: {painel: 1, semao: 1}});
+    const r = await pg.evaluate(async () => {
+      V3.ren.render = () => {}; V3.irPara('passeio'); await V3.adiantar(1.5, 0.05); const L = V3.gaiolas.lista, v = new THREE.Vector3(), r = {comum: V3.fraco, calma: 0, corrida: 0, junto: 0, arames: 0, quadros: 0, nitidez: 0}; let antes = L.map(g => g && g.n), onde = V3.cam.position.clone();
+      for (let t = 0; t < V3.rotaDoPasseio.volta - 0.2; t += 1 / 20) {
+        await V3.adiantar(1 / 20, 1 / 20); r.quadros++; V3.cam.updateMatrixWorld(); let agora = 0, arames = 0; const devagar = V3.cam.position.distanceTo(onde) * 20 < 5; onde.copy(V3.cam.position);
+        L.forEach((g, i) => { if (!g) return; if (g.n > 2) arames++; const a = antes[i]; antes[i] = g.n; if (!a || !g.n || a === g.n) return; v.set(g.x, 1.4, g.z).project(V3.cam); if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1) agora++; }); r[devagar ? 'calma' : 'corrida'] += agora; if (devagar && agora) (r.quando = r.quando || []).push([+t.toFixed(2), agora]); r.junto = Math.max(r.junto, agora); r.arames = Math.max(r.arames, arames);
+      } r.cabem = V3.cena.children.filter(o => o.name === 'gaiola' && o.isInstancedMesh).reduce((m, o) => (o.count > o.instanceMatrix.count ? m + 1 : m), 0); return r;
+    });
+    chk(`passeio, ${nome}: nas partes calmas nenhuma gaiola troca de peça na frente de quem olha`, r.comum === (tam.height < 560) && r.quadros > 400 && r.calma === 0 && r.corrida > 40, r); chk(`passeio, ${nome}: a quantidade de gaiolas com os arames de verdade respeita o limite`, r.arames > 30 && r.arames <= (r.comum ? 48 : 112) && r.cabem === 0, r); await pg.context().close();
+  }
+  // ---------- a sombra não cintila: o mesmo instante com a tela deslocada em 3 pontos sai igual, sem pontinhos ----------
+  pg = await g.pagina({passo: true, tam: {width: 800, height: 600}, busca: {painel: 1, semao: 1}});
+  await pg.evaluate(() => {
+    const foto = () => { const c = V3.ren.domElement, gl = V3.ren.getContext(), b = new Uint8Array(c.width * c.height * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, b); return {W: c.width, H: c.height, b}; }, L = (b, i) => b[i] * 0.3 + b[i + 1] * 0.59 + b[i + 2] * 0.11;
+    window.OLHAR = async (p, a) => { V3.cam.position.set(...p); V3.ctl.target.set(...a); V3.cam.lookAt(V3.ctl.target); V3.mexeram(); await V3.adiantar(0.2, 0.1); };
+    window.CINTILA = async () => { const D = 3, f = []; for (const dx of [0, D]) { V3.cam.setViewOffset(innerWidth, innerHeight, dx, 0, innerWidth, innerHeight); V3.nivelar(); await V3.adiantar(0, 0); f.push(foto()); } V3.cam.clearViewOffset(); const [x, y] = f, {W, H} = x; let n = 0, pouco = 0, muito = 0; for (let j = 0; j < H; j++) for (let i = D; i < W; i++) { const d = Math.abs(L(x.b, (j * W + i) * 4) - L(y.b, (j * W + i - D) * 4)); n++; if (d > 12) pouco++; if (d > 40) muito++; } return {pouco: +(pouco / n * 1000).toFixed(2), muito: +(muito / n * 1000).toFixed(2)}; };
+    /** As gaiolas que estão na distância da troca, primeiro com a peça a e depois com a b: a diferença média de claro e escuro (vies) e o quanto a imagem muda. */
+    const era = V3.longeDaCamera; let forca = 0, perto = 0, longe = 0; V3.longeDaCamera = (x, y, z) => { const d = era(x, y, z); return y !== 1.4 || !forca || d < perto || d > longe ? d : (forca === 4 ? 0 : forca === 3 ? 20 : 45) + d * 0.001; };
+    window.TROCA = async (a, b, de, ate) => { const f = []; perto = de; longe = ate; for (const n of [a, b]) { forca = n; V3.nivelar(); await V3.adiantar(0, 0); V3.nivelar(); await V3.adiantar(0, 0); f.push(foto()); } forca = 0; const [x, y] = f, {W, H} = x; let s = 0, v = 0; for (let i = 0; i < W * H * 4; i += 4) { const d = L(y.b, i) - L(x.b, i); s += Math.abs(d); v += d; } return {vies: +(v / W / H).toFixed(2), muda: +(s / W / H).toFixed(2)}; };
+  });
+  for (const t of [2, 11.5, 17]) { const r = await pg.evaluate(async t => { await OLHAR(...V3.rotaDoPasseio.onde(t)); return CINTILA(); }, t); chk(`luz: aos ${t} s do passeio, nenhum pontinho cintila na sombra`, r.muito === 0 && r.pouco < 1.5, r); }
+  // ---------- a peça de longe e a de perto têm a mesma luz: a gaiola não acende nem apaga quando troca ----------
+  for (const [nome, p, a] of [['de frente', [5, 9, 50], [3, 1, 10]], ['de lado', [-48, 9, 0], [-10, 1, -2]], ['por trás', [2, 9, -42], [3, 1, 0]]]) { const r = await pg.evaluate(async ([p, a]) => { await OLHAR(p, a); return TROCA(2, 3, 26, 40); }, [p, a]); chk(`luz: ${nome}, a gaiola de longe tem a mesma luz da de perto`, Math.abs(r.vies) < 3 && r.muda > 0.2, r); }
+  const r = await pg.evaluate(async () => { await OLHAR([4, 5, 21], [3, 1, 10]); return TROCA(3, 4, 0, 16); }); chk('luz: ao lado da câmera, a peça completa quase não muda a imagem', Math.abs(r.vies) < 0.5 && r.muda > 0.05 && r.muda < 3, r); await pg.context().close();
+};
+
 PARTES.sair = async () => {
   // ---------- prever: antes de a câmera sair do lugar, tudo o que o passeio usa já está na placa de vídeo ----------
   pg = await g.pagina({passo: true, tam: {width: 96, height: 54}, busca: {vista: 'geral', semui: 1, nitidez: 0.4}});
@@ -245,7 +274,7 @@ PARTES.sair = async () => {
   await pg.evaluate(() => {
     const foto = () => { const q = V3.imagem.alvo(), b = new Uint8Array(q.width * q.height * 4); V3.ren.readRenderTargetPixels(q, 0, 0, q.width, q.height, b); return b; }, onde = () => [...V3.cam.position.toArray(), ...V3.ctl.target.toArray(), V3.cam.fov];
     window.FALTA = async () => {      // V3.adiantar(0, 0) desenha de novo sem o tempo andar
-      const a = foto(), era = V3.naVista; V3.naVista = () => true; V3.nivelar(); await V3.adiantar(0, 0); const b = foto(); V3.naVista = era; V3.nivelar();
+      const a = foto(), era = V3.naVista, troca = V3.podeTrocar; V3.naVista = () => true; V3.podeTrocar = () => false; V3.nivelar(); await V3.adiantar(0, 0); const b = foto(); V3.naVista = era; V3.podeTrocar = troca; V3.nivelar();      // cada uma com a peça que tem: só conta quem faltou
       const W = V3.imagem.alvo().width, d = new Uint8Array(a.length / 4); let manchas = 0; for (let i = 0; i < d.length; i++) d[i] = Math.abs(a[i * 4] - b[i * 4]) + Math.abs(a[i * 4 + 1] - b[i * 4 + 1]) + Math.abs(a[i * 4 + 2] - b[i * 4 + 2]) > 30;
       for (let i = W + 1; i < d.length - W - 1; i++) if (d[i - W - 1] + d[i - W] + d[i - W + 1] + d[i - 1] + d[i] + d[i + 1] + d[i + W - 1] + d[i + W] + d[i + W + 1] > 5) manchas++; return manchas; };
     window.COMECAR = async (vista, t) => { V3.irPara(vista, 1); V3.cena.visible = false; await V3.adiantar(0.3, 0.1); V3.cam.position.x += 1.37; V3.ctl.target.x += 1.37; V3.mexeram(); await V3.adiantar(0.2, 0.1); window.ERA = onde(); V3.fluidez.semToque(600001); await V3.adiantar(1.6 + t, 0.1); V3.cena.visible = true; await V3.adiantar(0.05, 0.05); return {t: +t.toFixed(1), vista, noPasseio: V3.descansando(), falta: [await FALTA()]}; };

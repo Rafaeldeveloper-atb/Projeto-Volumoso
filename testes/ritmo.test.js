@@ -5,8 +5,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), src = fs.r
 let ok = 0, falhas = 0; const chk = (nome, certo, extra) => { if (certo) ok++; else { falhas++; console.log('FALHA', nome, JSON.stringify(extra)); } };
 const nada = () => {}, vazio = new Proxy({}, {get: () => function () { return new Proxy(nada, {get: (o, k) => (k === 'set' || k === 'add' ? nada : 0)}); }});
 
-/** Um minuto e meio com a câmera andando. custo(nível, nitidez, segundo): quantos ms a placa leva em cada quadro. volta: a câmera está no passeio, e cada volta dura isso. guarda: o que o aparelho lembra de uma vez para a outra. A cada tique ela só volta quando acabou o quadro anterior. */
-async function andar({hz, custo, relogio, seg = 90, painel = false, volta = 0, guarda}) {
+/** Um minuto e meio com a câmera andando. custo(nível, nitidez, segundo): quantos ms a placa leva em cada quadro. volta: a câmera está no passeio, e cada volta dura isso. partes: [início, fim, se é calma] de cada parte da volta. guarda: o que o aparelho lembra de uma vez para a outra. A cada tique ela só volta quando acabou o quadro anterior. */
+async function andar({hz, custo, relogio, seg = 90, painel = false, volta = 0, guarda, partes}) {
   let t = 1000, ini = 0, raf = [], gasto = 0; const tique = 1000 / hz, R = {TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2};
   const gl = {RENDERER: 9, QUERY_RESULT: 5, QUERY_RESULT_AVAILABLE: 6, getExtension: n => (relogio && n === 'EXT_disjoint_timer_query_webgl2' ? R : null), getParameter: k => (k === 2 ? false : 'Placa'), createQuery: () => ({}), beginQuery(_, q) { gl.q = q; }, endQuery() { gl.q.v = gasto * 1e6; }, getQueryParameter: (q, k) => (k === 6 ? true : q.v), isContextLost: () => false};
   const caiu = [], V3 = {cfg: {painel}, ponte: {caiu: m => caiu.push([m, Math.round((t - ini) / 1000)])}, imagem: {esc: 1}, sol: {shadow: {radius: 0}}, cam: {position: {x: 0, y: 0, z: 0}, quaternion: {x: 0, y: 0, z: 0, w: 1}, fov: 40}, cenas: {ocupado: () => false}, areaLivre: () => ({}), cena: {traverse: nada}, regioes: []};
@@ -16,7 +16,7 @@ async function andar({hz, custo, relogio, seg = 90, painel = false, volta = 0, g
   const medindo = F.aquecer(ren, {}, {}); for (let i = 0; i < 40 && raf.length; i++) { t += tique; for (const f of raf.splice(0)) f(t); } await medindo;
   let antes = t, livre = t, menor = 1; const fim = t + seg * 1000, l = [], quadros = []; ini = t;
   while (t < fim) {
-    do t += tique; while (t < livre - 0.01); V3.cam.position.x += 0.01; if (!F.vez(t)) continue; const dt = (t - antes) / 1000; antes = t; const s = (t - ini) / 1000; F.passar(t, dt, volta ? () => F.passeio(s, volta) : nada, () => { gasto = custo(F.nivel, V3.imagem.esc, s); }); livre = t + gasto; quadros.push([s, dt * 1000, F.nitidez]); menor = Math.min(menor, F.nitidez); if (t > fim - 10000) l.push(dt * 1000);
+    do t += tique; while (t < livre - 0.01); V3.cam.position.x += 0.01; if (!F.vez(t)) continue; const dt = (t - antes) / 1000; antes = t; const s = (t - ini) / 1000; F.passar(t, dt, volta ? () => F.passeio(s, volta, partes) : nada, () => { gasto = custo(F.nivel, V3.imagem.esc, s); }); livre = t + gasto; quadros.push([s, dt * 1000, F.nitidez]); menor = Math.min(menor, F.nitidez); if (t > fim - 10000) l.push(dt * 1000);
   }
   return {nivel: F.nivel, nitidez: +F.nitidez.toFixed(2), menor: +menor.toFixed(2), fps: +(l.length / l.reduce((a, b) => a + b, 0) * 1000).toFixed(1), pior: +Math.max(...l).toFixed(1), seg: (t - ini) / 1000, caiu, quadros: volta ? quadros : undefined};
 }
@@ -45,6 +45,9 @@ async function andar({hz, custo, relogio, seg = 90, painel = false, volta = 0, g
     const p = await dar(setores(60)), b = atrasos(p); chk(`passeio, ${nome}: pesado demais até na menor nitidez, desce de nível e para de atrasar`, p.nivel < 3 && b[VOLTAS - 1] <= 12 && b[VOLTAS - 1] < b[0] / 4, [p.nivel, b]);
     const guarda = {}, abre = () => andar({hz: 60, relogio, volta: 25, seg: 76, custo: setores(19), guarda}), g1 = atrasos(await abre()), g2 = atrasos(await abre()); chk(`passeio, ${nome}: da outra vez que abre, já sabe o que pesa desde a primeira volta`, g2[0] <= 3 && g2[0] < g1[0], [g1.slice(0, 3), g2.slice(0, 3)]);
     guarda.volta = JSON.stringify({onde: JSON.parse(guarda.volta).onde, aguenta: Array(50).fill(null)}); const z = await abre(); chk(`passeio, ${nome}: lembrança estragada não vale`, z.nivel === 3 && z.menor >= 0.75, [z.nivel, z.menor]);
+    // as partes como as do passeio de verdade: 1,6 s calma, 0,9 s de corrida. Na calma a nitidez fica parada, para a imagem não tremer; muda só na corrida
+    const partes = Array.from({length: 10}, (_, i) => [[i * 2.5, i * 2.5 + 1.6, true, [[0, 5, 0]]], [i * 2.5 + 1.6, i * 2.5 + 2.5, false, [[0, 5, 0]]]]).flat(), c = await andar({hz: 60, relogio, volta: 25, seg: 25 * VOLTAS, custo: setores(19), partes}), ac = atrasos(c), mexe = v => partes.filter(p => p[2]).filter(([de, ate]) => { const l = c.quadros.filter(q => q[0] >= v * 25 + de + 0.02 && q[0] < v * 25 + ate - 0.02).map(q => q[2]); return Math.max(...l) - Math.min(...l) > 0.001; }).length;
+    chk(`passeio, ${nome}: nas partes calmas a nitidez não se mexe, e os quadros continuam em dia`, mexe(1) + mexe(2) + mexe(3) + mexe(4) + mexe(5) === 0 && c.menor < 0.95 && ac[VOLTAS - 1] <= (relogio ? 1 : 8) && c.nivel === 3, [[0, 1, 2, 3, 4, 5].map(mexe), ac, c.menor, c.nivel]);
     const f = await dar(() => 5); chk(`passeio, ${nome}: placa folgada, imagem inteira a volta toda`, f.nivel === 3 && f.menor === 1 && Math.max(...atrasos(f)) === 0, [f.nivel, f.menor]);
   }
   console.log(falhas ? `ritmo: FALHAS: ${falhas}` : 'ritmo: tudo certo', '· verificações ok:', ok); process.exit(falhas ? 1 : 0);

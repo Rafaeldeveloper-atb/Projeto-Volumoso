@@ -356,7 +356,7 @@ window.V3 = (() => {
       const d = Math.max(0.1, _v.copy(m).applyMatrix4(o.matrixWorld).distanceTo(c.position) - raio) * menor; let a = 0, b = n; while (a < b) { const q = (a + b) >> 1; if (raios[q] >= d) a = q + 1; else b = q; } o.geometry.setDrawRange(0, a ? ate[a - 1] : 0);
     }
     for (const {l, por, perto, raio} of niveis) {
-      let a = 0, b = 0, mudou = false; for (let i = 0; i < perto.length; i++) { const e = l.ms[i].elements, p = !V3.naVista(e[12], e[13], e[14], raio, true) ? 3 : !l.leve || V3.longeDaCamera(e[12], e[13], e[14]) < l.lim * (perto[i] === 1 ? 1.1 : 1) * (V3.detalhe || 1) ? 1 : 0; if (p !== perto[i]) { perto[i] = p; mudou = true; } }
+      let a = 0, b = 0, mudou = false; for (let i = 0; i < perto.length; i++) { const e = l.ms[i].elements, p = !V3.naVista(e[12], e[13], e[14], raio, true) ? 3 : perto[i] < 2 && !V3.podeTrocar(i) ? perto[i] : !l.leve || V3.longeDaCamera(e[12], e[13], e[14]) < l.lim * (perto[i] === 1 ? 1.1 : 1) * (V3.detalhe || 1) ? 1 : 0; if (p !== perto[i]) { perto[i] = p; mudou = true; } }
       if (!mudou) continue; for (let i = 0; i < perto.length; i++) if (perto[i] !== 3) por(perto[i] ? l.im : l.leve, perto[i] ? a++ : b++, i);
       for (const [im, n] of l.leve ? [[l.im, a], [l.leve, b]] : [[l.im, a]]) { im.count = n; im.visible = n > 0; const M = im.instanceMatrix; M.updateRange.count = n * 16; M.needsUpdate = n > 0; if (im.instanceColor) { im.instanceColor.updateRange.count = n * 3; im.instanceColor.needsUpdate = n > 0; } if (im.geometry.attributes.pele) im.geometry.attributes.pele.needsUpdate = n > 0; }
     }
@@ -403,26 +403,47 @@ window.V3 = (() => {
   const silhuetas = [];
   V3.silhueta = o => { o.castShadow = true; o.receiveShadow = false; o.visible = false; silhuetas.push(o); V3.cena.add(o); return o; };
   // De perto, a peça detalhada; de longe, a leve. Distância já descontada a lente (andar por dentro usa lente aberta).
-  V3.longeDaCamera = (x, y, z) => { const c = V3.cam; return Math.hypot(c.position.x - x, c.position.y - y, c.position.z - z) * Math.tan(c.fov * Math.PI / 360) * 2.904; };
+  // No passeio já se sabe por onde ela vai passar: V3.passaPor são os pontos da parte calma que vem, ou da que está acontecendo (V3.devagar), e vale o mais
+  // perto deles. As peças se trocam no meio da corrida de um setor para o outro, no pico da velocidade e umas de cada vez (V3.solta vai de 0 a 1). Na parte
+  // calma, com a câmera girando devagar ali dentro, quem já está na tela não troca: nada pisca na frente de quem olha.
+  V3.devagar = false; V3.passaPor = null; V3.antecipa = 0.5; V3.solta = 1; V3.podeTrocar = i => V3.solta >= 1 || V3.sorte(i) < V3.solta;
+  V3.longeDaCamera = (x, y, z) => {
+    const c = V3.cam, p = c.position; let d = Math.hypot(p.x - x, p.y - y, p.z - z);
+    if (V3.passaPor) { let v = 1e9; for (const q of V3.passaPor) v = Math.min(v, Math.hypot(q[0] - x, q[1] - y, q[2] - z)); v = Math.max(v, d * V3.antecipa); d = V3.devagar ? v : Math.min(d, v); }      // antecipa: de longe ainda não é hora
+    return d * Math.tan(c.fov * Math.PI / 360) * 2.904;
+  };
 
-  // Sombra de verdade: nítida onde o objeto encosta no chão e cada vez mais macia conforme ele se afasta (luz grande de galpão).
+  // Sombra de verdade: nítida onde o objeto encosta e cada vez mais macia conforme ele se afasta (luz grande de galpão). Nenhuma conta depende do ponto
+  // da tela: com a câmera andando, a sombra fica parada no lugar dela, sem cintilar. Primeiro, uma leitura do resumo (js/fluidez.js) responde quase
+  // tudo: em volta é tudo claro, ou tudo escuro. Na beirada, o resumo diz a que altura está quem faz a sombra, e daí sai a largura da maciez.
   function sombraMacia() {
-    const K = THREE.ShaderChunk, a = K.shadowmap_pars_fragment.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = K.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )'); if (a < 0 || b < 0) return;
+    const K = THREE.ShaderChunk, a = K.shadowmap_pars_fragment.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = K.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )'), vies = 'shadowCoord.z += shadowBias;'; if (a < 0 || b < 0 || !K.shadowmap_pars_fragment.includes(vies) || !V3.ren.capabilities.isWebGL2) return;      // navegador antigo: a sombra comum do three.js
+    Object.assign(THREE.ShaderLib.physical.uniforms, V3.fluidez.daSombra);
     // As dezenas do raio dizem o nível (js/fluidez.js) e o resto, quanto ela se espalha: trocar de nível não refaz nenhum programa.
-    const le = u => `unpackRGBAToDepth( ${V3.ren.capabilities.isWebGL2 ? `textureLod( shadowMap, ${u}, 0.0 )` : `texture2D( shadowMap, ${u} )`} )`, por = k => { const v = V3.fluidez.NIVEIS.map(n => n[k]); return `nv > 2.5 ? ${v[3]} : nv > 1.5 ? ${v[2]} : nv > 0.5 ? ${v[1]} : ${v[0]}`; }, mais = k => Math.max(...V3.fluidez.NIVEIS.map(n => n[k]));
-    K.shadowmap_pars_fragment = K.shadowmap_pars_fragment.slice(0, a) + `#if defined( SHADOWMAP_TYPE_PCF_SOFT ) || defined( SHADOWMAP_TYPE_PCF )
-      float nv = floor( shadowRadius * 0.1 ), macio = shadowRadius - nv * 10.0; int busca = ${por('busca')}, filtro = ${por('filtro')}; float fb = float( busca ), ff = float( filtro );
-      const mat2 volta = mat2( -0.7373667, 0.6754927, -0.6754927, -0.7373667 );                    // um passo do ângulo áureo: as leituras se espalham por igual, sem repetir seno e cosseno
-      vec2 tx = vec2( 1.0 ) / shadowMapSize; float vai = nv > 1.5 ? 9.0 : 3.4;      // com poucas leituras, a beira da sombra é mais curta e sempre igual: lisa, sem pontinhos
-      float giro = nv < 1.5 ? 0.6 : 6.2832 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ), bl = 0.0, nb = 0.0; vec2 dir = vec2( cos( giro ), sin( giro ) ), r = dir, k = tx * vai / sqrt( fb );
-      for ( int i = 0; i < ${mais('busca')}; i ++ ) { if ( i >= busca ) break; float z = ${le('shadowCoord.xy + r * sqrt( float( i ) + 0.5 ) * k')}; r = volta * r; if ( z < shadowCoord.z ) { bl += z; nb += 1.0; } }
-      if ( nb > 0.5 ) {
-        float pen = clamp( ( shadowCoord.z - bl / nb ) * macio * 1000.0, 1.1, nv > 1.5 ? 11.0 : vai ); shadow = 0.0;
-        if ( nv > 2.5 || nb < fb - 0.5 || pen > vai ) {                          // bem no meio da sombra, nos níveis mais leves, não há o que filtrar
-          r = dir; k = tx * pen / sqrt( ff );
-          for ( int i = 0; i < ${mais('filtro')}; i ++ ) { if ( i >= filtro ) break; shadow += step( shadowCoord.z, ${le('shadowCoord.xy + r * sqrt( float( i ) + 0.5 ) * k')} ); r = volta * r; }
-          shadow /= ff;
+    const por = k => { const v = V3.fluidez.NIVEIS.map(n => n[k]); return `nv > 2.5 ? ${v[3]} : nv > 1.5 ? ${v[2]} : nv > 0.5 ? ${v[1]} : ${v[0]}`; }, mais = k => Math.max(...V3.fluidez.NIVEIS.map(n => n[k]));
+    K.shadowmap_pars_fragment = ('#ifdef USE_SHADOWMAP\n uniform highp sampler2DShadow sombraFunda; uniform highp sampler2D sombraPerto, sombraVolta; uniform highp vec4 sombraAltura; float sombraLe( vec2 g ) { return ( g.x + g.y / 255.0 ) * 28.0 - 2.0; }\n#endif\n' + K.shadowmap_pars_fragment.slice(0, a)).replace(vies, `${vies}
+      // P: o lugar no resumo; sobe: quanto a própria superfície sobe a cada ponto dele (zero num piso, muito numa parede). É o que impede uma face de se fazer sombra sozinha
+      vec2 P = shadowCoord.xy * vec2( textureSize( sombraPerto, 0 ) ), Px = dFdx( P ), Py = dFdy( P ), sobe; float alt = dot( sombraAltura, vec4( shadowCoord.xyz, 1.0 ) ), ax = dFdx( alt ), ay = dFdy( alt ), det = Px.x * Py.y - Px.y * Py.x;
+      sobe = vec2( ax * Py.y - ay * Px.y, ay * Px.x - ax * Py.x ) / ( abs( det ) < 1e-9 ? 1e-9 : det ); sobe *= min( 1.0, 2.0 / max( length( sobe ), 1e-5 ) );`) + `#if defined( SHADOWMAP_TYPE_PCF_SOFT ) || defined( SHADOWMAP_TYPE_PCF )
+      float nv = floor( shadowRadius * 0.1 ), macio = shadowRadius - nv * 10.0, rampa = abs( sobe.x ) + abs( sobe.y ); vec4 volta = texelFetch( sombraVolta, ivec2( P ), 0 ); float topo = sombraLe( volta.xy ), base = sombraLe( volta.zw );
+      if ( base > alt + 0.02 + 3.5 * rampa ) shadow = 0.0;
+      else if ( topo > alt + 0.02 - 3.5 * rampa ) {
+      #ifdef SOMBRA_CURTA
+        vec2 o = vec2( 0.8, 0.3 ) / shadowMapSize.x; shadow = 0.25 * ( textureLod( sombraFunda, shadowCoord.xyz + vec3( o, 0.0 ), 0.0 ) + textureLod( sombraFunda, shadowCoord.xyz - vec3( o, 0.0 ), 0.0 ) + textureLod( sombraFunda, shadowCoord.xyz + vec3( -o.y, o.x, 0.0 ), 0.0 ) + textureLod( sombraFunda, shadowCoord.xyz + vec3( o.y, -o.x, 0.0 ), 0.0 ) );
+      #else
+        int lado = ${por('busca')}, filtro = ${por('filtro')}; float raio = float( lado ) * 0.5, soma = 0.0, peso = 0.0, coberto = 1e3; ivec2 canto = ivec2( floor( P - raio + 0.5 ) );
+        for ( int j = 0; j < lado; j ++ ) for ( int i = 0; i < lado; i ++ ) {
+          ivec2 k = canto + ivec2( i, j ); vec4 v = texelFetch( sombraPerto, k, 0 ); vec2 d = vec2( k ) + 0.5 - P; float plano = alt + dot( sobe, d ), h = sombraLe( v.xy ) - plano - 0.5 * rampa - 0.02, w = max( 0.0, 1.0 - dot( d, d ) / ( raio * raio ) );
+          coberto = min( coberto, sombraLe( v.zw ) - plano - 0.5 * rampa ); if ( h > 0.0 ) { w *= w; soma += h * w; peso += w; }
         }
+        if ( coberto > 0.02 ) shadow = 0.0;
+        else if ( peso > 1e-4 ) {                                                // a beirada: a placa compara quatro pontos em cada leitura e mistura
+          vec2 desce = ( sobe * vec2( textureSize( sombraPerto, 0 ) ) - sombraAltura.xy ) / sombraAltura.z, r = vec2( 0.8253, 0.5646 ); const mat2 volta2 = mat2( -0.7373667, 0.6754927, -0.6754927, -0.7373667 );      // um passo do ângulo áureo: as leituras se espalham por igual
+          float pen = clamp( soma / peso / abs( sombraAltura.z ) * macio * 1000.0, 1.0, float( lado - 1 ) * 2.0 ), k = pen / ( sqrt( float( filtro ) ) * shadowMapSize.x ); shadow = 0.0;
+          for ( int i = 0; i < ${mais('filtro')}; i ++ ) { if ( i >= filtro ) break; vec2 o = r * sqrt( float( i ) + 0.5 ) * k; shadow += textureLod( sombraFunda, vec3( shadowCoord.xy + o, shadowCoord.z + dot( desce, o ) ), 0.0 ); r = volta2 * r; }
+          shadow /= float( filtro );
+        }
+      #endif
       }
     ` + K.shadowmap_pars_fragment.slice(b);
   }
@@ -497,8 +518,8 @@ window.V3 = (() => {
     sol.position.set(-42, 88, 46);
     sol.castShadow = true;
     const sm = V3.cfg.rapido || V3.fraco ? 2048 : 4096;
-    sol.shadow.mapSize.set(sm, sm);
-    Object.assign(sol.shadow.camera, {left: -68, right: 68, top: 64, bottom: -64, near: 20, far: 230});
+    sol.shadow.mapSize.set(sm, sm); if (ren.capabilities.isWebGL2) sol.shadow.map = F.mapaDeSombra(ren, sm);
+    Object.assign(sol.shadow.camera, {left: -68, right: 68, top: 64, bottom: -64, near: 20, far: 230}); sol.shadow.camera.updateProjectionMatrix();
     sol.shadow.bias = -0.0004;
     sol.shadow.normalBias = 0.05;
     sol.shadow.radius = V3.fraco ? 0.17 : 0.34;

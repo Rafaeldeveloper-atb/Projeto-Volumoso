@@ -5,7 +5,7 @@
 'use strict';
 V3.modulo('gaiolas', V3 => {
   const {G, px, pz, M, RUAS, FILL_R, mtx, semente, ZERO, ZERO0, tela, fraco} = V3, cena = V3.cena, {w: CW, d: CD, h: CH, base: CB} = V3.GAIOLA;
-  const NMAX = 640, CXMAX = 9, SCMAX = 2, NSACO = 400, NFOLHA = 448, NP = fraco ? 26 : 84, LP = fraco ? 24 : 40, LC = fraco ? 14 : 20;      // NFOLHA: quantas com rota; NP: quantas com os arames de verdade; LP: até que distância; LC: até onde vai a peça completa
+  const NMAX = 640, CXMAX = 9, SCMAX = 2, NSACO = 400, NFOLHA = 448, NP = fraco ? 48 : 112, LP = fraco ? 24 : 36, LC = fraco ? 10 : 11;      // NFOLHA: quantas com rota; NP: quantas com os arames de verdade; LP: até que distância; LC: até onde vai a peça completa
 
   // ===================== a gaiola =====================
   const R = 0.042, R2 = 0.027, X = CW / 2 - R - 0.02, Z = CD / 2 - R - 0.02, XF = X - 0.085, ZF = Z - 0.085, RD = 0.22, TOPO = CH - R, MEIO = CB + (CH - CB) * 0.47, Y0 = CB - 0.03, aco = '#b4bac3', aco2 = '#a3aab4', QR = {x: 0.55, y: 2.5};
@@ -18,7 +18,10 @@ V3.modulo('gaiolas', V3 => {
     t([[-XF, Y0, -Z], [-XF, TOPO, -Z], [XF, TOPO, -Z], [XF, Y0, -Z]]); t([[-X, TOPO, Z], [X, TOPO, Z]]);                                     // fundo e travessa da frente
     t([[-XF, CB + 0.05, Z + 0.012], [-XF, MEIO, Z + 0.012], [XF, MEIO, Z + 0.012], [XF, CB + 0.05, Z + 0.012]], R * 0.86, aco2, 0.13);         // portão baixo
     for (const s of [-1, 1]) t([[s * X, MEIO, -Z], [s * X, MEIO, Z]], R2, aco2); t([[-XF, MEIO, -Z], [XF, MEIO, -Z]], R2, aco2);
-    if (!fino) { for (const x of [-1, 1]) for (const z of [-1, 1]) o.geo(V3.torno([[0, -0.055], [0.13, -0.055], [0.13, 0.055], [0, 0.055]], fraco ? 5 : 7), '#14161b', mtx(x * (CW / 2 - 0.24), 0.13, z * (CD / 2 - 0.22), 0, 1, 1, 1, 0, Math.PI / 2)); if (meio) miudos(o); return; }
+    if (!fino) {                                                       // a roda e o garfo num bloco só
+      for (const x of [-1, 1]) for (const z of [-1, 1]) { const wx = x * (CW / 2 - 0.24), wz = z * (CD / 2 - 0.22), sobe = CB - 0.235; o.geo(V3.torno([[0, -0.07], [0.135, -0.07], [0.135, 0.07], [0, 0.07]], fraco ? 5 : meio ? 10 : 7), '#17191e', mtx(wx, 0.135, wz, 0, 1, 1, 1, 0, Math.PI / 2)); bloco(o, '#7b828d', wx, 0.135 + sobe * 0.44, wz + 0.012, 0.224, sobe * 1.1 + 0.08, 0.13); }
+      (meio ? miudos : chapas)(o); return;
+    }
     for (const s of [-1, 1]) { t([[s * X, CB + 0.07, -Z], [s * X, CB + 0.07, Z]], R2, aco2); o.cil(aco2, s * X, CB + 0.16, Z, 0.062, 0.16, {seg: 10}); o.cil(aco2, s * X, CB + 0.16, -Z, 0.062, 0.16, {seg: 10}); }   // travessa de baixo e luvas dos montantes
     for (const s of [-1, 1]) for (const y of [CB + 0.3, MEIO - 0.22]) { o.cil('#7d848f', s * (X - 0.04), y, Z + 0.02, 0.05, 0.13, {seg: 10}); o.cubo('#8a919c', s * (X - 0.045), y, Z + 0.012, 0.11, 0.05, 0.03, {b: 0.01}); }   // dobradiças do portão
     o.cubo('#c8261f', 0.2, MEIO + 0.052, Z + 0.02, 0.24, 0.036, 0.075, {b: 0.014}); o.cil('#6e7580', 0.09, MEIO + 0.05, Z + 0.02, 0.034, 0.075, {seg: 10});                                                                      // trava
@@ -28,17 +31,21 @@ V3.modulo('gaiolas', V3 => {
     o.laje('#e8ebef', QR.x, QR.y, Z + 0.052, 0.46, 0.018, 0.46, {rx: Math.PI / 2, rc: 0.04, b: 0.007}); for (const s of [-1, 1]) o.cubo('#8a919c', QR.x + s * 0.15, TOPO - 0.05, Z + 0.05, 0.05, 0.2, 0.03, {b: 0.009});          // plaquinha do QR, pendurada na travessa
     arames(o);
   }
-  function miudos(o) {                                                // o que ainda se vê de meia distância: frisos, travessas, trava, pedais e as duas plaquinhas
-    const bloco = (cor, x, y, z, w, h, d) => o.geo(V3.geo.cub, cor, mtx(x, y, z, 0, w, h, d));
-    for (const s of [-1, 1]) { bloco(aco2, s * X, CB + 0.07, 0, 0.05, 0.05, Z * 2); for (const z of [-Z, Z]) bloco(aco2, s * X, CB + 0.16, z, 0.11, 0.16, 0.11); for (const y of [CB + 0.3, MEIO - 0.22]) bloco('#8a919c', s * (X - 0.042), y, Z + 0.016, 0.1, 0.1, 0.05); bloco('#c8261f', s * (CW / 2 - 0.24), 0.27, CD / 2 - 0.06, 0.11, 0.03, 0.12); }
-    for (const s of [-1, 1]) { bloco('#8a919c', s * 0.36, CB + (CH - CB) * 0.34 + 0.3, Z + 0.05, 0.09, 0.05, 0.05); bloco('#8a919c', QR.x + s * 0.15, TOPO - 0.05, Z + 0.05, 0.05, 0.2, 0.03); } for (let i = -4; i <= 4; i++) bloco('#2a3441', i * 0.215, CB + 0.02, 0, 0.13, 0.016, CD - 0.24);
-    bloco('#c8261f', 0.2, MEIO + 0.052, Z + 0.02, 0.24, 0.036, 0.075); bloco('#e8ebef', 0, CB + (CH - CB) * 0.34, Z + 0.052, 1.02, 0.58, 0.018); bloco('#e8ebef', QR.x, QR.y, Z + 0.052, 0.46, 0.46, 0.018); arames(o);
+  const bloco = (o, cor, x, y, z, w, h, d) => o.geo(V3.geo.cub, cor, mtx(x, y, z, 0, w, h, d));
+  /** O que muda o claro e o escuro de uma gaiola mesmo de longe: as duas plaquinhas, a trava e as travessas de baixo. */
+  function chapas(o) {
+    bloco(o, '#c8261f', 0.2, MEIO + 0.052, Z + 0.02, 0.24, 0.036, 0.075); bloco(o, '#e8ebef', 0, CB + (CH - CB) * 0.34, Z + 0.052, 1.02, 0.58, 0.018); bloco(o, '#e8ebef', QR.x, QR.y, Z + 0.052, 0.46, 0.46, 0.018); for (const s of [-1, 1]) bloco(o, aco2, s * X, CB + 0.07, 0, 0.05, 0.05, Z * 2);
+  }
+  function miudos(o) {                                                // o que ainda se vê de meia distância: também os frisos, as luvas, as dobradiças e os pedais
+    chapas(o); bloco(o, '#6e7580', 0.09, MEIO + 0.05, Z + 0.02, 0.066, 0.075, 0.066);
+    for (const s of [-1, 1]) { for (const z of [-Z, Z]) bloco(o, aco2, s * X, CB + 0.16, z, 0.11, 0.16, 0.11); for (const y of [CB + 0.3, MEIO - 0.22]) bloco(o, '#8a919c', s * (X - 0.042), y, Z + 0.016, 0.1, 0.1, 0.05); bloco(o, '#c8261f', s * (CW / 2 - 0.24), 0.27, CD / 2 - 0.06, 0.11, 0.03, 0.12); }
+    for (const s of [-1, 1]) { bloco(o, '#8a919c', s * 0.36, CB + (CH - CB) * 0.34 + 0.3, Z + 0.05, 0.09, 0.05, 0.05); bloco(o, '#8a919c', QR.x + s * 0.15, TOPO - 0.05, Z + 0.05, 0.05, 0.2, 0.03); } for (let i = -4; i <= 4; i++) bloco(o, '#2a3441', i * 0.215, CB + 0.02, 0, 0.13, 0.016, CD - 0.24); arames(o);
   }
   const alto = (u, l, y1, r) => { const k = Math.min(u, l - u); return k >= r ? y1 : y1 - (r - Math.sqrt(Math.max(0, r * r - (r - k) * (r - k)))); };      // até onde o arame sobe: acompanha o canto dobrado
   const PANOS = [[[-XF, -Z], [XF, -Z], TOPO, RD], [[-X, Z], [-X, -Z], TOPO, RD], [[X, -Z], [X, Z], TOPO, RD], [[-XF, Z + 0.012], [XF, Z + 0.012], MEIO, 0.13]];
   function arames(o) {                                                // cada fio, soldado: os em pé por fora, os deitados por dentro
     const cor = new THREE.Color('#b9bfc9'), r = 0.0078, e = ZERO0.elements;
-    const fio = (a, b) => { const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).normalize(), n = Math.abs(d.y) > 0.5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), m = d.clone().cross(n), i0 = o.pos.length / 3; for (const p of [a, b]) for (let k = 0; k < 4; k++) { const c = Math.cos(k * Math.PI / 2 + 0.6), s = Math.sin(k * Math.PI / 2 + 0.6), x = n.x * c + m.x * s, y = n.y * c + m.y * s, z = n.z * c + m.z * s; o.vert(e, p[0] + x * r, p[1] + y * r, p[2] + z * r, x, y, z, cor); } for (let k = 0; k < 4; k++) { const q = (k + 1) % 4; o.ind.push(i0 + k, i0 + 4 + k, i0 + q, i0 + q, i0 + 4 + k, i0 + 4 + q); } };
+    const fio = (a, b) => { const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).normalize(), n = Math.abs(d.y) > 0.5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), m = d.clone().cross(n), i0 = o.pos.length / 3; for (const p of [a, b]) for (let k = 0; k < 4; k++) { const c = Math.cos(k * Math.PI / 2 + 0.6), s = Math.sin(k * Math.PI / 2 + 0.6), x = n.x * c + m.x * s, y = n.y * c + m.y * s, z = n.z * c + m.z * s; o.vert(e, p[0] + x * r, p[1] + y * r, p[2] + z * r, x, y, z, cor); } for (let k = 0; k < 4; k++) { const q = (k + 1) % 4; o.ind.push(i0 + k, i0 + q, i0 + 4 + k, i0 + q, i0 + 4 + q, i0 + 4 + k); } };      // a face é a de fora: ao contrário, o fio se acendia do lado da sombra
     for (const [a, b, y1, rd] of PANOS) {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, n = Math.round(l / 0.108), nx = -dz * 0.011, nz = dx * 0.011, h = y1 - CB, q = Math.round(h / 0.21);
       for (let i = 1; i < n; i++) { const u = i / n * l, x = a[0] + dx * u + nx, z = a[1] + dz * u + nz; fio([x, CB - 0.02, z], [x, alto(u, l, y1, rd), z]); }
@@ -58,22 +65,30 @@ V3.modulo('gaiolas', V3 => {
     const k = Math.round(per[N] / 0.96) / per[N]; (simples ? [[0, -0.1, 0], [0, 0.095, 0.25]] : [[0.04, -0.12, -0.8], [0, -0.095, 0], [0, 0.08, 0], [0.04, 0.105, 0.8]]).forEach(([d, y, ny], j) => { for (let i = 0; i <= N; i++) { const [x, z, nx, nz] = c[i % N], l = Math.hypot(1, ny); pos.push(x - nx * d, CB - 0.075 + y, z - nz * d); nor.push(nx / l, ny / l, nz / l); uv.push(per[i] * k, [0.02, 0.12, 0.88, 0.98][j]); } if (j) for (let i = 0; i < N; i++) { const a = (j - 1) * (N + 1) + i; ind.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); } });
     return V3.malha(pos, nor, ind, uv);
   }, faixa = borda(false), faixaErma = borda(true);
-  // de longe o arame é uma textura: vira o véu cinza do desenho
+  // De longe o arame é uma textura: no verde, a grossura do de verdade; no azul, uma maior, para a tela da gaiola aparecer na visão geral; no vermelho, o claro e o
+  // escuro da maior. Uma vira a outra aos poucos, conforme a distância (matPano): perto da troca de peça, a gaiola tem a mesma luz da de arames de verdade.
   const arame = tela(512, 512, (g, w) => {
-    g.clearRect(0, 0, w, w); const fio = (x, y, l, a, e) => { const h = l > a, q = h ? g.createLinearGradient(0, y - e / 2, 0, y + e / 2) : g.createLinearGradient(x - e / 2, 0, x + e / 2, 0); q.addColorStop(0, 'rgba(210,214,222,.95)'); q.addColorStop(0.4, '#ffffff'); q.addColorStop(1, 'rgba(112,118,130,.95)'); g.fillStyle = q; if (h) g.fillRect(0, y - e / 2, w, e); else g.fillRect(x - e / 2, 0, e, w); };
-    for (let i = 0; i < 4; i++) fio(0, (i + 0.5) * w / 4, w, 1, 15); for (let i = 0; i < 8; i++) fio((i + 0.5) * w / 8, 0, 1, w, 15);
+    g.fillStyle = '#ff0000'; g.fillRect(0, 0, w, w); const fio = (x, y, l, a, e, cor) => { g.fillStyle = cor; if (l > a) g.fillRect(0, y - e / 2, w, e); else g.fillRect(x - e / 2, 0, e, w); };
+    for (const [e, cor] of [[15, '#ff00ff'], [9.5, '#ffffff']]) { for (let i = 0; i < 4; i++) fio(0, (i + 0.5) * w / 4, w, 1, e, cor); for (let i = 0; i < 8; i++) fio((i + 0.5) * w / 8, 0, 1, w, e, cor); }
   }, {repete: true});
   const pano = (() => {
     const pos = [], nor = [], uv = [], ind = [];
     for (const [a, b, y1, rd] of PANOS) {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, i0 = pos.length / 3, us = [0, rd * 0.3, rd, l - rd, l - rd * 0.3, l];
-      for (const u of us) for (const y of [CB, alto(u, l, y1, rd)]) { pos.push(a[0] + dx * u, y, a[1] + dz * u); nor.push(-dz, 0.25, dx); uv.push(u / 0.864, y / 0.84); }
+      for (const u of us) for (const y of [CB, alto(u, l, y1, rd)]) { pos.push(a[0] + dx * u, y, a[1] + dz * u); nor.push(0, 1, 0); uv.push(u / 0.864, y / 0.84); }
       for (let i = 0; i < us.length - 1; i++) { const q = i0 + i * 2; ind.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
     }
     return V3.malha(pos, nor, ind, uv);
   })();
 
-  const matAco = V3.mat('#ffffff', {vertexColors: true, roughness: 0.38, metalness: 0.42, envMapIntensity: 1.05}), matPano = V3.mat('#a9afb9', {map: arame, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false, roughness: 0.42, metalness: 0.4});
+  const matAco = V3.mat('#ffffff', {vertexColors: true, roughness: 0.38, metalness: 0.42, envMapIntensity: 1.05}), matPano = V3.mat('#e4e6ea', {map: arame, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, roughness: 0.6, metalness: 0.2, envMapIntensity: 1.4});
+  matAco.defines.SOMBRA_CURTA = matPano.defines.SOMBRA_CURTA = '';      // num tubo ou num arame, fininhos, não se vê a maciez da sombra: a conta curta basta
+  // vLonge: a distância, já descontada a lente, como em V3.longeDaCamera. O fio deitado pega a luz do alto, e isso vale para os quatro lados
+  matPano.onBeforeCompile = s => {
+    s.vertexShader = 'varying float vLonge;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLonge = - mvPosition.z * 2.904 / projectionMatrix[ 1 ][ 1 ];');
+    s.fragmentShader = 'varying float vLonge;\n' + s.fragmentShader.replace('#include <map_fragment>', `vec4 fio = texture2D( map, vUv ); float vai = smoothstep( ${(LP + 2).toFixed(1)}, ${(LP + 16).toFixed(1)}, vLonge ); diffuseColor.rgb *= mix( 1.0, 0.08, vai ); diffuseColor.a *= mix( fio.g, fio.b, vai );`)
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal = normal * faceDirection;', ''));
+  };
   const peca = (geo, mat, n, o = {}) => { const im = V3.instanciar(geo, mat, n, o.pele); for (let i = 0; i < n; i++) im.setMatrixAt(i, ZERO); im.castShadow = false; im.name = 'gaiola'; if (o.so) V3.silhueta(im); else cena.add(im); return im; };
   // Os quatro jogos de peças de uma gaiola: 1, bem longe; 2, de longe; 3, de perto; 4, ao lado da câmera. Quem usa qual, e quem fica de fora, se escolhe
   // na hora de desenhar, mais abaixo.
@@ -171,7 +186,7 @@ V3.modulo('gaiolas', V3 => {
   // ---------- só vai para a placa de vídeo o que a câmera vê ----------
   // As gaiolas à vista ficam juntas no começo de cada lote, na ordem da lista. g.n: o jogo de peças (0: fora da vista). g.e, g.fx, g.t, g.c e g.sa: o
   // lugar dela no lote do corpo, da faixa, do pano, das caixas e dos sacos (g.e < 0: em nenhum); g.nc e g.ns: quantas caixas e quantos sacos entraram.
-  const LOTES = [...new Set(JOGOS.flatMap(j => Object.values(j || {})).filter(Boolean))], daqui = new THREE.Vector3(1e9, 0, 0), RAIO = Math.hypot(CW, CH, CD) / 2; let refazer = true, revejo = false, olhei = -1, vez = -1e9;
+  const LOTES = [...new Set(JOGOS.flatMap(j => Object.values(j || {})).filter(Boolean))], RAIO = Math.hypot(CW, CH, CD) / 2; let refazer = true, revejo = false, olhei = -1;
   const rever = g => { g.rever = revejo = true; }, copiar = (a, k, de, i, t) => { for (let p = k * t, q = i * t, f = q + t; q < f;) a[p++] = de[q++]; };
   function por(g) {
     const J = JOGOS[g.n], m = g.m.elements; copiar(J.corpo.instanceMatrix.array, g.e, m, 0, 16); copiar(J.faixa.instanceMatrix.array, g.fx, m, 0, 16); if (J.pano) copiar(J.pano.instanceMatrix.array, g.t, m, 0, 16);
@@ -192,19 +207,19 @@ V3.modulo('gaiolas', V3 => {
     }
     for (const im of LOTES) if (im.count) for (const a of [im.instanceMatrix, im.geometry.attributes.pele]) if (a) { a.updateRange.offset = 0; a.updateRange.count = im.count * a.itemSize; a.needsUpdate = true; }
   }
-  /** g.perto: 1, usa a peça com os arames de verdade; 2, a completa (com folga, para não ficar trocando na divisa); 0, uma das de longe. */
+  /** g.perto: 1, usa a peça com os arames de verdade; 2, a completa (com folga, para não ficar trocando na divisa); 0, uma das de longe. Só quem está à
+   *  vista entra na conta, e ela se refaz a cada passo da câmera: uma gaiola já entra na tela com a peça certa, e só troca lá longe, onde não se nota. */
+  const fica = g => +(g.perto > 0 && g.n > 0 && !V3.podeTrocar(g.i));     // já está com a peça, e agora não é hora de trocar
   function escolher() {
-    const l = [], vale = (g, p) => { if (g.perto !== p) { g.perto = p; rever(g); } };
-    for (const g of lista) if (g) { g.longe = g.s > 0.001 ? V3.longeDaCamera(g.x, 1.4, g.z) : 1e9; if (g.longe < LP * (g.perto ? 1.12 : 1)) l.push(g); else vale(g, 0); }
-    l.sort((a, b) => a.longe - b.longe).forEach((g, i) => vale(g, i >= NP ? 0 : g.longe < LC * (g.perto > 1 ? 1.12 : 1) ? 2 : 1));
+    const l = [], vale = (g, p) => { if (g.perto !== p && (!g.n || V3.podeTrocar(g.i))) { g.perto = p; rever(g); } };
+    for (const g of lista) if (g) { g.longe = aVista(g) ? V3.longeDaCamera(g.x + g.dx, 1.4, g.z + g.dz) : 1e9; if (g.longe < LP * (g.perto ? 1.12 : 1) || fica(g)) l.push(g); else vale(g, 0); }
+    if (l.length > NP) l.sort((a, b) => fica(b) - fica(a) || a.longe - b.longe); l.forEach((g, i) => vale(g, i >= NP ? 0 : g.longe < LC * (g.perto > 1 ? 1.12 : 1) ? 2 : 1));
   }
-  function jogoDe(g) {
-    const x = g.x + g.dx, z = g.z + g.dz; if (g.s <= 0.001 || !V3.naVista(x, g.y + CH / 2, z, RAIO, true)) return 0;
-    return g.perto ? 2 + g.perto : V3.longeDaCamera(x, 1.4, z) > V3.ermo * (g.n === 1 ? 1.35 : 1.4) ? 1 : 2;
-  }
+  const aVista = g => g.s > 0.001 && V3.naVista(g.x + g.dx, g.y + CH / 2, g.z + g.dz, RAIO, true);
+  function jogoDe(g) { return !aVista(g) ? 0 : g.perto ? 2 + g.perto : V3.longeDaCamera(g.x + g.dx, 1.4, g.z + g.dz) > V3.ermo * (g.n === 1 ? 1.35 : 1.4) ? 1 : 2; }
   // na hora de desenhar, com a câmera já no lugar: o primeiro quadro depois de um corte (a saída do modo standby) já sai inteiro
-  V3.aoDesenhar((dt, t, agora) => {
-    const c = V3.cam.position, girou = V3.olhou !== olhei; olhei = V3.olhou; if (agora - vez > 220 || c.distanceTo(daqui) > 12) { vez = agora; daqui.copy(c); escolher(); }
+  V3.aoDesenhar(() => {
+    const girou = V3.olhou !== olhei; olhei = V3.olhou; if (girou || revejo) escolher();
     if (girou || revejo) { revejo = false; for (const g of lista) if (g && (girou || g.rever)) { g.rever = false; const n = jogoDe(g); if (n !== g.n) { g.n = n; refazer = true; } } }
     if (refazer) arrumar();
   });
