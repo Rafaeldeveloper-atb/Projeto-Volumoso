@@ -237,8 +237,10 @@ function tela(V3) {
   {
     if (T && !V3.cfg.painel) desenharTempo();
     // Os primeiros quadros são os mais pesados: é quando a placa de vídeo prepara tudo. Eles passam atrás da tela de carregamento, até o galpão correr liso.
-    const firme = V3.cfg.passo ? Promise.resolve() : (async () => { const ini = performance.now(); let antes = ini, bons = 0; while (bons < 4 && antes - ini < 2200) { await new Promise(requestAnimationFrame); const t = performance.now(); bons = t - antes < 40 ? bons + 1 : 0; antes = t; } })();
-    firme.then(() => { V3.fluidez.aprender(); V3.fluidez.abriu = performance.now(); carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700); });
+    const firme = V3.cfg.passo ? Promise.resolve() : (async () => { const ini = performance.now(), l = []; let antes = ini, bons = 0; while (bons < 4 && antes - ini < 2200) { await new Promise(requestAnimationFrame); const t = performance.now(), ms = t - antes; l.push(ms); bons = ms < 40 ? bons + 1 : 0; antes = t; } V3.fluidez.lento = bons < 4 && !V3.cfg.rapido && !(l.slice(-5).sort((a, b) => a - b)[2] < 120); })();      // lento: menos de 8 quadros por segundo
+    // O voo da abertura começa antes de a tela de carregamento sair: ninguém vê a visão geral piscar antes dele. Carga comprida demais, ou placa que não dá conta: sem voo.
+    const voa = () => V3.cfg.abertura && !calmo && !V3.fluidez.lento && (V3.cfg.rapido || performance.now() < 12000) && V3.vistas.atual().tipo === 'geral';
+    firme.then(() => { if (voa()) V3.vistas.abertura(); else if (V3.cfg.abertura) V3.ponte.filme(false); V3.fluidez.aprender(); V3.fluidez.abriu = performance.now(); carga.classList.add('fora'); setTimeout(() => { carga.hidden = true; }, 700); });
     const volta = (() => { try { const v = JSON.parse(sessionStorage.getItem('galpao4d.volta')); return v && Date.now() - v.quando < 60000 ? v : null; } catch (e) { return null; } })();      // a página se abriu de novo porque a placa de vídeo soltou: volta para onde estava
     if (volta && !V3.cfg.painel && !V3.travado) { irPara('geral', 1); if (T && volta.hora !== null) { T.ir(volta.hora); desenharTempo(); } voar(volta.p, volta.a, 1); marcarVista(null); return; }
     const pedida = NOMES.includes(V3.cfg.vista) ? V3.cfg.vista : '', v = pedida || (calmo || V3.cfg.painel ? 'geral' : 'planta');

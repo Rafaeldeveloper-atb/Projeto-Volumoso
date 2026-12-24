@@ -27,6 +27,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .m4d :is(.bar,.zoom,.search,#falta){transition:opacity .35s,visibility .35s}
 .m4d .panel{transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .35s,visibility .35s}
 .m4d-filme :is(.bar,.zoom,.panel,.search,#falta,#toast){opacity:0;visibility:hidden;pointer-events:none}
+/* na abertura do 4D as barras esperam: a entrada delas começa quando a câmera está chegando */
+.m4d-abre :is(.bar,.zoom,.search,#falta){opacity:0;visibility:hidden;pointer-events:none;animation:none;transition:none}
 .stage{position:absolute;left:0;top:0;transform-origin:0 0;--inv:1;--u:1}
 .stage.fly{transition:transform .7s cubic-bezier(.5,0,.2,1)}
 .stage.glide{transition:transform .7s cubic-bezier(.3,0,.2,1)}

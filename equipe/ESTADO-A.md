@@ -1,6 +1,6 @@
 # Estado da Frente A
 
-**A1, A2, A3 e A5 prontas, e o trabalho da Frente B ligado no painel.** 23/12/2026, à noite. Junto com o `23f69a5` da Frente B. A seguir: a abertura, a A4 (conferência), A6, A7, A8 e A9.
+**A1, A2, A3 e A5 prontas, o trabalho da Frente B ligado no painel e a abertura feita.** 23/12/2026, à noite. Junto com o `23f69a5` da Frente B. A seguir: a A4 (conferência), A6, A7, A8 e A9.
 
 ## Onde está
 
@@ -19,12 +19,13 @@
 | A4 · Troca do mapa no painel | Quase. Lado, rua, rota, sombra, XPT, busca, Ver tudo, Expedição, voltar e zoom já movem o 4D. Falta conferir um por um, no teste da A7 |
 | A5 · Painel da direita e botões | Pronto. A ficha é só a placa, os quadradinhos e a sombra; o resto mora no botão ⋯. Um botão na coluna do zoom abre visão geral, planta de cima, por dentro e passeio |
 | A6 · Uso contínuo | Uma parte já feita pela Frente B |
-| A7 · Testes do painel com o 4D | Existem o do dia, o da ponte, o dos rótulos, o do diretor e o das vistas. Falta juntar a conferência da A4 |
+| A7 · Testes do painel com o 4D | Existem o do dia, o da ponte, o dos rótulos, o do diretor, o das vistas e o da abertura. Falta juntar a conferência da A4 |
 | A8 · Veículos | Falta |
 | A9 · Goleiro e áreas | Falta |
 | B2 · Diretor | Pronto, feito por esta frente a partir da receita da Frente B |
 | B7 e B3 no painel | O passeio, o modo standby e as vistas conferidos dentro do painel |
-| B4 · Abertura, B7 · recebimento para, B8 · a parte de cima | Falta |
+| B4 · Abertura | Pronta, feita por esta frente. O voo sai de baixo, do Flow, recua por cima da esteira, sobe e abre a visão geral, em menos de 8 segundos. Vem uma vez, quando o sistema carrega. As barras do painel entram quando a câmera está chegando. Um toque ou uma tecla levam para o fim |
+| B7 · recebimento para, B8 · a parte de cima | Falta |
 
 ## O que esta frente criou ou mudou: leia por aqui
 
@@ -47,8 +48,9 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 
 | Arquivo | O que mudou |
 |---|---|
-| `galpao/js/app.js` | `V3.noPasseio()`; outra vista pedida para o passeio; no standby, a vista nova fica para a volta. No painel: `V3.vistas.sair()`, o passeio do botão dá uma volta só, e o toque no "por dentro" anda em vez de abrir ficha |
-| `galpao/js/camera.js` | A vista `ruas` (só as ruas e as sombras dos dois lados, o maior possível) e a opção `xpt: true` nela e em `lado`, para o "Ver no mapa" |
+| `galpao/cenas/abertura.js` | O voo inteiro (B4) |
+| `galpao/js/app.js` | Com `?abertura`, o voo começa antes de a tela de carregamento sair; `V3.fluidez.lento`: a placa não deu conta dos primeiros quadros, e não há voo. `V3.noPasseio()`; outra vista pedida para o passeio; no standby, a vista nova fica para a volta. No painel: `V3.vistas.sair()`, o passeio do botão dá uma volta só, e o toque no "por dentro" anda em vez de abrir ficha |
+| `galpao/js/camera.js` | `V3.filmarPor(paradas, espera)`: um voo só por várias paradas, com a curva suave. Parar a abertura leva para a visão geral sem tranco. A vista `ruas` (só as ruas e as sombras dos dois lados, o maior possível) e a opção `xpt: true` nela e em `lado`, para o "Ver no mapa" |
 | `galpao/js/diretor.js` | O diretor inteiro (B2) |
 | `galpao/cenas/motor.js` | `V3.cenas.abrir(nome)`: uma rodada sem roteiro, para o diretor; e `espera(seg, ate)`, que larga a espera quando chega serviço |
 | `galpao/cenas/poses.js` | A espera de quem bipou larga na hora quando chega outro bip (`ate`) |
@@ -62,7 +64,8 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 
 1. **Um bip acordava o modo standby.** Qualquer aviso do painel contava como toque da pessoa, porque o galpão era avisado de "janela aberta ou fechada" a cada mudança da página. Agora só quando muda de verdade (`js/painel/mapa4d.js`, `cobrir`). Está no teste das vistas.
 2. **No passeio e no standby** os rótulos ficavam na tela, e um bip ainda chamava gente para a frente da câmera.
-3. **Quem espera escondido a vez de entrar** pelo portão não é mais emprestado para outra cena (`galpao/cenas/motor.js`, `galpao/js/pessoas.js`).
+3. **Um arquivo do painel ia com número de versão fixo** (`js/painel/vistas.js?v=0`): o navegador podia guardar a versão velha. O teste das versões agora acusa qualquer número errado.
+4. **Quem espera escondido a vez de entrar** pelo portão não é mais emprestado para outra cena (`galpao/cenas/motor.js`, `galpao/js/pessoas.js`).
 
 ## Para a Frente B: o que já dá para usar
 

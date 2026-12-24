@@ -5,24 +5,25 @@
 'use strict';
 const MAPA_PADRAO = '2d';
 const MAPA4D = window.MAPA4D = (() => {
-  const GALPAO = 'galpao/index.html?v=7fb68c3b&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
+  const GALPAO = 'galpao/index.html?v=c6175968&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
   const PASSO = 500, PARADO = 4;                                       // olha se o galpão está vivo a cada PASSO ms; PARADO olhadas sem um quadro novo: travou
   const SEM_ANDAR = 15000, NO_MAXIMO = 45000;                          // a paciência com a carga: sem nenhum avanço, e no máximo
   const ERROS = 3, JANELA = 5000;                                      // três erros em 5 s: alguma coisa quebrou de vez
+  const ESPERA = 12000;                                                // carga mais comprida que isto: as barras do painel entram, e não há voo de abertura (galpao/js/app.js conta o mesmo tempo)
   const VOLTAS = [5000, 60000, 300000, 600000], FIRME = 600000;        // depois de cair ele tenta voltar, por trás da planta: em 5 s, 1 min, 5 min e, daí em diante, a cada 10 min. Dez minutos firme zeram a conta
   const url = new URLSearchParams(location.search), pedido = url.get('mapa');
   const quer = !window.REPLICA && (pedido === '4d' || pedido === '2d' ? pedido : MAPA_PADRAO) === '4d';      // REPLICA: é o galpão que está mostrando o painel, numa cena
   const deTeste = ['rapido', 'semao'].filter(k => url.has(k)).map(k => '&' + k).join('');                      // imagem simples, para os testes sem placa de vídeo
   let quadro = null, fase = 'fora', relogio = 0, vigia = null, voltas = 0, abriuUmaVez = false;      // fase: 'fora' | 'montando' | 'vivo'
-  let desde = 0, andou = 0, olhou = 0, ultimo = -1, parado = 0, janelaAnda = false, erros = [], nasceu = 0, mostrado = '', aceso = 'null', coberto = false, cheio = false;      // cheio: o passeio ou o "por dentro" está com a tela inteira
+  let desde = 0, andou = 0, olhou = 0, ultimo = -1, parado = 0, janelaAnda = false, erros = [], nasceu = 0, mostrado = '', aceso = 'null', coberto = false, cheio = false, abre = false;      // cheio: o passeio ou o "por dentro" está com a tela inteira; abre: o galpão que vai nascer começa com o voo da abertura
   const la = () => { try { return quadro && quadro.contentWindow.V3 || null; } catch (e) { return null; } };      // página de erro do navegador: não dá para olhar dentro
   /** Chama o galpão sem deixar um erro de lá atrapalhar o painel. false: deu erro. */
   const pedir = f => { const V = la(); if (!V || !V.ponte) return true; try { f(V); return true; } catch (e) { console.error(e); return false; } };
-  const vivo = () => fase === 'vivo', naTela = () => document.body.classList.contains('m4d');
+  const vivo = () => fase === 'vivo', naTela = () => document.body.classList.contains('m4d'), abrindo = () => document.body.classList.contains('m4d-abre');
   const cheia = () => $$('.sheet').some(e => !e.hidden);               // Ver tudo, Expedição ou Vagas por cima do mapa
 
   function criar() {
-    quadro = document.createElement('iframe'); quadro.title = 'Galpão 4D do volumoso'; quadro.src = GALPAO + deTeste;
+    quadro = document.createElement('iframe'); quadro.title = 'Galpão 4D do volumoso'; quadro.src = GALPAO + deTeste + (abre ? '&abertura' : ''); abre = false;
     fase = 'montando'; desde = andou = olhou = performance.now(); ultimo = -1; parado = 0; erros = [];
     quadro.addEventListener('load', chegou); map.append(quadro); clearInterval(relogio); relogio = setInterval(olhar, PASSO);
   }
@@ -49,7 +50,7 @@ const MAPA4D = window.MAPA4D = (() => {
     fase = 'vivo'; abriuUmaVez = true; nasceu = performance.now(); ultimo = -1; document.body.classList.add('m4d'); figurasProntas = false;
     if (!vigia) { vigia = new MutationObserver(() => { if (vivo()) cobrir(); }); vigia.observe(document.body, {subtree: true, attributes: true, attributeFilter: ['hidden']}); }
     mostrado = ''; aceso = 'null'; coberto = false; mostrar(); cobrir(); if (st.v !== 'home') ver();
-    carregarPlanta();                                                  // a reserva fica pronta para entrar
+    if (!abrindo()) carregarPlanta();                                  // a reserva fica pronta para entrar. Com o voo da abertura, só quando ele está acabando
   }
   /** O galpão sai e a planta de sempre entra. motivo: 'placa' (de vídeo) | 'página' | 'versão' | 'demora' | 'parou' | 'erro' | 'montagem' ou o texto da tela dele. */
   function cair(motivo) {
@@ -93,7 +94,12 @@ const MAPA4D = window.MAPA4D = (() => {
   return {
     motivo: '', vivo, naTela, mandar, mostrar, acender, ver,                             // naTela: no lugar da planta, já pronto ou ainda abrindo
     /** Abre o galpão no lugar da planta. false: aqui vale a planta. */
-    abrir() { if (quer) { document.body.classList.add('m4d'); criar(); } return quer; },
+    abrir() {
+      if (!quer) return false; document.body.classList.add('m4d'); abre = !RM && !location.hash.slice(1) && (!deTeste || url.has('abertura'));      // quem volta para um lado, pelo endereço, vai direto para ele
+      if (abre) { MAPA4D.filme('abertura'); if (!deTeste) setTimeout(() => { if (fase === 'montando') MAPA4D.filme(false); }, ESPERA); } criar(); return true;
+    },
+    /** Um toque ou uma tecla no meio da abertura: ela vai depressa para o fim. */
+    pular() { if (vivo()) pedir(V => V.vistas.parar()); },
     aproximar(passo) { if (vivo()) pedir(V => V.vistas.aproximar(passo)); },
     /** Uma vista do botão (vistas.js): 'geral' | 'planta' | 'dentro' | 'passeio'. O teclado vai junto, para andar e para o Esc. */
     vista(v) { if (!vivo()) return; pedir(V => V.ponte.ver({tipo: v})); if (v === 'dentro' || v === 'passeio') quadro.contentWindow.focus(); },
@@ -105,8 +111,8 @@ const MAPA4D = window.MAPA4D = (() => {
     tecla(k) { if (k === 'Escape') escapar(); },
     /** Só o mapa na tela: nem Ver tudo, Expedição ou Vagas, nem janela nenhuma, nem busca pela metade. Só assim o modo standby começa. */
     ocioso() { const e = document.activeElement; return !$$('.sheet,.dlg').some(j => !j.hidden) && !(e && e.tagName === 'INPUT' && e.value); },
-    /** Alguém tomou a tela, e as barras do painel somem enquanto durar: true (modo standby), 'passeio' ou 'dentro'. false: acabou. */
-    filme(quem) { cheio = typeof quem === 'string'; document.body.classList.toggle('m4d-filme', !!quem); tomouTela(cheio ? quem : ''); },
+    /** Alguém tomou a tela, e as barras do painel somem enquanto durar: 'abertura', true (modo standby), 'passeio' ou 'dentro'. false: acabou. */
+    filme(quem) { const voo = quem === 'abertura', acabou = !voo && abrindo(), c = document.body.classList; cheio = !voo && typeof quem === 'string'; c.toggle('m4d-abre', voo); c.toggle('m4d-filme', !voo && !!quem); tomouTela(cheio ? quem : ''); if (acabou && vivo()) carregarPlanta(); },
     livre() { if (document.body.classList.contains('m4d-filme')) return {x0: 0, y0: 0, x1: innerWidth, y1: innerHeight}; const I = insets(); return {x0: I.l, y0: I.t, x1: innerWidth - I.r, y1: innerHeight - I.b}; },
     tocou(o) {
       const c = o.tipo === 'gaiola' && S.cages.find(c => c.id === o.id), lado = c ? c.side : o.lado;
@@ -117,3 +123,4 @@ const MAPA4D = window.MAPA4D = (() => {
     },
   };
 })();
+addEventListener('keydown', e => { if (document.body.classList.contains('m4d-abre')) { e.stopImmediatePropagation(); MAPA4D.pular(); } }, true);      // uma tecla no meio da abertura só leva para o fim dela

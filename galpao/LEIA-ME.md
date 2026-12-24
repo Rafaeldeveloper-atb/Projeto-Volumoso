@@ -158,6 +158,16 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 
 **Falta:** ligar uma cena na outra sem corte seco, ajustar o ritmo e pôr legendas curtas. **É a última a ligar:** só depois das cenas 1 a 3.
 
+## 10. A abertura · `cenas/abertura.js`
+
+**Pronta.** Um voo só, sem corte, de menos de 8 segundos: sai de baixo, do fundo do galpão, onde o Flow etiqueta; recua por cima da esteira, entre as gaiolas; sobe por cima da planta e abre a visão geral.
+
+- As paradas estão em `VOO`. Entre uma e outra, a câmera não para: quem faz a curva é `V3.filmarPor(paradas, espera)`, de `js/camera.js`.
+- Nunca menos de 22 graus de inclinação: abaixo disso o telhado aparece no meio do caminho.
+- Um toque, um clique, a roda do mouse ou uma tecla levam depressa para o fim, sem abrir nada.
+- Sem voo: quem pede pouco movimento no aparelho, carga comprida demais e placa de vídeo que não dá conta. O mapa abre direto na visão geral.
+- `?abertura` no endereço pede o voo (é o que o painel faz). `?cena=abertura` ensaia, em volta.
+
 ---
 
 # Pronto quando

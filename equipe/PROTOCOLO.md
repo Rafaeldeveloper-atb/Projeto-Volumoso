@@ -144,11 +144,12 @@ V3.diretor = {
 V3.vistas = {
   ir(v, {ja} = {}),       // Promise<boolean>: true quando a câmera chegou, false se foi interrompida; ja: sem voo
   aproximar(passo),       // +1 aproxima, -1 afasta
-  abertura(),             // Promise: o voo do drone, que termina na visão geral
-  parar(),                // abertura: pula para o fim. Passeio: para e chama V3.ponte.filme(false). Voo comum: fica onde está
+  abertura(),             // Promise: o voo do drone, que termina na visão geral (true: foi até o fim)
+  parar(),                // abertura: vai depressa para o fim, sem tranco. Passeio: para e chama V3.ponte.filme(false). Voo comum: fica onde está
   atual(),                // a vista de agora
   sair()                  // no painel: acaba o passeio ou o "por dentro", e a câmera volta ao ponto exato de onde saiu
 }
+V3.filmarPor(paradas, espera)   // um voo só, sem parar, por várias paradas: [segundo, x, y, z, distância, inclinação, giro, lente] em graus, ou [segundo, vista]
 // v = {tipo: 'geral' | 'planta' | 'dentro' | 'passeio'} | {tipo: 'lado' | 'xpt', lado: 'A'} | {tipo: 'rua', lado: 'B', rua: 3} | {tipo: 'pontos', pontos: [[x, z], …]}
 ```
 
@@ -175,7 +176,7 @@ V3.areaLivre()            // {x0, y0, x1, y1} em pixels: a parte da tela que o p
 // galpao/js/ponte.js
 V3.ponte.tocou(o)         // {tipo: 'gaiola', id} | {tipo: 'rua', lado, rua} | {tipo: 'xpt', lado} | {tipo: 'area', nome: 'big' | 'tint'} | {tipo: 'nada'}
 V3.ponte.tecla('Escape')  // o painel decide o que fechar
-V3.ponte.filme(quem)      // quem tomou a tela inteira: true (modo standby), 'passeio' ou 'dentro'; false: acabou. As barras do painel somem enquanto dura
+V3.ponte.filme(quem)      // quem tomou a tela inteira: 'abertura', true (modo standby), 'passeio' ou 'dentro'; false: acabou. As barras do painel somem enquanto dura
 V3.ponte.saiu()           // a pessoa mexeu na câmera
 V3.ponte.ocioso()         // só o mapa na tela, sem janela aberta: o modo standby pode começar
 V3.ponte.mostrar({lado, rua, rota, ids, escolhida, nomes, falta, contas, sobras, paradas})   // o que fica em foco e o que se lê (js/rotulos.js)
@@ -265,10 +266,11 @@ No começo da sessão, cada uma revisa a última entrega da outra no que toca os
 | "Ver rotas no mapa", "Ver no mapa", a rua fora de uso, o destaque da rua, da gaiola e da rota (A3) | A | painel, nos dois mapas |
 | O diretor (B2): o bip de coletor ou celular vira animação na rua que está aberta | A e B | painel com `?mapa=4d` |
 | A ficha da rua, à direita, e o botão das vistas do 4D (A5) | A | painel |
+| A abertura (B4): o voo do drone, do Flow até a visão geral | A | painel com `?mapa=4d` |
 
 ## 12. Pendências de integração
 
-- **Abertura (B4)**, "recebimento para" (B7) e a parte de cima (B8): esboços, com `pronta: false`. A Frente A faz o que couber na sessão dela e registra no seu `ESTADO`.
+- **"Recebimento para" (B7)** e a parte de cima (B8): esboços, com `pronta: false`. A Frente A faz o que couber na sessão dela e registra no seu `ESTADO`.
 - **Veículos (A8) e áreas (A9):** esboços, com `pronta: false`.
 - **O padrão do painel** continua `2d` até o dono aprovar o 4D (`MAPA_PADRAO`, em `js/painel/mapa4d.js`).
 - **Guia do galpão (B9):** a parte 7 de `galpao/LEIA-ME.md` ainda diz que Área PS, quem abastece e recebimento ficam em `cenas/areas.js`. Ficam em `cenas/topo.js`.

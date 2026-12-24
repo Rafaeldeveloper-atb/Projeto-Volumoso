@@ -76,11 +76,25 @@ V3.modulo('vistas', V3 => {
     const de = numeros(cam.position, ctl.target, cam.fov), ate = numeros(new THREE.Vector3(...p), new THREE.Vector3(...a), fovDe(fov)), gira = Math.atan2(Math.sin(ate[5] - de[5]), Math.cos(ate[5] - de[5])), anda = Math.hypot(ate[0] - de[0], ate[2] - de[2]), perto = Math.exp(Math.min(de[3], ate[3])); ate[5] = de[5] + gira; zoom = 0;
     ms = calmo ? 1 : ms || M3.clamp(620 + 330 * Math.log2(1 + anda / perto) + 420 * Math.abs(ate[3] - de[3]) + 420 * Math.abs(gira), 700, 2600); voo = {de, ate, t0: V3.agora(), s: ms / 1000, sobe: Math.min(0.55, Math.max(0, anda / perto - 1.5) * 0.12), lente: fov || null, v: vel && voo ? vel.map(v => v * ms / 1000) : null}; if (ms <= 1) passoDoVoo(voo.t0 + 10, 0);
   }
+  /** Uma linha só que passa por todos os pontos (t, y), sem quina nem tranco, e sai e chega parada: spline cúbica. */
+  function linha(t, y) {
+    const n = t.length - 1, h = t.slice(1).map((v, i) => v - t[i]), s = h.map((v, i) => (y[i + 1] - y[i]) / v), b = [], d = [], M = [];
+    for (let i = 0; i <= n; i++) { b[i] = 2 * ((h[i - 1] || 0) + (h[i] || 0)); d[i] = 6 * ((i < n ? s[i] : 0) - (i ? s[i - 1] : 0)); if (i) { const m = h[i - 1] / b[i - 1]; b[i] -= m * h[i - 1]; d[i] -= m * d[i - 1]; } }
+    for (let i = n; i >= 0; i--) M[i] = (d[i] - (i < n ? h[i] * M[i + 1] : 0)) / b[i];
+    return v => { let i = 0; while (i < n - 1 && v > t[i + 1]) i++; const p = t[i + 1] - v, q = v - t[i], H = h[i]; return (M[i] * p * p * p + M[i + 1] * q * q * q) / (6 * H) + (y[i] / H - M[i] * H / 6) * p + (y[i + 1] / H - M[i + 1] * H / 6) * q; };
+  }
+  /** Um voo só por várias paradas, sem cortar nem frear no meio. Cada uma: [segundo, x, y, z, distância, elevação, giro, lente], em graus, com x, y e z
+   *  de onde ela olha; ou [segundo, vista]. espera: segundos parado na primeira. false: quem está olhando anda por dentro e fica com a câmera dele. */
+  V3.filmarPor = (paradas, espera = 0) => {
+    if (V3.andandoPorDentro()) return false; chegar(false); atual = {tipo: 'cena'}; mexeu = false; zoom = 0; const A = aspecto(), f = A >= 1.45 ? 1 : A >= 1 ? 1.14 : A >= 0.7 ? 1.3 : 1.5; let lente = null;
+    const l = paradas.map(([, ...v]) => { if (v.length > 1) return [v[0], v[1], v[2], Math.log(v[3] * f * meia(v[6])), v[4] * RAD, v[5] * RAD, meia(v[6])]; const q = lugar(v[0]); lente = q.fov || null; return numeros(new THREE.Vector3(...q.p), new THREE.Vector3(...q.a), fovDe(q.fov)); });
+    const t = paradas.map(v => v[0]), s = t[t.length - 1]; voo = {linhas: l[0].map((_, i) => linha(t, l.map(v => v[i]))), t0: V3.agora() + espera * 1000, s, sobe: 0, lente}; passoDoVoo(V3.agora(), 0); return true;
+  };
   V3.voando = () => !!voo;
   /** Um voo avulso, para um lugar que não é uma das vistas. */
   V3.voar = (...o) => { chegar(false); atual = {tipo: 'solta'}; voar(...o); };
   function passoDoVoo(agora, dt) {
-    if (!voo) return; const k = M3.clamp((agora - voo.t0) / 1000 / voo.s, 0, 1), e = k * k * k * (10 - 15 * k + 6 * k * k), h = k * (1 - k * k * (6 - 8 * k + 3 * k * k)), antes = q; q = voo.de.map((v, i) => v + (voo.ate[i] - v) * e + (voo.v ? voo.v[i] * h : 0));
+    if (!voo) return; const k = M3.clamp((agora - voo.t0) / 1000 / voo.s, 0, 1), e = k * k * k * (10 - 15 * k + 6 * k * k), h = k * (1 - k * k * (6 - 8 * k + 3 * k * k)), antes = q; q = voo.linhas ? voo.linhas.map(f => f(k * voo.s)) : voo.de.map((v, i) => v + (voo.ate[i] - v) * e + (voo.v ? voo.v[i] * h : 0));
     vel = antes && dt > 0 ? q.map((v, i) => (v - antes[i]) / dt) : null; ctl.target.set(q[0], q[1], q[2]); const m = Math.max(0.01, q[6]); cam.fov = Math.atan(m) * 2 / RAD; V3.lente = k >= 1 ? voo.lente : cam.fov;
     cam.position.copy(ctl.target).addScaledVector(direcao(M3.clamp(q[4], -1.5, 1.5), q[5]), Math.exp(q[3] + voo.sobe * Math.sin(Math.PI * k) ** 2) / m); cam.updateProjectionMatrix(); cam.lookAt(ctl.target); if (k >= 1) { voo = null; q = vel = null; chegar(true); }
   }
@@ -93,13 +107,14 @@ V3.modulo('vistas', V3 => {
   // ===================== o que o painel, os botões e as cenas chamam =====================
   V3.vistas = {
     ir(v, {ja, ms} = {}) {
-      chegar(false); atual = v; mexeu = false; if (v.tipo === 'dentro' || v.tipo === 'passeio') { V3.irPara(v.tipo, ja ? 1 : ms); atual = v; }
+      V3.cenas.parar('abertura'); chegar(false); atual = v; mexeu = false; if (v.tipo === 'dentro' || v.tipo === 'passeio') { V3.irPara(v.tipo, ja ? 1 : ms); atual = v; }
       else { V3.sairDeDentro(); const l = lugar(v); voar(l.p, l.a, ja ? 1 : ms, l.fov); } return new Promise(ok => { pedido = ok; if (!voo) chegar(true); });
     },
     aproximar(passo) { if (V3.andandoPorDentro()) return; if (voo) soltar(); if (!mexeu) { mexeu = true; V3.ponte.saiu(); } zoom += Math.log(1.35) * passo; ancora = null; },
-    abertura() { return V3.cenas.tocar('abertura') || V3.vistas.ir({tipo: 'geral'}, {ja: true}); },
-    /** Abertura: pula para o fim. Passeio: para. Voo comum: fica onde está. */
-    parar() { const abre = V3.cenas.tocando('abertura'); V3.pararPasseio(); soltar(); if (abre) { V3.cenas.parar('abertura'); V3.vistas.ir({tipo: 'geral'}, {ja: true}); } },
+    /** O voo do drone, que termina na visão geral (cenas/abertura.js). Quem pede pouco movimento no aparelho já começa nela. */
+    abertura() { const voa = V3.cenas.tocar('abertura'), geral = () => V3.vistas.ir({tipo: 'geral'}, {ja: true}); return voa ? voa.then(ate => ate && geral()) : geral(); },
+    /** Abertura: vai depressa para o fim, no embalo em que estava. Passeio: para. Voo comum: fica onde está. */
+    parar() { if (V3.cenas.tocando('abertura')) { V3.vistas.ir({tipo: 'geral'}, {ms: 650}); return; } V3.pararPasseio(); soltar(); },
     atual: () => atual,
     lugar,
     /** O ponto exato onde a câmera está agora, e a volta para ele. */

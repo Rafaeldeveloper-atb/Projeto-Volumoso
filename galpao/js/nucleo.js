@@ -31,6 +31,7 @@ window.V3 = (() => {
   // Só para testar uma parte de cada vez, na barra de endereço (quem abre a página normal não usa nada disso):
   //   ?modulos=chao,predio  ?regiao=x0,y0,x1,y1  ?angulo=cima|baixo|planta  ?rapido  ?semui  ?vista=geral  ?hora=22.5  ?cena=stage (ensaio)  ?passo (o tempo só anda com V3.adiantar)
   // ?painel: quem abriu foi o painel do sistema, num quadro. As gaiolas vêm da planilha (ver js/ponte.js), sem turno de exemplo e sem os botões daqui.
+  // ?abertura: começa com o voo do drone (cenas/abertura.js). O painel pede quando o sistema carrega.
   const q = new URLSearchParams(location.search);
   V3.cfg = {
     modulos: q.get('modulos') ? q.get('modulos').split(',') : null,
@@ -44,6 +45,7 @@ window.V3 = (() => {
     cena: q.get('cena') || '',
     passo: q.has('passo'),
     painel: q.has('painel'),
+    abertura: q.has('abertura'),
   };
   V3.fraco = false;                                                 // peças mais simples: quem decide é js/fluidez.js, que conhece o aparelho
   V3.calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
