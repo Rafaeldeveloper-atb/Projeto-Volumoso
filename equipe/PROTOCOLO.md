@@ -66,6 +66,7 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2. Onde o guia discord
 | 23/12/2026 | **Passeio:** uma volta só e rápida pela operação inteira, 25 segundos; no standby ela se repete. Começa pelas ruas do Lado B, entra em cada setor, gira devagar lá dentro e dispara para o próximo: pico de velocidade, freada, pico, freada. Nada de vista de cima, como planta, nem de volta por fora, nem de começar rodeando uma pessoa. |
 | 23/12/2026 | **Quem leva a gaiola** fica com o cotovelo para baixo. |
 | 23/12/2026 | **A tela preta não pode voltar:** textura desenhada em canvas usa `V3.pincel(canvas)`, nunca `canvas.getContext('2d')`. |
+| 24/12/2026 | **A Frente B dá prosseguimento** ao que a Frente A deixou pela metade, inclusive nos arquivos da Frente A, e registra no seu `ESTADO` cada um em que mexer. A lista está em `equipe/ESTADO-A.md`, "Falta fazer". |
 
 Combinado com o dono, na mesma data:
 

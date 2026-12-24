@@ -134,7 +134,7 @@ V3.modulo('cenas-goleiro', V3 => {
     }
     V3.sombra(); a.mira(null, 0.3); await a.pose('coletor', 0.35); await a.pose('parado', 0.45); a.solta('coletor');
     c.passo('traz a gaiola vazia de volta'); await a.anda([[FIM + 1.9, -33.75], [FIM + ATRAS, -33], [FIM + ATRAS, FLOW]], {vel: 2.2, raio: 0.7}); await a.vira(-PI / 2); await andar(c, a, VOLTA);
-    c.passo('o reprocesso está no lugar, e quem levou vai embora'); await c.espera(0.3); await a.saiPor('corredor', [[LUGAR.x + 3, BEIRA], [45, BEIRA]], {vel: 3.3});
+    c.passo('o reprocesso está no lugar, e quem levou vai embora'); await c.espera(0.3); await a.saiPor('corredor', [[LUGAR.x + 3, BEIRA], [40.5, BEIRA]], {vel: 3.3});
     c.passo('ela vai enchendo de novo'); while (g.cx.length < CHEIA.length) { await c.espera(c.ensaio ? 0.3 : c.acaso(2, 6)); await c.quando(() => c.ensaio || longe()); await mexer(c, g.cx.length, true); }
     V3.sombra(); inteira = true;
   }});

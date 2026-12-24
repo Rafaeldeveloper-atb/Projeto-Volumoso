@@ -1,9 +1,9 @@
 # Galpão 4D do volumoso
 
-O galpão inteiro em 3D, na hora do turno que a linha do tempo mostrar. Nada se mexe sozinho: gaiola só entra ou sai com os botões Simular stage e Simular saída. A única que anda sem botão é a do reprocesso, que é do cenário, a pedido do dono. São dados de exemplo: nada aqui fala com a planilha.
+O galpão inteiro em 3D, na hora do turno que a linha do tempo mostrar. Nada se mexe sozinho: gaiola só entra ou sai com os botões Simular stage e Simular saída. A única que anda sem botão é a do reprocesso, que é do cenário, a pedido do dono. Sozinho, ele tem dados de exemplo: nada aqui fala com a planilha.
 
 - **Endereço:** `https://project-rafael-antonio.github.io/ProjetovolumososSSP025/galpao/`
-- **Separado do sistema:** o painel, o coletor e o teste não usam nada desta pasta. Ela só lê as páginas deles, para mostrar a réplica.
+- **Dentro do painel:** com `?mapa=4d` no endereço do painel, esta mesma pasta vira o mapa e mostra o dia de verdade. Aí não há turno de exemplo nem botões de simular: gaiola só se mexe com bip. O coletor e a página de teste não usam nada daqui.
 
 Este guia tem duas partes: **como o galpão funciona** e **o escopo do que falta fazer**, cena por cena.
 
@@ -129,6 +129,7 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 - **Ela dá a vez.** Onde o caminho dela cruza o de uma gaiola que sai, só entra uma. O reprocesso espera quem já está ali e quem vai chegar antes de ele sair. Quem aparece depois é que espera. Depois de 30 segundos parado, ele pede passagem. É a função `podeIr`; a espera das que saem entra por `V3.saida.freios`.
 - **Os volumes só saem e só voltam quando ninguém está olhando a gaiola de perto.** Com a câmera perto, a pessoa fica conferindo.
 - Mudou o caminho, a velocidade ou um objeto do chão? `node telas/entorno.test.js goleiro reprocesso vez`, na pasta `testes`, mede tudo de novo.
+- Mudou quem entra ou sai por uma passagem? `node telas/entorno.test.js horas` deixa o galpão andando três horas e acusa quem ficar preso esperando a vez.
 
 ## 6. Bancada do Flow · `cenas/bancada.js`
 

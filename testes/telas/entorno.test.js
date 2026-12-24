@@ -1,4 +1,4 @@
-// O que acontece em volta das ruas do Galpão 4D, sem bip nenhum. Cada parte roda sozinha: node telas/entorno.test.js [veiculos goleiro reprocesso vez areas parada palete etiqueta]
+// O que acontece em volta das ruas do Galpão 4D, sem bip nenhum. Cada parte roda sozinha: node telas/entorno.test.js [veiculos goleiro reprocesso vez areas parada palete etiqueta horas]
 //   veiculos     um por vez, na ordem, entram pela ENTRADA DE VEÍCULOS, dobram à direita de quem dirige e somem na passagem, sem encostar em nada
 //   goleiro      o PS vai até o goleiro, os dois conversam de frente um para o outro e voltam para o posto
 //   reprocesso   alguém leva a gaiola do reprocesso até a bancada do Flow e a traz de volta, sem atravessar nada, e parada no meio ela volta ao lugar
@@ -7,6 +7,7 @@
 //   parada       o recebimento para e volta, sozinho ou pelo botão Fechar do stage; e nenhum volume da esteira entra em outro
 //   palete       quem recebe entra pela passagem puxando o palete, confere, deixa na fila e busca outro, sem encostar em nada e sem nada sumir de perto
 //   etiqueta     a Área PS tira um volume da caixa, põe a etiqueta que faltava e devolve, com as mãos nele e sem tocar na mesa
+//   horas        três horas seguidas: nenhuma cena para, e ninguém fica preso esperando a vez
 // As folgas são medidas com as peças de verdade (1 = 40 cm).
 'use strict';
 const {abrirGalpao, medidor} = require('./galpao');
@@ -257,6 +258,25 @@ PARTES.etiqueta = async () => {
   const [ar, painel] = await Promise.all([LEVE, Object.assign({painel: 1}, LEVE)].map(async busca => { const pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca}); return pg.evaluate(async () => { V3.cena.visible = false; const d = V3.cenas.diario, n = {}, r = Math.random; let i = 0; const vai = async seg => { for (let t = 0; t < seg; t++) { await V3.adiantar(1, 0.1); for (; i < d.length; i++) n[d[i].cena + d[i].n] = (n[d[i].cena + d[i].n] || 0) + 1; if (i >= 300) i = d.length = 0; } }; await vai(70); const com = {...n}; Math.random = () => 0.9; await vai(30); for (const k in n) delete n[k]; await vai(40); Math.random = r; return {com, sem: n, ocupado: V3.cenas.ocupado(), erros: V3.erros}; }); }));
   for (const [onde, q] of [['galpão', ar], ['painel', painel]]) chk(`etiqueta: no ${onde}, ela se repete sozinha, o palete também anda, e nada ocupa a vez das cenas do bip`, q.com['area-ps1'] >= 2 && q.com.recebimento1 === 1 && q.com.recebimento2 >= 1 && q.sem['area-ps1'] >= 2 && q.sem['area-ps3'] >= 2 && !q.sem['area-ps4'] && !q.ocupado && !q.erros.length, q);
   chk('etiqueta: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
+};
+
+// ============================ horas e horas ============================
+PARTES.horas = async () => {
+  const g = await abrirGalpao(), PARADO = 120, limite = n => (n === 'reprocesso' ? 300 : 60);      // o reprocesso espera a gaiola encher de novo; as outras nunca ficam um minuto sem dar um passo
+  await Promise.all([['no galpão', LEVE], ['no painel, com outro sorteio', Object.assign({painel: 1}, LEVE)]].map(async ([onde, busca], k) => {
+    const pg = await g.pagina({passo: true, tam: {width: 320, height: 180}, busca}), r = await pg.evaluate(async k => {
+      V3.cena.visible = false; let s = 90 + k; if (k) Math.random = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
+      const d = V3.cenas.diario, poe = d.push.bind(d), sempre = [...V3.cenas.lista].filter(([n, q]) => q.pronta && q.sempre && n !== 'pedestres').map(([n]) => n), r = {maior: {}, vezes: {}, parado: [0], gente: 0}, foi = {}, imovel = new Map(); let seg = 0;
+      const vao = n => { r.maior[n] = Math.max(r.maior[n] || 0, seg - (foi[n] || 0)); }; d.push = q => { vao(q.cena); foi[q.cena] = seg; if (q.n === 1) r.vezes[q.cena] = (r.vezes[q.cena] || 0) + 1; return poe(q); };
+      for (; seg < 10800; seg++) {
+        await V3.adiantar(1, 0.1); r.gente = Math.max(r.gente, V3.pessoas.length);
+        for (const p of V3.pessoas) if (!p.casa) { const q = imovel.get(p) || {}, n = !p.some && Math.hypot(p.x - q.x, p.z - q.z) < 0.02 ? q.n + 1 : 0; imovel.set(p, {x: p.x, z: p.z, n}); if (n > r.parado[0]) r.parado = [n, +p.x.toFixed(1), +p.z.toFixed(1), seg]; }
+      }
+      sempre.forEach(vao); return Object.assign(r, {sempre, erros: V3.erros});
+    }, k);
+    const travou = r.sempre.filter(n => !(r.maior[n] < limite(n))); chk(`horas: em três horas ${onde}, nenhuma cena para`, r.sempre.length >= 7 && !travou.length && r.vezes.reprocesso >= 30 && !r.erros.length, [travou, r]); chk(`horas: ${onde}, ninguém que está de passagem fica preso esperando a vez`, r.parado[0] < PARADO && r.gente <= 20, [r.parado, r.gente]); await pg.context().close();
+  }));
+  chk('horas: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
 };
 
 (async () => {

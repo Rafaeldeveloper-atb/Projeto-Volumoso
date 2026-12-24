@@ -96,7 +96,8 @@ V3.modulo('cenas', V3 => {
     async entraPor(nome, pts = [], o) {
       const q = PASSAGENS[nome], p = this.p; p.some = p.espera = true; p.x = q.fora; p.z = q.pe; p.ry = -q.lado * Math.PI / 2; await this.c.quando(() => { if (!livre(q, p)) return false; p.some = p.espera = false; return true; }).catch(e => { p.espera = false; throw e; }); await this.anda([[q.x - q.lado * 3, q.pe], ...pts], o);
     }
-    async saiPor(nome, pts = [], o) { const q = PASSAGENS[nome], p = this.p; await this.anda([...pts, [q.x - q.lado * 3, q.pe, () => livre(q, p)], [q.fora, q.pe]], o); this.sai(); }
+    /** Sai por uma passagem. Ocupada, a pessoa espera a vez no último ponto de pts, que fica fora do caminho de quem entra e de quem sai: parada na boca, ela trancaria quem já está com a vez, e os dois ficariam ali para sempre. */
+    async saiPor(nome, pts = [], o) { const q = PASSAGENS[nome], p = this.p, vez = () => livre(q, p); await this.anda([...pts.map((t, i) => (i === pts.length - 1 ? [t[0], t[1], vez] : t)), [q.x - q.lado * 3, q.pe, vez], [q.fora, q.pe]], o); this.sai(); }
     /** Vai embora sozinho, por este caminho e pela passagem, enquanto a cena segue ou já acabou. */
     vaiEmbora(nome, pts) { const c = new Rodada('embora', {}); rodadas.add(c); this.c.atores.delete(this); this.c = c; c.atores.add(this); this.saiPor(nome, pts).catch(e => { if (e !== PAROU) throw e; }).finally(() => c.limpar()); }
     sai() {                                                            // fora de cena: quem mora aqui volta ao lugar e à pose dele

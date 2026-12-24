@@ -1,6 +1,6 @@
 # Estado da Frente A
 
-**A1 a A9 prontas, o trabalho da Frente B ligado no painel, e a abertura, o recebimento que para e a parte de cima feitos.** 24/12/2026. Junto com o `23f69a5` da Frente B.
+**A1 a A9 prontas, o trabalho da Frente B ligado no painel, e a abertura, o recebimento que para e a parte de cima feitos.** 24/12/2026. Junto com o `23f69a5` da Frente B. O que ficou pela metade está em "Falta fazer", com a receita.
 
 ## Onde está
 
@@ -27,6 +27,44 @@
 | B4 · Abertura | Pronta, feita por esta frente. O voo sai de baixo, do Flow, recua por cima da esteira, sobe e abre a visão geral, em menos de 8 segundos. Vem uma vez, quando o sistema carrega. As barras do painel entram quando a câmera está chegando. Um toque ou uma tecla levam para o fim |
 | B7 · O recebimento para | Pronto, feito por esta frente. O stage de exemplo terminou e alguém apertou Fechar: os últimos volumes descem, alguém avisa com a mão, outra pessoa aperta o botão, a luz fica vermelha, a esteira freia e os quatro descansam. Fica parado durante a saída e volta depois dela. Só na página do galpão: a planilha não avisa quando o recebimento para |
 | B8 · A parte de cima | Pronta, feita por esta frente. Recebimento: alguém entra pela passagem puxando um palete cheio, confere com o coletor, deixa na fila do Flow e sai com a transpaleteira vazia para buscar outro. Área PS: tira um volume da caixa, vê que falta a etiqueta, busca uma na impressora, cola e devolve. Quem abastece a esteira e a bancada ficam como estão, por decisão do dono |
+
+## Falta fazer
+
+A revisão final parou aqui, a pedido do dono, por limite de uso. Nada disto impede o uso. Quem continuar faz nesta ordem, com um teste para cada conserto.
+
+### 1. O botão do aviso, com uma janela aberta
+
+**Defeito, na planta e no 4D.** Com Ver tudo, Expedição, Vagas, Conectar, Guardar ou Chegou abertos, chega um bip de outro aparelho, e o aviso mostra "Ver" ou "Expedição".
+
+- "Ver" leva o mapa para a rota, mas a janela continua por cima: parece que o botão não fez nada.
+- "Expedição" abre atrás de Vagas, Conectar, Guardar e Chegou.
+
+**Conserto.** Em `js/painel/aovivo.js`, a parte de `recomecarDia` que fecha as janelas vira uma função, `fecharJanelas()`, e os botões do aviso a chamam antes de `abrirGaiola(…)` e de `abrirExped()`. São dois lugares: o fim de `aoMudar` e o aviso de saída de `js/painel/acoes.js` (`toast(av.msg, 'Expedição', …)`). O Ver tudo aberto se fecha com `closeTudo()`, que também arruma o endereço.
+
+**Teste novo.** Com cada janela aberta: um bip de outro aparelho (`d.outro`, de `testes/telas/comum.js`) e um toque em `#tact`. Depois do "Ver", nenhuma janela aberta e o mapa na rota. Depois do "Expedição", ela por cima de tudo.
+
+### 2. A barra de cima no celular
+
+**Defeito.** Abaixo de uns 520 px de largura, os botões não cabem. Em 390 px, no início, "Conectar coletor" fica fora da tela. Em 360 e 375 px, com o Voltar, ele sai cortado.
+
+**Conserto, já medido de 320 a 541 px.** Em `css/painel.css`, no lugar da linha `@media(max-width:380px){.bar .plate.home{display:none}}`:
+
+```css
+@media(max-width:540px){.bar{gap:5px;padding:12px 8px 26px;justify-content:flex-end}.bar .plate.home,.crumbs{display:none}#bBack{margin-right:auto}.live{padding:0 9px;gap:6px}.btn2,.haz{padding:0 8px}.btn2{gap:5px}.haz{gap:0}}
+@media(max-width:345px){.bar{gap:3px;padding-left:6px;padding-right:6px}.live{padding:0 7px}.btn2,.haz{padding:0 6px}}
+```
+
+**Teste novo.** Em `testes/telas/caminho.test.js`, parte `telaPequena`: todos os botões da barra dentro da tela, no início e numa rua (com o Voltar), e com três dígitos no número da Expedição.
+
+### 3. Dois caminhos que ainda ninguém conferiu
+
+- "Ver rotas no mapa" com uma rota aberta: o que aparece, e se some no mesmo botão.
+- O Passeio começado de dentro do "Ver no mapa": se volta ao mesmo lugar.
+
+### 4. Depende do dono
+
+1. Aprovar o 4D como mapa padrão. Só depois disso, `MAPA_PADRAO` vira `'4d'` em `js/painel/mapa4d.js`, e os testes da planta passam a abrir com `?mapa=2d`.
+2. Testar no computador da operação, com o medidor (Shift + M), e num turno inteiro.
 
 ## O que esta frente criou ou mudou: leia por aqui
 
@@ -65,7 +103,7 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 | `galpao/js/areas-topo.js` | O caminhão parado usa o modelo novo da cabine. A transpaleteira virou duas peças soltas, o corpo e o cabo (`V3.transpaleteira.corpo` e `.cabo`); o palete ao lado da doca é a carga da cena (`V3.naDoca`); e a caixa aberta da Área PS tem o que tirar de dentro (`V3.naPS`) |
 | `galpao/js/pessoas.js` | O posto de quem está na Área BIG e o do líder do Lado B foram um passo para o lado: encostavam na mesa e no palete. A caixa de quem abastece é um volume solto (`p.caixa`). Quem recebe espera com a mão na alça da transpaleteira (`V3.PUXA`). **A mão que trocava de ponto e depois soltava dava um salto:** ela voltava do ponto antigo. Agora volta de onde está (`V3.agarrar` e `V3.largar`), em todas as cenas |
 | `galpao/LEIA-ME.md` | As partes 3 (o recebimento para), 5 (goleiro e reprocesso), 7 (áreas), 8 (veículos) e 9 (o passeio) |
-| `galpao/cenas/motor.js` | `V3.cenas.abrir(nome)`: uma rodada sem roteiro, para o diretor; `espera(seg, ate)`, que larga a espera quando chega serviço; `ajeita(ponto)`, os passinhos sem virar o corpo; e `V3.cenas.ocupado(nome)` |
+| `galpao/cenas/motor.js` | `V3.cenas.abrir(nome)`: uma rodada sem roteiro, para o diretor; `espera(seg, ate)`, que larga a espera quando chega serviço; `ajeita(ponto)`, os passinhos sem virar o corpo; e `V3.cenas.ocupado(nome)`. `saiPor`: com a passagem ocupada, a pessoa espera a vez no último ponto do caminho dado, e não mais na boca |
 | `galpao/cenas/poses.js` | A espera de quem bipou larga na hora quando chega outro bip (`ate`). As poses de fala (`V3.FALA`) e de descanso, o gesto `concorda` e `V3.rosto(pessoa)`, para olhar nos olhos de alguém |
 | `galpao/cenas/stage.js` | `V3.naRua(c, r, o)`: a pessoa pode entrar ainda sem ser vista |
 | `galpao/cenas/saida.js`, `galpao/js/tempo.js` | `V3.saida.freios`: uma lista de funções que dizem até onde cada gaiola que sai pode ir agora (o reprocesso usa); a que não consegue terminar a etapa não pega a passagem de ninguém. `V3.saida.maximo`, um limite só para os dois; `g.quem`, para o rótulo acompanhar quem leva; no painel, a rota vai no rótulo e não na etiqueta |
@@ -82,9 +120,9 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 5. **Desfazer que chegava atrasado** deixava a mesma gaiola em dois lugares do 4D (`galpao/js/dia.js`).
 6. **Um sorteio podia prender a página:** ele se repetia até sair um gesto diferente do anterior. Agora sai diferente na primeira vez, e o teste das áreas confere todas as voltas com o sorteio parado num número só.
 7. **Quem espera escondido a vez de entrar** pelo portão não é mais emprestado para outra cena (`galpao/cenas/motor.js`, `galpao/js/pessoas.js`).
-
 8. **A mão que solta** depois de trocar de ponto dava um salto (`galpao/js/pessoas.js`). Está no teste do entorno, na parte `etiqueta`.
 9. **Quem levava o reprocesso** passava rente a um palete na bancada do Flow, e o teste só pegava conforme o sorteio do passo. A gaiola agora para um pouco antes (`galpao/cenas/goleiro.js`).
+10. **O reprocesso parava para sempre depois de uns dez minutos.** Quem ia embora esperava a vez parado na boca da passagem, no caminho de quem já estava com a vez: um trancava o outro. Agora espera fora do caminho (`galpao/cenas/motor.js`, `galpao/cenas/goleiro.js`). Em seis horas de relógio, foram 90 idas e voltas. O teste do entorno ganhou a parte `horas`: três horas seguidas, no galpão e no painel, sem nenhuma cena parar e sem ninguém preso.
 
 ## Para a Frente B: o que já dá para usar
 
@@ -97,6 +135,7 @@ Para ligar tudo no painel. Os arquivos continuam sendo da Frente B.
 ## Preciso do B
 
 - Tirar de `LEVAR-PARA-O-PAINEL.md` e de `ESTADO-B.md` a menção ao `acende` de `galpao/replica/planilha.js`.
+- Dizer se `galpao/cenas/passeio.js` (o vídeo comprido) e `galpao/cenas/bancada.js` (só um esboço) podem sair: nenhum dos dois entra no ar.
 - Mais nada que pare o trabalho.
 
 ## Respostas à Frente B
