@@ -18,8 +18,8 @@ function clamp() { const cw = map.clientWidth, ch = map.clientHeight, w = fitW *
 function apply(fly, kind = 'fly') { stage.classList.remove('fly', 'glide', 'abre'); if (fly && !RM) stage.classList.add(kind); stage.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; stage.style.setProperty('--inv', (1 / s).toFixed(5)); stage.classList.toggle('junto', PASSO_DA_GAIOLA * fitW * s < 17); }
 /** O que cobre o mapa em cada borda: o cabeçalho, a faixa do que falta expedir, o painel e a busca. */
 function insets() {
-  const wide = innerWidth >= 900, on = panel.classList.contains('on'), falta = st.v === 'falta';
-  return {t: falta ? $('#falta').getBoundingClientRect().bottom + 8 : 84, r: wide && on ? 432 : 20, b: !wide && on ? panel.offsetHeight + 12 : 94, l: wide ? 76 : 16};
+  const wide = innerWidth >= 900, on = panel.classList.contains('on'), faixa = st.v === 'falta' && $('#falta');      // a faixa entra deslizando: vale o lugar em que ela para
+  return {t: faixa ? faixa.offsetTop + faixa.offsetHeight + 8 : 84, r: wide && on ? 432 : 20, b: !wide && on ? panel.offsetHeight + 12 : 94, l: wide ? 76 : 16};
 }
 /** Roda f quando a câmera termina de chegar: o fim de um movimento do .stage que começou depois desta chamada (o fim
  *  da etapa anterior, que pode chegar atrasado, não conta). Se ela não se mexer, depois de ms. */
