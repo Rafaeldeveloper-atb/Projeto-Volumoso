@@ -41,13 +41,13 @@ async function lugares() {
   const {sujeira, aceitar, vigiar} = criarVigia(), d = await montar(vigiar, {atraso: 40, args: EM_3D});
   d.noStage(1, 'VS1', rua('B', 3)); d.noStage(2, 'VS1', rua('B', 3)); d.noStage(3, 'VS1', rua('B', 3)); d.noStage(4, 'VS2', rua('B', 3)); d.noStage(5, 'VC4', rua('A', 5)); d.noStage(6, 'VC5', rua('A', 5)); d.aCaminho(7, 'VS2', rua('B', 3));
   const {pg, leva, clica} = await pronta(d, aceitar, 'computador', {width: 1240, height: 700}); await esperar(pg, () => V.ponte.retrato().length === 6, null, 6000);
-  const nenhum = "[...doLado('B'), ...doLado('A'), ...doXpt('B'), ...doXpt('A')]", VS1 = "das(c => c.r.includes('VS1') && c.area !== 's')", naSombra = "das(c => c.r.includes('VS1') && c.area === 's')", tl = (r, a = '') => `.panel .tl[data-code="${r}"]:not(.foi)${a}`;
+  const nenhum = "[...doLado('B'), ...doLado('A'), ...doXpt('B'), ...doXpt('A')]", VS1 = "das(c => c.r.includes('VS1') && c.area !== 's')", VS1eSombra = "das(c => c.r.includes('VS1'))", tl = (r, a = '') => `.panel .tl[data-code="${r}"]:not(.foi)${a}`;
 
   await leva('ao abrir: a visão geral', async () => {}, {tipo: 'geral'}, nenhum, 'home', 0.4);
   await leva('tocar no chão de uma rua: o lado dela', async () => { const p = await pg.evaluate(() => { const a = V.RUAS.find(r => r.lado === 'B' && r.n === 3).area, q = new W.THREE.Vector3((a[0] + a[2]) / 2 + 2, 0.15, (a[1] + a[3]) / 2).project(V.cam); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]; }); await pg.mouse.click(...p); await esperar(pg, () => st.v === 'side', null, 3000); }, {tipo: 'lado', lado: 'B'}, "doLado('B')", 'side B');
   await leva('a rua na lista', clica('.rr[data-r="3"]'), {tipo: 'rua', lado: 'B', rua: 3}, "daRua('B', 3)", 'rua B 3');
   await leva('um quadradinho da rua: as gaiolas da rota', clica(tl('VS1', ':not(.sm)')), {tipo: 'pontos', n: 1}, VS1, 'route B VS1', 0.05);
-  await leva('Ver sombra', clica('[data-act="som"]'), {tipo: 'pontos', n: 2}, naSombra, 'som B VS1', 0.05);
+  await leva('Ver sombra: a que ficou na rua e as da sombra, juntas na tela', clica('[data-act="som"]'), {tipo: 'pontos', n: 3}, VS1eSombra, 'som B VS1');
   await leva('Voltar, da sombra para a rota', clica('#bBack'), {tipo: 'pontos', n: 1}, VS1, 'route B VS1', 0.05);
   await leva('Voltar, da rota para a rua', clica('#bBack'), {tipo: 'rua', lado: 'B', rua: 3}, "daRua('B', 3)", 'rua B 3');
   await leva('Voltar, da rua para o lado', clica('#bBack'), {tipo: 'lado', lado: 'B'}, "doLado('B')", 'side B');

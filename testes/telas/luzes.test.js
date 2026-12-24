@@ -25,10 +25,12 @@ function ferramentas() {
   window.pede = (mostrar, ver) => { V3.ponte.mostrar(Object.assign({contas: GAIOLAS}, mostrar)); if (ver) V3.ponte.ver(ver); };
   window.abre = async (mostrar, ver, seg = 5) => { pede(mostrar, ver); return anda(seg); };
   window.manda = async (dia, seg = 3) => { V3.ponte.estado(dia); return anda(seg); };
+  /** A folha dos rótulos, ponto por ponto (4 números cada), num pedaço dela medido na tela. */
+  const pontos = (x = 0, y = 0, w = innerWidth, h = innerHeight) => { const e = folha.width / innerWidth; copia.canvas.width = folha.width; copia.canvas.height = folha.height; copia.drawImage(folha, 0, 0); return copia.getImageData(Math.round(x * e), Math.round(y * e), Math.max(1, Math.round(w * e)), Math.max(1, Math.round(h * e))).data; };
   /** Quantos pontos da folha têm alguma cor. */
-  window.pintada = () => { copia.canvas.width = folha.width; copia.canvas.height = folha.height; copia.drawImage(folha, 0, 0); const d = copia.getImageData(0, 0, folha.width, folha.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
-  /** As pontas do caminho na tela, e quantos rótulos elas cobrem. */
-  window.pontas = () => { const t = V3.rotulos.trilha(), l = V3.rotulos.caixas(); if (!t) return null; const v = new THREE.Vector3(), p = [t.a, t.b].map(([x, z]) => { v.set(x, GH, z - GD / 2 + 0.25).project(V3.cam); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; }); return {p, dentro: p.every(([x, y]) => x > 0 && y > 0 && x < innerWidth && y < innerHeight), cobre: l.filter(r => p.some(([x, y]) => Math.abs(x - r.x) < r.w / 2 && Math.abs(y - r.y) < r.h / 2)).length}; };
+  window.pintada = () => { const d = pontos(); let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+  /** As pontas do caminho na tela, e quantos números têm tinta amarela por cima. */
+  window.pontas = () => { const t = V3.rotulos.trilha(), l = V3.rotulos.caixas(); if (!t) return null; const v = new THREE.Vector3(), p = [t.a, t.b].map(([x, z]) => { v.set(x, GH, z - GD / 2 + 0.25).project(V3.cam); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; }); return {p, dentro: p.every(([x, y]) => x > 0 && y > 0 && x < innerWidth && y < innerHeight), cobre: l.filter(r => { const d = pontos(r.x - r.w / 2, r.y - r.h / 2, r.w, r.h); for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 170 && d[i + 2] < 90 && d[i + 3] > 200) return true; return false; }).length}; };
   window.textos = () => V3.rotulos.caixas().map(c => c.txt).sort();
 }
 const DA_RUA = {side: 'B', rua: 3, area: 'r', pos: 8};

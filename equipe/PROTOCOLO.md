@@ -122,7 +122,7 @@ Um arquivo tem um dono só. Precisa de algo num arquivo do outro? Escreva em "Pr
 **Frente B**
 - `galpao/index.html`, `galpao/css/galpao.css`, `galpao/LEIA-ME.md`, `galpao/replica/*`
 - `galpao/js/`: `app`, `tempo`, `pessoas`, `esteira`, `areas-topo`, `camera`, `diretor`, `fluidez`
-- `galpao/cenas/`: `motor`, `poses`, `replica`, `pedestres`, `stage`, `saida`, `parada`, `bancada`, `passeio`, `abertura`, `topo`
+- `galpao/cenas/`: `motor`, `poses`, `replica`, `pedestres`, `stage`, `saida`, `parada`, `abertura`, `topo`
 - `testes/foto-galpao.js`, `testes/telas/galpao.js`, `testes/telas/galpao.test.js`, `testes/telas/encaixe.js`, `testes/ritmo.test.js`
 - `equipe/PLANO-B.md`, `equipe/ESTADO-B.md`, `equipe/LEVAR-PARA-O-PAINEL.md`
 
@@ -135,15 +135,15 @@ O dono pediu as duas frentes juntas, cada uma na sua parte, sem uma esperar pela
 | Entrega | Frente | O que é |
 |---|---|---|
 | **A-1 · A entrada** | A | **Pronta em 24/12.** Abertura mais rápida, gaiolas só onde a câmera vê (vale também para o passeio), os botões entrando do topo ao rodapé |
-| **A-2 · A união** | A | O que o mapa de hoje faz e o novo ainda não faz; depois, função por função do painel, nos dois mapas |
-| **B-1 · Os dois consertos** | B | **Prontos em 24/12**, conferidos pela Frente A. O botão do aviso com uma janela aberta e a barra de cima no celular. As receitas estão em `ESTADO-A.md` |
-| **B-2 · O passeio e o standby** | B | O próximo setor pronto antes de a câmera chegar, e a saída do standby em qualquer instante. Começa quando a A-1 estiver no `main` |
+| **A-2 · A união** | A | **Pronta em 24/12.** O que só a planta fazia agora também acontece no 4D, conferido função por função nos dois mapas. A tabela está em `ESTADO-A.md` |
+| **B-1 · Os dois consertos** | B | **Prontos em 24/12**, conferidos pela Frente A. O botão do aviso com uma janela aberta e a barra de cima no celular |
+| **B-2 · O passeio e o standby** | B | **Pronta em 24/12**, conferida pela Frente A. O próximo setor pronto antes de a câmera chegar, e a saída do standby em qualquer instante |
 | **Revisão cruzada** | A e B | Cada uma confere a entrega da outra logo depois que ela entra no `main` |
 
 Enquanto a etapa durar, estes arquivos trocam de mão:
 
 - Com a Frente A: `galpao/cenas/abertura.js`.
-- Com a Frente B: `js/painel/aovivo.js`, `js/painel/acoes.js` e, em `css/painel.css`, só a linha da barra de cima no celular. Quando a A-1 estiver no `main`, também `galpao/js/nucleo.js`, para o passeio.
+- Com a Frente B: `js/painel/aovivo.js`, `js/painel/acoes.js` e, em `css/painel.css`, só a linha da barra de cima no celular. Com a A-1 no `main`, também `galpao/js/nucleo.js`, para o passeio.
 
 **A exceção são os números `?v=`.** Eles são gerados: cada frente grava os que o `versao.js` mudar, em qualquer arquivo, e só os números.
 
@@ -295,11 +295,14 @@ No começo da sessão, cada uma revisa a última entrega da outra no que toca os
 | O goleiro com o PS, o reprocesso até a bancada do Flow, a Área BIG, Tintas e os líderes (A9) | A | `galpao/` e o painel com `?mapa=4d` |
 | O recebimento para (B7), entre o stage e a saída de exemplo | A | `galpao/`: Simular stage, esperar terminar e Fechar |
 | A parte de cima (B8): o palete que entra pela passagem do Recebimento e a etiqueta da Área PS | A | `galpao/` e o painel com `?mapa=4d` |
+| A entrada (A-1): a abertura em 5 segundos e as barras do topo ao rodapé | A | painel com `?mapa=4d` |
+| Os dois consertos (B-1): o botão do aviso com uma janela aberta e a barra de cima no celular | B | painel, nos dois mapas |
+| O passeio e o standby (B-2): cada setor pronto antes de a câmera chegar, e a saída em qualquer instante | B | painel com `?mapa=4d` |
+| A união (A-2): o feixe, o arco, o caminho até a sombra, os números da rota e o "+N" | A | painel com `?mapa=4d` |
 
 ## 12. Pendências de integração
 
-- **`galpao/cenas/bancada.js`** é só um esboço (`pronta: false`): o dono aprovou a bancada como está. As duas frentes decidem juntas se ele sai.
-- **`galpao/cenas/passeio.js`**, o vídeo comprido, ficou sem uso depois da volta de 25 segundos. As duas frentes decidem juntas se ele sai.
+- **Dois acertos pequenos da câmera**, com a receita em `ESTADO-A.md`, "Preciso do B": dois cliques que aproximam, e o Passeio pedido no último segundo da abertura.
 - **O padrão do painel** continua `2d` até o dono aprovar o 4D (`MAPA_PADRAO`, em `js/painel/mapa4d.js`).
 
 ## 13. Quando está pronto
