@@ -156,8 +156,8 @@ V3.modulo('gaiolas', V3 => {
   /** Só o pedaço que mudou vai para a placa de vídeo: uma gaiola andando não manda de novo as outras 600. */
   function sujar(l, de, n) { for (const im of l) { const a = im.instanceMatrix, r = a.updateRange, fim = (de + n) * 16; de *= 16; if (r.count < 0) { r.offset = de; r.count = fim - de; } else { const f = Math.max(fim, r.offset + r.count); r.offset = Math.min(r.offset, de); r.count = f - r.offset; } a.needsUpdate = true; de /= 16; } }
   function soltarSombra(g) {
-    if (!vagasV.length) return; g.v = vagasV.pop(); andam.add(g); V3.sombra();
-    for (const v of lista) if (v && v.v < 0 && v !== g && vagasV.length && v.s > 0.001 && Math.abs(v.x - g.x) < VIZINHA && Math.abs(v.z - g.z) < VIZINHA) { v.v = vagasV.pop(); v.vt = g.vt; andam.add(v); desenhar(v); }
+    if (!vagasV.length) return; g.v = vagasV.pop(); andam.add(g); g.calma = !!g.cenario; V3.sombra();
+    for (const v of lista) if (v && v.v < 0 && v !== g && vagasV.length && v.s > 0.001 && Math.abs(v.x - g.x) < VIZINHA && Math.abs(v.z - g.z) < VIZINHA) { v.v = vagasV.pop(); v.vt = g.vt; v.calma = g.calma; andam.add(v); desenhar(v); }
   }
   function parar(g) {                                                  // a sombra dela volta para o meio das que estão paradas
     if (g.v < 0) return; const v = g.v; g.v = -1; andam.delete(g); vagasV.push(v); vE.setMatrixAt(v, ZERO); for (let q = 0; q < CXMAX; q++) vC.setMatrixAt(v * CXMAX + q, ZERO); for (let q = 0; q < SCMAX; q++) vS.setMatrixAt(v * SCMAX + q, ZERO); sujar([vE], v, 1); sujar([vC], v * CXMAX, CXMAX); sujar([vS], v * SCMAX, SCMAX); if (lista[g.i] === g) desenhar(g); V3.sombra();
@@ -204,7 +204,7 @@ V3.modulo('gaiolas', V3 => {
   V3.gaiolaSolta = (x, z, o = {}) => nova(Object.assign({x, z, nivel: 0.7}, o));
   const rG = semente(321), nv = () => 0.72 + rG() * 0.38;
   for (const y of [1372, 1447]) for (let i = 0; i < 8; i++) nova({x: px(88 + i * 56.8), z: pz(y) - CD / 2, nivel: nv()});            // reatribuição
-  V3.reprocesso = [1386, 1443].map(x => nova({x: px(x), z: pz(1452.5) - CD / 2, nivel: 1}));                                                    // reprocesso
+  V3.reprocesso = [1386, 1443].map(x => nova({x: px(x), z: pz(1452.5) - CD / 2, nivel: 1, cenario: true}));                                     // reprocesso: a primeira anda, levada por alguém (cenas/goleiro.js)
   for (const x of [853, 910, 967, 1023]) nova({x: px(x), z: pz(145) - CD / 2, nivel: 1.1});                                          // ao lado da Área PS
   for (const x of [1396.5, 1588.5]) nova({x: px(x), z: pz(301) - CD / 2, nivel: 0.95});                                              // bancadas
   V3.gaiolaDeSacos = (x, z, r = rG) => {                               // prateleira no meio e sacos amarelos em cima e embaixo
@@ -228,7 +228,7 @@ V3.modulo('gaiolas', V3 => {
     for (let i = ondas.length - 1; i >= 0; i--) { const o = ondas[i], k = (agora - o.t0) / 1000; if (k >= 1) { cena.remove(o.m); o.m.material.dispose(); ondas.splice(i, 1); continue; } o.m.scale.setScalar(1 + k * 1.5); o.m.material.opacity = 0.9 * (1 - k); }
     if (andam.size) {
       const quietas = [...andam].filter(g => agora - g.vt > 700 || lista[g.i] !== g); if (quietas.length === andam.size || (quietas.length > 20 && agora - varreu > 4000)) { varreu = agora; quietas.forEach(parar); }
-      if (quietas.length < andam.size) { V3.sombraViva(); V3.fluidez.acordar(0.6); }
+      if (quietas.length < andam.size) { V3.sombraViva(); if (![...andam].every(g => g.calma)) V3.fluidez.acordar(0.6); }      // calma: quem anda é do cenário, e o galpão continua no ritmo de descanso
     }
     if (sujo) { sujo = false; usar(); }
     if (quadrosSujos.size) mandarFolhas();

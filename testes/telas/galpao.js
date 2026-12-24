@@ -35,6 +35,7 @@ async function abrirGalpao() {
  *   mira()                em frente a cada rua e ao XPT: o erro da mira e a que distância o coletor fica da placa
  *   par()                 quanto duas pessoas na mesma pose diferem
  *   corpo(cena, dados)    toca a cena e mede, com a malha de verdade, quanto cada parte do corpo entra na gaiola que leva e nas outras (1 = 40 cm)
+ *   roca(pessoas, dist, s) acompanha essas pessoas por s segundos e diz a menor distância de cada parte do corpo até o que está parado
  *   encher({ilhotas})     todos os lugares das ruas e das sombras com gaiola
  *   saidas(['B2r7'], n)   tira essas gaiolas, até n ao mesmo tempo, e mede a cada quadro a menor folga da gaiola e de quem leva até as outras
  *                         gaiolas, o que é fixo no galpão e as outras pessoas; no fim, o que não voltou ao lugar
@@ -78,9 +79,10 @@ function medidor() {
     await V3.adiantar(6, 0.1); aCada = null; ps.forEach(dispensa); return r;
   }
 
+  const NOMES = ['tronco', 'tronco', 'tronco', 'cabeça', 'cabeça', 'braço', 'braço', 'mão', 'braço', 'braço', 'mão', 'perna', 'perna', 'pé', 'perna', 'perna', 'pé', 'mão', 'mão'], dono = [];      // de que parte do corpo é cada ponto da malha
+  for (let i = 0; i < at.position.count; i++) { let b = 0, w = -1; for (let q = 0; q < 4; q++) if (at.skinWeight.array[i * 4 + q] > w) { w = at.skinWeight.array[i * 4 + q]; b = at.skinIndex.array[i * 4 + q]; } dono.push(NOMES[b]); }
   async function corpo(nome, dados, ate = 60) {
-    const NOMES = ['tronco', 'tronco', 'tronco', 'cabeça', 'cabeça', 'braço', 'braço', 'mão', 'braço', 'braço', 'mão', 'perna', 'perna', 'pé', 'perna', 'perna', 'pé', 'mão', 'mão'], dono = [], v = new THREE.Vector3(), r = {}, dela = dados.p && dados.p.g, ja = new Set(V3.pessoas.filter(p => !p.some)); let fim = null, seg = 0;
-    for (let i = 0; i < at.position.count; i++) { let b = 0, w = -1; for (let q = 0; q < 4; q++) if (at.skinWeight.array[i * 4 + q] > w) { w = at.skinWeight.array[i * 4 + q]; b = at.skinIndex.array[i * 4 + q]; } dono.push(NOMES[b]); }
+    const v = new THREE.Vector3(), r = {}, dela = dados.p && dados.p.g, ja = new Set(V3.pessoas.filter(p => !p.some)); let fim = null, seg = 0;
     aCada = dt => {
       seg += dt; for (const p of V3.pessoas) {
         if (p.some || p.vulto < 0.5 || ja.has(p)) continue; const cx = GA.lista.filter(g => g && Math.hypot(g.m.elements[12] - p.x, g.m.elements[14] - p.z) < 3.6).map(g => { const e = g.m.elements, k = Math.hypot(e[0], e[2]); return {g, x: e[12], y: e[13], z: e[14], c: e[0] / k, s: e[8] / k, w: V3.GAIOLA.w / 2 * k, d: V3.GAIOLA.d / 2 * k, h: 2.86 * k}; });
@@ -88,6 +90,16 @@ function medidor() {
       }
     };
     V3.cenas.tocar(nome, dados, {camera: false}).then(ok => { fim = ok; }); await new Promise(ok => setTimeout(ok, 0)); for (let t = 0; t < ate && fim === null; t += 0.5) await V3.adiantar(0.5, 1 / 20); aCada = null; return {fim, seg: Math.round(seg), r};
+  }
+
+  /** Acompanha pessoas enquanto o tempo anda: a que distância cada parte do corpo passa do que está parado (dist(x, y, z), o mapa da REGUA de entorno.test.js), e uma da outra. */
+  async function roca(quem, dist, seg, passo = 0.1) {
+    const v = new THREE.Vector3(), r = {gente: [9]}; let t = 0; for (const p of quem) r[p.nome] = {};
+    aCada = dt => {
+      t += dt; for (const p of quem) for (let i = 0; i < dono.length; i += 4) { pele(p, i, v); if (v.y < 0.3) continue; const d = dist(v.x, v.y, v.z), o = r[p.nome][dono[i]]; if (!o || d < o[0]) r[p.nome][dono[i]] = [+d.toFixed(2), +t.toFixed(1), +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; }
+      for (const p of quem) for (const q of V3.pessoas) if (q !== p && aVista(q)) { const d = Math.hypot(p.x - q.x, p.z - q.z); if (d < r.gente[0]) r.gente = [+d.toFixed(2), +t.toFixed(1), p.nome, q.nome || 'alguém']; }
+    };
+    for (let k = 0; k < seg; k++) await V3.adiantar(1, passo); aCada = null; return r;
   }
 
   // ---------- o que é fixo: as arestas de tudo o que fica entre 0,25 e 4,3 de altura, numa grade de 0,04 ----------
@@ -137,6 +149,6 @@ function medidor() {
     }
     aCada = null; await V3.adiantar(1); r.presas = [...andam.keys()]; r.fora = [...casa].filter(([g, m]) => GA.lista[g.i] === g && m.some((v, i) => v !== g.m.elements[i])).map(([g]) => quem(g)); r.indo = V3.saida.indo().length; r.tempo = Math.round(r.tempo); return r;
   }
-  window.MEDIR = {pes, maos, mira, par, corpo, encher, saidas};
+  window.MEDIR = {pes, maos, mira, par, corpo, roca, encher, saidas};
 }
 module.exports = {abrirGalpao, medidor, RAIZ};

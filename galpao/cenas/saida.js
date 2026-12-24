@@ -8,6 +8,10 @@
 //   V3.saida.parar(g)            para no ato: some com a gaiola e com quem leva, devolve as vizinhas e chama aoFim(false). Aceita o id; sem nada, para todas
 //   V3.saida.indo()              [{x, z, lado, falta}] de cada gaiola que está saindo ou esperando a vez; falta: a distância até o fim
 //   V3.saida.maximo              quantas andam ao mesmo tempo
+// Para outra gaiola que ande pelos mesmos corredores (a do reprocesso, em goleiro.js):
+//   V3.saida.lista               as que estão saindo, por dentro: c (o caminho), d (quanto já andou) e v (a velocidade). Só para ler
+//   V3.saida.freios              funções f(a): até que distância do caminho dela a gaiola a pode ir agora (Infinity: sem limite)
+//   V3.saida.por(a, dt)          põe a gaiola a.g e quem a leva, a.quem, no ponto a.d do caminho a.c: o corpo, o olhar e as mãos
 // Na página do galpão a rota vai numa etiqueta em cima de quem leva; no painel, num rótulo (js/rotulos.js), que lê g.quem.
 // Por onde sai: pelo MEIO da rua, quando a frente está livre; pelo VÃO de trás, quando a carretilha ou uma ilhota tapa a frente (atrás da Rua 1
 // há espaço); a da sombra do Lado B, pelo meio das duas fileiras dela; a do Lado A, de lado, direto para o corredor. Na rua a gaiola não gira.
@@ -129,7 +133,7 @@ V3.modulo('saida', V3 => {
   }
 
   // ===================== quem pode passar =====================
-  const indo = [], tortas = new Map();                  // tortas: gaiola vizinha → quanto está fora do lugar agora
+  const indo = [], freios = [], tortas = new Map();     // tortas: gaiola vizinha → quanto está fora do lugar agora
   // Faixas: m = o meio de uma rua, v = o vão de trás dela, s = o meio da sombra. Um vão nunca abre junto com o meio das ruas dos dois lados dele.
   const briga = ([t, n], [u, k]) => (t === u ? n === k : t === 's' || u === 's' ? false : t === 'v' ? n === k || n === k + 1 : k === n || k === n + 1);
   function faixaLivre(a) {                                             // por ordem de chegada: só quem veio antes segura a vez
@@ -174,18 +178,19 @@ return true;
     if (q.solta) { GA.soltar(a.g); a.g.rua = null; a.saiu = true; if (a.g.rota && !V3.cfg.painel) { a.g.eti = V3.etiqueta(a.g.rota, 'cam'); V3.cena.add(a.g.eti); } }
   }
   function passo(a, dt) {
-    const E = a.c.etapas, q = E[a.n]; let lim = 0;
-    if (a.passe < a.n && vez(a, q)) { a.passe = a.n; a.via = q.via || a.via; if (!a.n) a.entrou = true; }
+    const E = a.c.etapas, q = E[a.n]; let lim = 0, ate = Infinity; for (const f of freios) ate = Math.min(ate, f(a));      // ate: até onde outra gaiola deixa ela ir agora. Quem não vai conseguir terminar uma etapa não pega a vez, e não prende quem vem atrás
+    if (a.passe < a.n && q.ate <= ate && vez(a, q)) { a.passe = a.n; a.via = q.via || a.via; if (!a.n) a.entrou = true; }
     if (!a.n && a.entrou && !a.surgiu && a.t >= q.pausa - 0.25) { a.surgiu = true; V3.surgir(a.quem, 0.12); }
     if (a.passe >= a.n && q.pausa && a.t < q.pausa) a.t += dt;
     else if (a.passe >= a.n) {
       lim = q.v;
       for (let j = a.n + 1; j < E.length && E[j].de - a.d < 6; j++) {  // o que vem pela frente: etapa mais lenta, parada ou corredor ocupado
-        const n = E[j], falta = Math.max(0, n.de - a.d); let v = E[j - 1].para || n.pausa ? 0 : n.v; if (v && n.vez && a.passe < j) { if (falta < v * v / (2 * FREIA) + 0.3 && vez(a, n)) { a.passe = j; a.via = n.via || a.via; } else v = 0; }
+        const n = E[j], falta = Math.max(0, n.de - a.d); let v = E[j - 1].para || n.pausa ? 0 : n.v; if (v && n.vez && a.passe < j) { if (falta < v * v / (2 * FREIA) + 0.3 && n.ate <= ate && vez(a, n)) { a.passe = j; a.via = n.via || a.via; } else v = 0; }
         lim = Math.min(lim, Math.sqrt(v * v + 2 * FREIA * falta)); if (!v) break;
       }
       if (q.para) lim = Math.min(lim, Math.sqrt(2 * FREIA * (q.ate - a.d)));
       if (a.via) { for (const b of indo) if (b !== a && (b.via === a.via || b.via === 'baixo')) { const f = resta(a) - resta(b); if (f > 0) lim = Math.min(lim, f > LONGE ? Math.sqrt(b.v * b.v + 2 * FREIA * (f - LONGE)) : b.v * Math.max(0, 1 - (LONGE - f) / 2.2)); } }      // quem vai na frente
+      if (ate < Infinity) lim = Math.min(lim, Math.sqrt(2 * FREIA * Math.max(0, ate - a.d)));
     }
     const antes = a.v; a.v = Math.min(lim, a.v + ACEL * dt); a.d = Math.min(q.ate, a.d + (antes + a.v) / 2 * dt); a.gente = Math.min(1, a.gente + (a.entrou ? dt * 3.4 : 0)); if (a.saiu) a.abre = Math.min(1, a.abre + dt / 0.42); por(a, dt);
     if (q.nome === 'corredor' || ((a.quem.x - a.c.boca) * a.c.s > 1.2 && (a.g.x - a.quem.x) * a.c.s > 1)) a.fora = true;      // as duas saíram da rua: a faixa fica livre
@@ -198,7 +203,7 @@ return true;
   V3.animar(dt => { for (let i = 0; i < indo.length;) if (GA.lista[indo[i].g.i] !== indo[i].g) acabar(indo[i], false); else if (passo(indo[i], dt)) acabar(indo[i], true); else i++; if (indo.length || tortas.size) abrir(); });
 
   V3.saida = {
-    maximo: V3.fraco ? 5 : 9, caminho, livre: g => { const c = caminho(g); return !!c && faixaLivre({c}); }, tortas,
+    maximo: V3.fraco ? 5 : 9, lista: indo, freios, por, caminho, livre: g => { const c = caminho(g); return !!c && faixaLivre({c}); }, tortas,
     levar(g, quem, {aoFim} = {}) {
       const c = V3.calmo || !quem ? null : caminho(g); if (!c) return false;
       const a = {g, quem, c, aoFim, via: '', d: 0, v: 0, va: 0, n: 0, t: 0, passe: -1, abre: 0, gente: 0, o: {}, l: {}, f: {}, mao: {D: {q: null, t: 1}, E: {q: null, t: 1}}}; c.em(0, a.o); Object.assign(quem, {x: a.o.qx, z: a.o.qz, ry: a.o.qr, pose: 'leva', de: null, some: false, vulto: 0, vv: 0, novo: true}); g.quem = quem; indo.push(a); comecar(a); return true;
