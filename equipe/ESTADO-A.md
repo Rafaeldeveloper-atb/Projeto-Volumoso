@@ -62,37 +62,6 @@ O que o mapa de hoje faz e o novo ainda não faz:
 
 Depois, função por função do painel, nos dois mapas: o novo fica igual ou melhor. Junto, dois caminhos que ninguém conferiu: "Ver rotas no mapa" com uma rota aberta (o que aparece, e se some no mesmo botão), e o Passeio começado de dentro do "Ver no mapa" (se volta ao mesmo lugar).
 
-### B-1 · O botão do aviso, com uma janela aberta: feito (`c6ddc93`)
-
-**Defeito, na planta e no 4D.** Com Ver tudo, Expedição, Vagas, Conectar, Guardar ou Chegou abertos, chega um bip de outro aparelho, e o aviso mostra "Ver" ou "Expedição".
-
-- "Ver" leva o mapa para a rota, mas a janela continua por cima: parece que o botão não fez nada.
-- "Expedição" abre atrás de Vagas, Conectar, Guardar e Chegou.
-
-**Conserto.** Em `js/painel/aovivo.js`, a parte de `recomecarDia` que fecha as janelas vira uma função, `fecharJanelas()`, e os botões do aviso a chamam antes de `abrirGaiola(…)` e de `abrirExped()`. São dois lugares: o fim de `aoMudar` e o aviso de saída de `js/painel/acoes.js` (`toast(av.msg, 'Expedição', …)`). O Ver tudo aberto se fecha com `closeTudo()`, que também arruma o endereço.
-
-**Teste novo.** Com cada janela aberta: um bip de outro aparelho (`d.outro`, de `testes/telas/comum.js`) e um toque em `#tact`. Depois do "Ver", nenhuma janela aberta e o mapa na rota. Depois do "Expedição", ela por cima de tudo.
-
-### B-1 · A barra de cima no celular: feito (`5f4db84`)
-
-**Defeito.** Abaixo de uns 520 px de largura, os botões não cabem. Em 390 px, no início, "Conectar coletor" fica fora da tela. Em 360 e 375 px, com o Voltar, ele sai cortado.
-
-**Conserto, já medido de 320 a 541 px.** Em `css/painel.css`, no lugar da linha `@media(max-width:380px){.bar .plate.home{display:none}}`:
-
-```css
-@media(max-width:540px){.bar{gap:5px;padding:12px 8px 26px;justify-content:flex-end}.bar .plate.home,.crumbs{display:none}#bBack{margin-right:auto}.live{padding:0 9px;gap:6px}.btn2,.haz{padding:0 8px}.btn2{gap:5px}.haz{gap:0}}
-@media(max-width:345px){.bar{gap:3px;padding-left:6px;padding-right:6px}.live{padding:0 7px}.btn2,.haz{padding:0 6px}}
-```
-
-**Teste novo.** Em `testes/telas/caminho.test.js`, parte `telaPequena`: todos os botões da barra dentro da tela, no início e numa rua (com o Voltar), e com três dígitos no número da Expedição.
-
-### B-2 · O passeio e o standby (Frente B, com a A-1 já no `main`)
-
-- **Já resolvido pela A-1:** o pico da Área de Tintas e o que subia no meio do caminho. `preparar()` manda o cenário inteiro para a placa antes de o mapa aparecer. Na volta toda sobram 4 coisas pequenas (0,02 MB), aos 10,9 segundos.
-- **O resto que está fora da tela:** os volumes da esteira (38 mil triângulos por quadro, 98% deles fora da tela), em `galpao/js/esteira.js`. O jeito é o mesmo de `JOGOS`, em `galpao/js/gaiolas.js`.
-- **Prevenir:** `galpao/js/fluidez.js` só baixa a nitidez depois que o quadro já atrasou. A volta é conhecida (`V3.rotaDoPasseio.onde(t)`): na primeira, guardar quanto cada setor pesa e ajustar antes de entrar nele.
-- **Sair no meio:** mexer o mouse em 20 instantes sorteados da volta. Nenhuma peça faltando no primeiro quadro, a câmera no ponto exato, nenhum erro no console.
-
 ### Depende do dono
 
 1. Dizer "sim" para o 4D virar o mapa padrão, quando a união estiver conferida. Só então `MAPA_PADRAO` vira `'4d'` em `js/painel/mapa4d.js`, e os testes da planta passam a abrir com `?mapa=2d`.
