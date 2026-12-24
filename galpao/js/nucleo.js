@@ -482,18 +482,9 @@ window.V3 = (() => {
     if (V3.imagem && !V3.cfg.semAO) V3.imagem.iniciar(ren, cena, cam);
     ajustar();
     addEventListener('resize', ajustar);
-    /** Atrás da tela de carregamento, a placa de vídeo recebe tudo o que vai usar: primeiro os programas (F.aquecer) e, num quadro só, as peças e as
-     *  pinturas, até as que ainda estão escondidas ou longe da câmera. De cada uma basta um triângulo. Assim nada estreia no meio de um voo. */
-    async function preparar() {
-      const alvo = V3.imagem && V3.imagem.ligada ? V3.imagem.alvo() : null, volta = [], faixas = new Map(); await F.aquecer(ren, cena, cam, alvo); if (V3.cfg.rapido) return;      // rapido: os testes sem placa de vídeo
-      cena.traverse(o => {
-        if (o.isLight || silhuetas.includes(o)) return; const g = o.geometry; volta.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh) o.count = 1;
-        if (g && !faixas.has(g)) { faixas.set(g, [g.drawRange.start, g.drawRange.count, g.instanceCount]); g.setDrawRange(0, 3); if (g.isInstancedBufferGeometry) g.instanceCount = 1; }
-      });
-      ren.shadowMap.needsUpdate = false;                                          // a sombra não entra nesta: ela é guardada, e tem de sair inteira
-      try { ren.setRenderTarget(alvo); ren.render(cena, cam); } catch (e) { /* cada coisa sobe quando aparecer, como sempre foi */ }
-      finally { ren.setRenderTarget(null); for (const [o, v, f, n] of volta) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; } for (const [g, [de, n, k]] of faixas) { g.setDrawRange(de, n); if (g.isInstancedBufferGeometry) g.instanceCount = k; } }
-    }
+    /** Atrás da tela de carregamento, a placa de vídeo recebe tudo o que vai usar, até o que ainda está escondido ou longe da câmera: primeiro os
+     *  programas e depois as peças e as pinturas (F.aquecer e F.subir, em js/fluidez.js). Assim nada estreia no meio de um voo. */
+    const preparar = () => F.aquecer(ren, cena, cam, V3.imagem && V3.imagem.ligada ? V3.imagem.alvo() : null);
     /** Uma parte da tela, à direita ou embaixo (0 a 1), fica ocupada: o galpão se centra no que sobra. V3.espaco() devolve tudo. */
     V3.espaco = (direita = 0, embaixo = 0) => { ocupado.ax = direita; ocupado.ay = embaixo; };
     /** A parte da tela que o painel não cobre, em pixels. */
@@ -549,7 +540,7 @@ window.V3 = (() => {
       if (V3.imagem && V3.imagem.ligada) V3.imagem.desenhar(); else { ren.render(cena, cam); F.contar(); }
       V3.quadros++;
     };
-    if (aoMontar) aoMontar(V3);
+    if (aoMontar) { aoMontar(V3); if (!V3.cfg.rapido) F.subir(); }      // o que a tela acrescentou (os destaques, a etiqueta) também sobe já
     if (V3.cfg.passo) V3.adiantar(0.1); else quadro();
   };
 

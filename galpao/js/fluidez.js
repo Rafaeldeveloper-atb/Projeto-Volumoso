@@ -59,7 +59,7 @@ V3.vivo = f => { vivos.push(f); };
 /** Um objeto que anda e faz sombra: a dele se refaz sozinha, sem mexer na das outras. raio: a maior distância do meio dele até a ponta. */
 V3.viva = (o, raio) => { o.traverse(m => m.layers.set(1)); vivos.push(marca => { let v = o; while (v && v !== V3.cena && v.visible) v = v.parent; if (v === V3.cena) { luz.setFromMatrixPosition(o.matrixWorld); marca(luz.x, luz.y, luz.z, raio); } }); return o; };
 
-let silhuetasDe = [], subindo = false;                                             // subindo: F.subir está mandando tudo para a placa, sem pintar nada
+let silhuetasDe = [], subindo = false;                                             // subindo: F.subir está mandando tudo para a placa, sem mostrar nada
 F.sombra = (ren, silhuetas) => {
   const sm = ren.shadowMap, fazer = sm.render, p = new THREE.Vector4(); silhuetasDe = silhuetas;
   // O remendo: retângulos que devolvem ao mapa a cor e a profundidade guardadas. É um desenho só, que qualquer placa de vídeo faz depressa.
@@ -194,10 +194,7 @@ F.passar = (agora, dt, andar, desenhar) => {
   const quer = fixo >= 0 ? fixa : pedaco >= 0 ? prevista(dt) : agora - mexeuCamera < 260 || F.ritmo === 'mexendo' ? escala.mexendo : escala.parado; F.nitidez = quer; if (V3.imagem) V3.imagem.esc = quer;
   medir.abre(); desenhar(); medir.fecha(); medir.colhe(); const js = performance.now() - t0; F.cpu += (js - F.cpu) * 0.06; if (medidor) medidor.conta(agora, dt);
 };
-const olhares = [];
-/** f() roda logo antes de cada desenho, com a câmera já no lugar e V3.naVista em dia: é a hora de deixar de fora o que não está na tela. */
-V3.aoOlhar = f => { olhares.push(f); };
-F.horaDaSombra = agora => { for (const f of olhares) f(); horaDaSombra(agora); };
+F.horaDaSombra = horaDaSombra;
 
 // ===================== a placa de vídeo soltou a página =====================
 // Acontece ao trocar de aplicativo, quando o computador dorme ou quando o driver reinicia. Ela volta logo, mas vazia. O three.js devolve sozinho as
@@ -253,22 +250,27 @@ let subiu = new WeakSet(); const depois = [];
 V3.prever = f => { depois.push(f); };
 /**
  * Prever: tudo o que existe no galpão sobe para a placa de vídeo agora (pontos, cores, pinturas e programas), até o que está escondido ou fora da tela.
- * É um desenho de verdade, com zero ponto em cada peça: a placa recebe tudo e não pinta nada. O que já subiu não sobe de novo.
+ * É um desenho de verdade, com um triângulo só de cada peça e a tela reduzida a um ponto: a placa deixa tudo pronto, e nada aparece. O que já subiu não
+ * sobe de novo.
  */
 F.subir = () => {
-  const ren = V3.ren, cena = V3.cena, cam = V3.cam; if (!ren || !gl || gl.isContextLost()) return 0; const luzes = [], l = [], pontos = new Map();
-  const mais = o => { if (o.isLight) { if (o.visible) luzes.push(o); } else if (o.geometry && o.material && o.material.visible !== false && !silhuetasDe.includes(o) && !subiu.has(o)) { l.push([o, o.visible, o.frustumCulled]); if (!pontos.has(o.geometry)) pontos.set(o.geometry, o.geometry.drawRange.count); } };
+  const ren = V3.ren, cena = V3.cena, cam = V3.cam; if (!ren || !gl || gl.isContextLost()) return 0; const luzes = [], l = [], faixas = new Map();
+  const mais = o => { if (o.isLight) { if (o.visible) luzes.push(o); } else if (o.geometry && o.material && o.material.visible !== false && !silhuetasDe.includes(o) && !subiu.has(o)) { const g = o.geometry; l.push([o, o.visible, o.frustumCulled, o.count]); if (!faixas.has(g)) faixas.set(g, [g.drawRange.start, g.drawRange.count, g.instanceCount]); } };
   cena.traverse(mais); for (const f of depois) f().forEach(mais); if (!l.length) return 0;
-  const filhos = cena.children, antes = ren.getRenderTarget(), limpa = ren.autoClear, camadas = cam.layers.mask;
+  const filhos = cena.children, antes = ren.getRenderTarget(), limpa = ren.autoClear, camadas = cam.layers.mask, st = ren.state, tela = st.viewport, umPonto = new THREE.Vector4(0, 0, 1, 1);
   try {
-    for (const g of pontos.keys()) g.drawRange.count = 0; for (const [o] of l) { o.visible = true; o.frustumCulled = false; } cam.layers.enableAll(); ren.autoClear = false; subindo = true; ren.setRenderTarget(V3.imagem && V3.imagem.ligada ? V3.imagem.alvo() : null);
+    for (const g of faixas.keys()) { g.setDrawRange(0, 3); if (g.isInstancedBufferGeometry) g.instanceCount = 1; } for (const [o] of l) { o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh) o.count = Math.min(1, o.instanceMatrix.count); }
+    cam.layers.enableAll(); ren.autoClear = false; subindo = true; st.viewport = () => tela.call(st, umPonto); ren.setRenderTarget(V3.imagem && V3.imagem.ligada ? V3.imagem.alvo() : null);
     cena.children = luzes; ren.render(cena, cam); cena.children = luzes.concat(l.map(([o]) => o)); ren.render(cena, cam); for (const [o] of l) subiu.add(o);      // primeiro só as luzes: o programa da sombra depende de quantas o desenho anterior tinha
-  } catch (e) { /* sobe quando aparecer, como sempre foi */ } finally { subindo = false; cena.children = filhos; cam.layers.mask = camadas; for (const [o, v, f] of l) { o.visible = v; o.frustumCulled = f; } for (const [g, n] of pontos) g.drawRange.count = n; ren.setRenderTarget(antes); ren.autoClear = limpa; }
+  } catch (e) { /* sobe quando aparecer, como sempre foi */ } finally {
+    subindo = false; cena.children = filhos; cam.layers.mask = camadas; for (const [o, v, f, n] of l) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; } for (const [g, [de, n, k]] of faixas) { g.setDrawRange(de, n); if (g.isInstancedBufferGeometry) g.instanceCount = k; }
+    st.viewport = tela; ren.setRenderTarget(antes); ren.autoClear = limpa;
+  }
   return l.length;
 };
 /** Prepara todos os programas da placa de vídeo de uma vez, em paralelo, antes do primeiro quadro. Sem isto, eles se preparam um por um, com a tela parada. */
 F.aquecer = async (ren, cena, cam, alvo) => {
-  const g = ren.getContext(), e = g.getExtension('KHR_parallel_shader_compile'); if (V3.cfg.passo) return; if (!e) { F.subir(); return F.perdida || V3.cfg.rapido ? undefined : medirTela(); } const antes = ren.getRenderTarget(), DEPOIS = {}, ver = g.getProgramParameter;
+  const g = ren.getContext(), e = g.getExtension('KHR_parallel_shader_compile'); if (V3.cfg.passo) { if (!V3.cfg.rapido) F.subir(); return; } if (!e) { F.subir(); return F.perdida || V3.cfg.rapido ? undefined : medirTela(); } const antes = ren.getRenderTarget(), DEPOIS = {}, ver = g.getProgramParameter;
   // o three.js pergunta pelas variáveis de cada programa assim que manda fazer, e a resposta só vem com ele pronto: aqui a pergunta fica para depois
   g.getProgramParameter = (p, n) => { if (n === g.ACTIVE_UNIFORMS) throw DEPOIS; return ver.call(g, p, n); }; cena.traverse = f => THREE.Object3D.prototype.traverse.call(cena, o => {
     const m = o.material, dois = !!m && m.transparent === true && m.side === THREE.DoubleSide;      // transparente dos dois lados: são dois programas, o do avesso e o do direito

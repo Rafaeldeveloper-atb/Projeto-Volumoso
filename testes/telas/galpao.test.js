@@ -234,25 +234,28 @@ PARTES.sair = async () => {
   pg = await g.pagina({passo: true, tam: {width: 96, height: 54}, busca: {vista: 'geral', semui: 1, nitidez: 0.4}});
   const subiu = await pg.evaluate(async () => {
     const P = WebGL2RenderingContext.prototype, n = {}; for (const f of ['bufferData', 'texStorage2D', 'texImage2D', 'linkProgram']) { const era = P[f]; P[f] = function () { n[f] = (n[f] || 0) + 1; return era.apply(this, arguments); }; }
-    V3.irPara('passeio'); await V3.adiantar(0.1, 0.05); const r = {antes: Object.assign({}, n)}; for (const f in n) delete n[f]; for (let t = 0; t < V3.rotaDoPasseio.volta + 2; t += 0.2) await V3.adiantar(0.2, 0.1); return Object.assign(r, {durante: n});
+    V3.irPara('passeio'); for (let t = 0; t < V3.rotaDoPasseio.volta + 2; t += 0.2) await V3.adiantar(0.2, 0.1); return n;
   });
-  chk('prever: no passeio inteiro nenhuma peça, pintura ou programa novo sobe para a placa de vídeo', !Object.keys(subiu.durante).length, subiu); await pg.context().close();
+  chk('prever: no passeio inteiro nenhuma peça, pintura ou programa novo sobe para a placa de vídeo', !Object.keys(subiu).length, subiu); await pg.context().close();
 
-  // ---------- sair: o mouse mexe em 20 instantes sorteados da volta ----------
-  // O quadro que está na tela é comparado com o mesmo instante desenhado de novo sem deixar nada de fora por não estar à vista: quem ficou faltando aparece na conta.
+  // ---------- sair: o mouse mexe em 20 instantes sorteados, do voo até a primeira rua (segundos negativos) ao fim da volta ----------
+  // O quadro que está na tela é comparado com o mesmo instante desenhado de novo sem deixar nada de fora por não estar à vista. Quem ficou faltando aparece como
+  // uma mancha: um quadradinho de 3 por 3 pontos quase todo trocado. Uma gaiola lá longe que passou da peça simples para a outra só troca o contorno, e não conta.
   pg = await g.pagina({passo: true, tam: {width: 480, height: 300}, busca: {vista: 'B', nitidez: 0.75}});
   await pg.evaluate(() => {
     const foto = () => { const q = V3.imagem.alvo(), b = new Uint8Array(q.width * q.height * 4); V3.ren.readRenderTargetPixels(q, 0, 0, q.width, q.height, b); return b; }, onde = () => [...V3.cam.position.toArray(), ...V3.ctl.target.toArray(), V3.cam.fov];
     window.FALTA = async () => {      // V3.adiantar(0, 0) desenha de novo sem o tempo andar
-      const a = foto(), era = V3.naVista; V3.naVista = () => true; V3.nivelar(); await V3.adiantar(0, 0); const b = foto(); V3.naVista = era; V3.nivelar(); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) n++; return n; };
+      const a = foto(), era = V3.naVista; V3.naVista = () => true; V3.nivelar(); await V3.adiantar(0, 0); const b = foto(); V3.naVista = era; V3.nivelar();
+      const W = V3.imagem.alvo().width, d = new Uint8Array(a.length / 4); let manchas = 0; for (let i = 0; i < d.length; i++) d[i] = Math.abs(a[i * 4] - b[i * 4]) + Math.abs(a[i * 4 + 1] - b[i * 4 + 1]) + Math.abs(a[i * 4 + 2] - b[i * 4 + 2]) > 30;
+      for (let i = W + 1; i < d.length - W - 1; i++) if (d[i - W - 1] + d[i - W] + d[i - W + 1] + d[i - 1] + d[i] + d[i + 1] + d[i + W - 1] + d[i + W] + d[i + W + 1] > 5) manchas++; return manchas; };
     window.COMECAR = async (vista, t) => { V3.irPara(vista, 1); V3.cena.visible = false; await V3.adiantar(0.3, 0.1); V3.cam.position.x += 1.37; V3.ctl.target.x += 1.37; V3.mexeram(); await V3.adiantar(0.2, 0.1); window.ERA = onde(); V3.fluidez.semToque(600001); await V3.adiantar(1.6 + t, 0.1); V3.cena.visible = true; await V3.adiantar(0.05, 0.05); return {t: +t.toFixed(1), vista, noPasseio: V3.descansando(), falta: [await FALTA()]}; };
     window.SAIR = async () => { const r = {falta: []}; await V3.adiantar(1 / 30, 1 / 30); r.naHora = !V3.descansando() && !document.body.classList.contains('filme'); r.falta.push(await FALTA()); await V3.adiantar(0.2, 0.05); r.falta.push(await FALTA()); await V3.adiantar(0.5, 0.05); r.falta.push(await FALTA()); r.longe = Math.max(...onde().map((v, i) => Math.abs(v - ERA[i]))); r.livre = V3.ctl.enabled && !V3.voando() && document.querySelector('#info').hidden; return r; };
   });
   const cego = await pg.evaluate(async () => { const era = V3.naVista, a = V3.cam.position.clone(); V3.naVista = (x, y, z, ...r) => Math.hypot(x - a.x, z - a.z) < 30 && era(x, y, z, ...r); V3.nivelar(); await V3.adiantar(0.05, 0.05); const n = await FALTA(); V3.naVista = era; V3.nivelar(); return n; }); chk('sair: a conta do que falta enxerga quem ficou de fora', cego > 200, cego);
   const VISTAS = ['B', 'A', 'geral', 'big', 'esteira', 'flow'], l = []; for (let i = 0; i < 20; i++) {
-    const a = await pg.evaluate(([vista]) => COMECAR(vista, Math.random() * V3.rotaDoPasseio.volta), [VISTAS[i % VISTAS.length]]); await pg.mouse.move(60 + i * 17, 60 + i % 2 * 40); const b = await pg.evaluate(() => SAIR()); l.push(Object.assign(a, b, {falta: a.falta.concat(b.falta)}));
+    const a = await pg.evaluate(([vista]) => COMECAR(vista, Math.random() * (V3.rotaDoPasseio.volta + 1.5) - 1.5), [VISTAS[i % VISTAS.length]]); await pg.mouse.move(60 + i * 17, 60 + i % 2 * 40); const b = await pg.evaluate(() => SAIR()); l.push(Object.assign(a, b, {falta: a.falta.concat(b.falta)}));
   }
-  chk('sair: em 20 instantes sorteados, o standby para no primeiro quadro', l.every(q => q.noPasseio && q.naHora && q.livre), l.filter(q => !q.noPasseio || !q.naHora || !q.livre)); chk('sair: não falta nada em nenhum quadro, nem no do passeio, nem no primeiro depois do mouse, nem no caminho de volta', l.every(q => q.falta.length === 4 && q.falta.every(n => n <= 2)), l.filter(q => q.falta.some(n => n > 2)));
+  chk('sair: em 20 instantes sorteados, o standby para no primeiro quadro', l.every(q => q.noPasseio && q.naHora && q.livre), l.filter(q => !q.noPasseio || !q.naHora || !q.livre)); chk('sair: não falta nada em nenhum quadro, nem no do passeio, nem no primeiro depois do mouse, nem no caminho de volta', l.every(q => q.falta.length === 4 && q.falta.every(n => !n)), l.filter(q => q.falta.some(n => n)));
   chk('sair: a câmera volta ao ponto exato', l.every(q => q.longe < 0.001), l.map(q => [q.t, q.vista, q.longe])); chk('sair: nenhum erro nem aviso no console', !g.sujeira.length, g.sujeira); await pg.context().close();
 };
 

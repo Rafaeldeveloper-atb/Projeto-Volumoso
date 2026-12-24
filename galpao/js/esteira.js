@@ -137,10 +137,10 @@ V3.modulo('esteira', V3 => {
     if (so) { so.instanceMatrix.needsUpdate = true; V3.sombraViva(); }
   });
   // Na hora de desenhar, só os volumes que a câmera vê, um atrás do outro na lista. Cada um leva junto a pintura e o tom dele.
-  V3.aoOlhar(() => {
+  V3.aoDesenhar(() => {
     if (!mexeu && olhou === V3.olhou) return; mexeu = false; olhou = V3.olhou; const pele = im.geometry.attributes.pele; let a = 0, b = 0, c = 0;
     for (const p of pac) {
-      const q = p.onde; if (!q || !V3.naVista(q.x, q.y, q.z, 0.6)) continue; if (p.saco) sacos.setMatrixAt(b++, lugar(p)); else { im.setMatrixAt(a, lugar(p)); pele.setXYZW(a++, p.pele ? p.pele[0] : 0, p.pele ? p.pele[1] : 0, V3.sorte(p.i * 2 + 1), V3.sorte(p.i * 2 + 2)); }
+      const q = p.onde; if (!q || !V3.naVista(q.x, q.y, q.z, 0.75, true)) continue; if (p.saco) sacos.setMatrixAt(b++, lugar(p)); else { im.setMatrixAt(a, lugar(p)); pele.setXYZW(a++, p.pele ? p.pele[0] : 0, p.pele ? p.pele[1] : 0, V3.sorte(p.i * 2 + 1), V3.sorte(p.i * 2 + 2)); }
       if (!p.solto || p.de || p.d !== null || (V3.fraco && !p.naMao)) blob.setMatrixAt(c++, mtx(q.x + 0.05, q.y - p.h / 2 + 0.012, q.z - 0.03, q.ry, p.w * 1.18 * q.k, 1, p.p * 1.18 * q.k));
     }
     for (const [o, n] of [[im, a], [sacos, b], [blob, c]]) { o.count = n; o.visible = n > 0; o.instanceMatrix.updateRange.count = n * 16; o.instanceMatrix.needsUpdate = n > 0; } pele.needsUpdate = a > 0;
