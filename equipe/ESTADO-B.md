@@ -36,6 +36,8 @@
 
 **Duas análises do código, uma durante e outra depois:** a primeira achou sete erros no que estava sendo escrito, e a segunda, nove casos raros (duas gaiolas no mesmo ponto quando saíam várias da sombra de uma vez, a câmera largando a segunda de duas saídas seguidas, a janela que muda de tamanho com a imagem a menos de 100%, entre outros). Todos corrigidos antes de ir ao ar, e cada um tem o seu teste.
 
+**A conferência inteira, na versão que está no ar (`98cc403`): 30 testes, todos certos,** numa cópia limpa do repositório. Os 109 arquivos do site foram comparados um a um com os do repositório, e o painel, a planta, o coletor e o galpão abriram no endereço publicado sem nenhum aviso.
+
 **Testes novos:** `telas/tablet.test.js` (toque, teclado, Vagas e letras, na tela do tablet do dono), `telas/sombra-cheia.test.js` (a sombra que passou do desenho e a saída dada no painel), `telas/entorno.test.js pedestres` e, em `ritmo.test.js`, a nitidez com a câmera parada. Os testes que cobravam o contrário do que ele pediu agora mudaram junto: a saída pelo painel era "sem animação", e a rua em expedição, "nenhuma acesa".
 
 **Os arquivos:**
@@ -72,7 +74,7 @@
 | Um bip que vai para a sombra | 7,5 | 4,4 |
 | Ver sombra | 8,1 | 4,8 |
 
-**A conferência inteira, na versão que está no ar (`3ecad09`): 28 testes, todos certos.** Os 109 arquivos do site foram comparados um a um com os do repositório, e o painel, a planta, o coletor e o galpão abriram no endereço publicado sem nenhum aviso. Em máquina de dois núcleos, `imprevistos` (partes `camera` e `semrede`) pode falhar só por tempo quando roda junto com outra coisa: sozinho, passa.
+**A conferência inteira, na versão da noite de 24/12 (`3ecad09`): 28 testes, todos certos.** Os 109 arquivos do site foram comparados um a um com os do repositório, e o painel, a planta, o coletor e o galpão abriram no endereço publicado sem nenhum aviso. Em máquina de dois núcleos, `imprevistos` (partes `camera` e `semrede`) pode falhar só por tempo quando roda junto com outra coisa: sozinho, passa.
 
 **O que a análise de falhas achou, e já está protegido:** um arquivo do galpão que não chega (a planta entra e ele tenta de novo sozinho; antes, abria pela metade); rede muito lenta contada como galpão parado; o dia da planilha chegando no meio do voo (arrumado em partes); o aparelho que leva mais de 3 segundos por quadro, que ficava preso; as barras do painel, que entram mesmo se o voo não acabar; um aviso de erro escondido pelo passeio.
 
