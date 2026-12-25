@@ -1,11 +1,55 @@
 # Estado da Frente B
 
-**O mapa 4D é o padrão do painel. Tudo o que as duas frentes criaram está junto e no `main`.** 24/12/2026, noite. Por ordem do dono, desde as 17h22 esta frente responde pelo projeto inteiro e pelos arquivos das duas.
+**O mapa 4D é o padrão do painel, e tudo o que o dono anotou na imagem e no vídeo de 24/12 à noite está feito.** 25/12/2026, madrugada. Por ordem do dono, desde as 17h22 de 24/12 esta frente responde pelo projeto inteiro e pelos arquivos das duas.
 
 ## Onde parou e o que falta
 
-1. **O dono confere no computador da operação:** o medidor (Shift + M), com o standby dando duas voltas, e um turno inteiro. Nada disto foi visto numa placa de vídeo de verdade: aqui o 3D é feito por software.
-2. **O que ele achar nesse turno.** Defeito, consertar direto. Ideia nova, levar a ele como proposta.
+1. **O dono confere no tablet dele e no computador da operação:** o medidor (Shift + M no computador), com o standby dando duas voltas, e um turno inteiro. Nada disto foi visto numa placa de vídeo de verdade: aqui o 3D é feito por software.
+2. **O que ele achar.** Defeito, consertar direto. Ideia nova, levar a ele como proposta.
+3. **As propostas que esperam a resposta dele** (nenhuma feita): gaiolas de cenário mais claras quando uma rua abre; as placas do início menores; "Sombra da rua 3 · 12 de 2" com um texto mais claro; o farol do veículo só perto do portão; e a visão geral do celular mais de cima.
+
+## Madrugada de 25/12/2026
+
+| Pedido do dono | O que ficou |
+|---|---|
+| **As duas paredes da frente, e a área segura dos pedestres** | As paredes no fim da faixa verde saíram. Três pessoas andam por ela de ponta a ponta, na linha reta, seguem até o lado de fora e só ali somem |
+| **A parede circulada, ao lado da Doca 5** | Saiu inteira. O canto ficou aberto |
+| **Ver sombra: a luz do contorno** | A planta tem dois lugares na sombra da rua 3, e ela tinha doze gaiolas: a da rota aberta quase nunca era uma das desenhadas, e nada acendia. Agora a figura da sombra mostra a gaiola que interessa: a da rota aberta e a que acabou de chegar. Ela acende com o contorno grosso, tem número, e o caminho da rua até a sombra acaba nela |
+| **O "+10" do corredor** | Virou uma plaquinha com bico, apontando para a sombra: o número e "na sombra". De longe, só o número. Com a câmera andando ela já não perde o texto |
+| **A saída dada no painel** | Quem bipa aparece ao lado da rua com a prancheta e o coletor, outra pessoa surge e empurra a gaiola, na hora do toque. A câmera fica com eles até ela ir embora da rua, e só então vai para onde o painel está. Quem pega o mapa no meio fica com ele |
+| **Lado A e Lado B mais perto** | A câmera desceu e chegou mais: a gaiola do meio ficou 29% maior na tela do tablet, e as da frente, até 41%. Em tela estreita, continua como era |
+| **Nítido de longe** | O mapa era pintado com 1% menos pontos que a tela do tablet, e isso borrava a imagem inteira: agora é um ponto para cada ponto. E com a câmera parada a imagem é sempre inteira: antes, num aparelho simples, ela caía a até 60% e demorava a voltar |
+| **Vagas leva ao mapa** | O cartão da vaga com gaiola ainda no stage é clicável, e tem um botão que diz onde ela está. A câmera voa até ela, e ela só pisca: uma placa com "Falta esta" chegou a ser feita e saiu, a pedido dele, antes de ir ao ar. O Voltar reabre a janela Vagas |
+| **Rua em expedição** | Desde a primeira saída, as gaiolas da sombra que faltam piscam em amarelo. As da rua não piscam: a primeira versão piscava todas, e ele corrigiu antes de ir ao ar |
+| **Área em construção na BIG e em Tintas** | Estava lá, mas na tela de toque abria e fechava no mesmo instante: depois do toque, o navegador solta um clique, e ele caía na janela que tinha acabado de abrir. O mesmo clique podia cair num botão da ficha. Agora um toque faz uma coisa só, e o tremor da mão ou da caneta não vira arrasto |
+
+**O que apareceu no caminho, e já está consertado:**
+
+- O dia da planilha chegando com o galpão ainda montando derrubava o 4D por uns 5 segundos, e a planta aparecia no lugar dele. Já acontecia antes.
+- Letras que quase não se liam no tema escuro (Expedição, Vagas, Ver tudo, Conectar e o alerta). Cada texto do painel foi medido nos dois temas.
+- Com o teclado do tablet aberto, a primeira rota da busca saía pelo alto da tela.
+- Na lista do lado, o "+N" da sombra cobria os quadradinhos vizinhos.
+- Dar a saída de uma gaiola antes de a planilha responder ao stage dela era recusado ("Essa gaiola já saiu"), e a saída se perdia. Agora ela espera o stage ser gravado e vai em seguida.
+- Um bip de stage do coletor bem na hora em que o galpão estava montando também derrubava o 4D.
+- Outro programa pesando no aparelho por alguns segundos deixava a imagem num nível pior, para sempre. Agora ela volta ao de antes em dez minutos.
+- Textos: "da Sombra da rua 3" (era "de Sombra"), "do XPT", e "1 das 2 gaiolas" na ficha da rota (era "1 de 2", que se confundia com o número da gaiola no mapa).
+
+**Duas análises do código, uma durante e outra depois:** a primeira achou sete erros no que estava sendo escrito, e a segunda, nove casos raros (duas gaiolas no mesmo ponto quando saíam várias da sombra de uma vez, a câmera largando a segunda de duas saídas seguidas, a janela que muda de tamanho com a imagem a menos de 100%, entre outros). Todos corrigidos antes de ir ao ar, e cada um tem o seu teste.
+
+**Testes novos:** `telas/tablet.test.js` (toque, teclado, Vagas e letras, na tela do tablet do dono), `telas/sombra-cheia.test.js` (a sombra que passou do desenho e a saída dada no painel), `telas/entorno.test.js pedestres` e, em `ritmo.test.js`, a nitidez com a câmera parada. Os testes que cobravam o contrário do que ele pediu agora mudaram junto: a saída pelo painel era "sem animação", e a rua em expedição, "nenhuma acesa".
+
+**Os arquivos:**
+
+| Arquivo | O que mudou |
+|---|---|
+| `galpao/js/predio.js`, `galpao/js/chao.js`, `galpao/cenas/pedestres.js` | As paredes que saíram e a volta dos pedestres |
+| `galpao/js/dia.js` | `representar()`: que gaiola cada figura da sombra mostra; `darSaida()`; o dia que chega durante a montagem |
+| `galpao/js/diretor.js`, `galpao/js/ponte.js`, `js/painel/mapa4d.js`, `js/painel/acoes.js`, `js/painel/navegacao.js` | A saída dada no painel e a câmera que a acompanha |
+| `galpao/js/rotulos.js` | As luzes (forte, piscando) e a plaquinha "+N na sombra" |
+| `galpao/js/camera.js` | `deLado()`: os lados mais perto |
+| `galpao/js/fluidez.js`, `galpao/js/imagem.js`, `galpao/js/nucleo.js` | A nitidez: `PARADAS`, `F.encenar`, um ponto para cada ponto da tela, e a cópia só da parte pintada do quadro |
+| `galpao/js/app.js` | O toque que faz uma coisa só, com folga para o tremor |
+| `js/painel/vagas.js`, `js/painel/expedicao.js`, `js/painel/busca.js`, `js/painel/lateral.js`, `js/painel/estado.js`, `css/painel.css` | Vagas leva ao mapa, a busca com o teclado aberto, os textos e as cores de letra por tema |
 
 ## Tarde e noite de 24/12/2026
 
@@ -40,8 +84,6 @@
 - O mouse em cima de uma gaiola não a acendia, como na planta.
 - Só com o teclado não dava para abrir um lado.
 - Em janela de 1101 a 1300 de largura, o caminho no alto (lado, rua, rota, sombra) cortava o último pedaço, nos dois mapas.
-
-**Propostas para o dono**, nenhuma feita: gaiolas de cenário mais claras quando uma rua abre; as placas do início menores; a visão geral do celular mais de cima; o farol do veículo só perto do portão; e "Sombra da rua 3 · 12 de 2" com um texto mais claro.
 
 **Os dois acertos de "Preciso do B"** (dois cliques aproximam no ponto clicado; o Passeio pedido no último segundo da abertura) também estão prontos, cada um com o seu teste.
 

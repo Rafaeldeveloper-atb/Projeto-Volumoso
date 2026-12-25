@@ -73,6 +73,11 @@ O escopo de cada cena está em `galpao/LEIA-ME.md`, parte 2. Onde o guia discord
 | 24/12/2026, tarde | **Só o que a câmera vê:** o passeio e o modo standby não carregam o cenário inteiro quando começam. Desenha-se o que está no campo de visão, sem peça faltando, sem quadro perdido, e sem falha quando alguém sai do standby no meio. |
 | 24/12/2026, tarde | **Uma peça só:** o que funciona no painel de hoje tem de estar no painel com o mapa novo, igual ou melhor. Os dois viram um: é essa a versão que vai ser a padrão. |
 | 24/12/2026, tarde | **Análise preditiva e preventiva o tempo todo:** antes de mudar, prever o que pode quebrar; depois, provar que não quebrou. Quem faz isso trabalha por trás, enquanto a principal muda o código. Nada de serviço pela metade no ar. |
+| 24/12/2026, noite | **A área segura dos pedestres atravessa o galpão de ponta a ponta:** nenhuma parede no fim dela, e quem anda por ela só some do lado de fora. A quina ao lado da Doca 5 também fica aberta. |
+| 24/12/2026, noite | **A gaiola da sombra vale tanto quanto a da rua:** aparece, acende com o contorno e tem número, mesmo quando a sombra tem mais gaiolas do que a planta desenha. |
+| 24/12/2026, noite, e 25/12 | **Em expedição, as que faltam piscam em amarelo, e só as da sombra.** Desde a primeira saída da rua aberta. As gaiolas da rua nunca piscam todas juntas. |
+| 24/12/2026, noite | **Vagas leva ao mapa:** o cartão da vaga com gaiola faltando é clicável, e a câmera vai até a gaiola que falta. Ela só pisca: nenhum texto em cima dela além da rota. |
+| 24/12/2026, noite | **Lado A e Lado B mais perto, e a imagem nítida de longe.** |
 
 Combinado com o dono, na mesma data:
 
@@ -81,7 +86,7 @@ Combinado com o dono, na mesma data:
 - Gaiola sem rota é cenário: não entra em conta nenhuma. A placa do XPT mostra a conta de verdade, que hoje é zero.
 - Uma saída leva de 15 a 47 segundos. Andam até 9 gaiolas ao mesmo tempo no computador e 5 no celular; acima disso, a gaiola some sem o personagem.
 - As vizinhas se afastam um pouco quando a passagem é apertada.
-- Saída feita pelo botão do painel: a gaiola some sem o personagem.
+- Saída feita pelo botão do painel: **anima, desde 24/12 à noite**. Quem bipa aparece ao lado da rua, outra pessoa surge e empurra a gaiola, e a câmera fica com ela até ela ir embora da rua. Antes, a gaiola só sumia.
 - No painel, o Passeio mostra só o que é real. O vídeo completo fica na página do galpão.
 - Rótulos que não cabem se juntam (`VF4 ×3`).
 - A abertura dura 5 segundos (eram quase 8, até o dono pedir mais rápida, em 24/12).
@@ -204,8 +209,10 @@ V3.ponte.tocou(o)         // {tipo: 'gaiola', id} | {tipo: 'rua', lado, rua} | {
 V3.ponte.tecla('Escape')  // o painel decide o que fechar
 V3.ponte.filme(quem)      // quem tomou a tela inteira: 'abertura', true (modo standby) ou 'passeio'; false: acabou. As barras do painel somem enquanto dura
 V3.ponte.saiu()           // a pessoa mexeu na câmera
+V3.ponte.darSaida(ids)    // a saída dada no painel anda já. true: a câmera fica com ela
+V3.ponte.acabouSaida(leva)   // a gaiola foi embora da rua. leva: o painel pode levar a câmera para onde ele está; false: alguém já a pegou
 V3.ponte.ocioso()         // só o mapa na tela, sem janela aberta: o modo standby pode começar
-V3.ponte.mostrar({lado, rua, rota, ids, escolhida, nomes, falta, contas, sobras, paradas})   // o que fica em foco e o que se lê (js/rotulos.js)
+V3.ponte.mostrar({lado, rua, rota, ids, escolhida, nomes, falta, expede, procura, contas, sobras, paradas})   // o que fica em foco e o que se lê (js/rotulos.js). expede: já saiu gaiola dali, e as da sombra que faltam piscam; procura: veio da janela Vagas atrás do que falta da rota
 V3.ponte.acender(o)       // o painel aponta uma rua ({lado, rua}), uma gaiola ({id}) ou nada (null)
 V3.rotulos.aberta(rua, g) // a rua está aberta no painel? É a regra de quando animar
 V3.ponte.estado({ini, agora, cages, ev})   // para os testes: o mesmo formato da planilha
@@ -213,7 +220,7 @@ V3.ponte.retrato()                         // para os testes: o que está na tel
 // testes/telas/dia-exemplo.js: dias prontos para mandar pela ponte (começo, stage, expedição, tudo cheio)
 ```
 
-- **Quem chama o diretor.** A Frente A compara cada estado novo da planilha com o anterior e chama o diretor só para bip de coletor ou celular. Na primeira carga, na volta da aba e com janela cheia por cima, não chama: o estado certo entra direto. No novo dia, chama também `V3.vistas.parar()`.
+- **Quem chama o diretor.** A Frente A compara cada estado novo da planilha com o anterior e chama o diretor para bip de coletor ou celular. A saída dada no painel também chama, na hora do toque (`V3.dia.darSaida`), e não se repete quando a planilha responde. Na primeira carga, na volta da aba e com janela cheia por cima, não chama: o estado certo entra direto. No novo dia, chama também `V3.vistas.parar()`.
 - **Toques.** As áreas de toque (rua, sombra, XPT, Área Big, Tintas e pneus) são da Frente A, em `V3.picaveis`, e no modo painel já devolvem o objeto de `V3.ponte.tocou`. A Frente B descobre o que foi tocado e repassa. Quem decide o que abrir é o painel.
 - **Teclado.** Esc dentro do 4D para a abertura ou o passeio; sem eles, vai para `V3.ponte.tecla('Escape')`. Tecla no painel durante a abertura, ou Esc durante o passeio: a Frente A chama `V3.vistas.parar()`.
 - **Limites.** Até 46 pessoas e 640 gaiolas; no computador, até 160 chamadas de desenho e 2,2 milhões de triângulos na visão geral; no celular, 95 e 0,9 milhão. Nada é criado a cada quadro. Tudo o que é criado é solto.
@@ -305,6 +312,12 @@ No começo da sessão, cada uma revisa a última entrega da outra no que toca os
 | A luz e a sombra que não piscam mais, o voo de entrada sem engasgo, e a vista "Por dentro" que saiu | B | painel e `galpao/` |
 | As letras de cada rua na lista do lado, e a animação da sombra que sai na hora | B | painel, com um lado aberto |
 | O 4D como mapa padrão, com a planta de antes de reserva, e a abertura protegida contra rede ruim | B | painel; a planta, com `?mapa=2d` |
+| A sombra cheia: a gaiola certa aparece, acende e tem número, e a plaquinha "+N na sombra" | B | painel, com uma rota aberta em "Ver sombra" |
+| A saída dada no painel, com quem bipa, quem empurra e a câmera junto | B | painel, "Saiu para a vaga" |
+| As que faltam na sombra piscando, com a rua em expedição | B | painel |
+| Vagas leva ao mapa, e a gaiola que falta pisca | B | painel, janela Vagas |
+| Os lados mais perto, a imagem inteira com a câmera parada e um ponto do galpão em cada ponto da tela | B | painel |
+| O toque que faz uma coisa só: a área em construção abre e fica | B | painel, em tela de toque |
 
 ## 12. Pendências de integração
 

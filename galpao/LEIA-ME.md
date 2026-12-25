@@ -162,6 +162,12 @@ V3.novaCena('stage', {titulo: 'Simular stage', pronta: false, async roda(c) {
 - O volume, a etiqueta e a boca da impressora da Área PS vêm de `V3.naPS`, em `js/areas-topo.js`.
 - `node telas/entorno.test.js palete etiqueta`, na pasta `testes`, mede as folgas, as mãos, os trancos e a parada em qualquer momento.
 
+### A área segura dos pedestres · `cenas/pedestres.js`
+
+- A faixa verde sai reta pelos dois lados do galpão, sem parede no fim dela. Três pessoas andam por ela de ponta a ponta, seguem até o lado de fora e só ali somem; pouco depois, alguém entra por uma das pontas.
+- Cada sentido tem a sua mão (`MAO`), e quem anda mais depressa segura o passo atrás de quem vai na frente.
+- As passagens estão em `V3.PASSAGENS`, e as paredes dos lados, em `lateral()`, de `js/predio.js`. Mexeu em alguma? `node telas/entorno.test.js pedestres`, na pasta `testes`: nada pode ficar atravessado na faixa, e ninguém pode sumir aqui dentro.
+
 ## 8. Chegada de veículos · `cenas/veiculos.js`
 
 **Pronta.** Roda sozinha, em volta sem fim, no galpão e no mapa do painel.
