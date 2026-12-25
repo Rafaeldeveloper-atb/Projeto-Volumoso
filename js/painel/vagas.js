@@ -1,7 +1,8 @@
 // Painel · as vagas da expedição (1 a 64, em quatro corredores: 1–15, 16–44, 45–54 e 55–64).
 // Chegou: em qual vaga? Toca o corredor, abre a fileira de quadradinhos das vagas dele, toca a vaga e confirma. Se a rota
 // já chegou numa vaga hoje, a janela abre com ela marcada: é só confirmar. Vaga que parece engano pede confirmação.
-// Vagas: a planilha ao vivo das 64 vagas, com as rotas que chegaram em cada uma e as que ainda estão a caminho.
+// Vagas: a planilha ao vivo das 64 vagas, com as rotas que chegaram em cada uma e as que ainda estão a caminho. O cartão da vaga com gaiola faltando
+// leva ao mapa: a câmera vai até a gaiola que ainda está no stage, e ela pisca.
 'use strict';
 let CH = null, chBuf = '', chBufT = 0, chDesde = 0, vagCorr = -1;
 const todasGaiolas = () => S.cages.concat(SEM);
@@ -46,7 +47,7 @@ function drawChegada() {
   }
   const aviso = CH.vaga ? avisoVaga(todasGaiolas(), CH.r, CH.vaga) : '', rot = c ? lbl(c) : CH.r.join(' · ');
   $('#chegB').innerHTML = `<div class="hd"><span class="plate">Chegou</span><span><b>${esc(rot)}</b>${c && c.g ? ` · ${esc(c.g)}` : ''}</span><button type="button" class="xb" data-close aria-label="Fechar">×</button></div>
-    <p class="pq">${c && c.side ? `<small>Saiu da ${esc(whereOf(c))} · ${ha(c.ts)}</small>` : ''}Em qual vaga?</p>
+    <p class="pq">${c && c.side ? `<small>Saiu ${esc(daOnde(c))} · ${ha(c.ts)}</small>` : ''}Em qual vaga?</p>
     <div class="corr" role="group" aria-label="Corredor">${corr}</div>${quadros}
     ${CH.sugerida ? `<p class="dica">${CHECK}A ${esc(CH.r.filter(r => (pv.get(CH.vaga) || new Set()).has(r)).join(' · ') || CH.r[0])} já chegou na vaga ${CH.vaga} hoje: é só confirmar.</p>` : ''}
     ${aviso ? `<p class="warn">${esc(aviso)}</p>` : ''}
@@ -85,6 +86,13 @@ document.addEventListener('keydown', e => {            // no computador, dá par
 });
 
 // ---------- Vagas: a planilha ao vivo ----------
+/** Onde estão as gaiolas da rota que ainda não saíram: "Sombra da rua 3, Lado A"; em mais de um lugar, "Rua 3 e sombra da rua 3, Lado A". */
+function ondeEstao(R) {
+  const lados = new Map(); for (const c of R.arm) { const [onde, lado] = whereOf(c).split(' · '), l = lados.get(lado) || []; if (!l.includes(onde)) l.push(onde); lados.set(lado, l); }
+  return [...lados].map(([lado, l]) => { const t = l.map((x, i) => (i && x !== 'XPT' ? x[0].toLowerCase() + x.slice(1) : x)); return `${t.length > 1 ? t.slice(0, -1).join(', ') + ' e ' + t[t.length - 1] : t[0]}, ${lado.replace(' ', '\u00a0')}`; }).join(' / ');
+}
+/** Da janela para o mapa: a câmera vai até as gaiolas da rota que ainda estão no stage, na rua e na sombra, e elas piscam. O Voltar devolve à janela. */
+function verAsQueFaltam(code) { const R = routes().get(code); if (!R || !R.N) return; fecharJanelas(); selId = 0; go({v: 'route', code, todas: true, volta: {v: 'home', abre: 'vagas'}}); }
 function abrirVagas() { $('#vagas').hidden = false; $('#vagB').classList.remove('quieto'); drawVagas(); setTimeout(() => { const x = $('#vagas .xb'); if (x) x.focus(); }, 30); }
 function drawVagas() {
   const cs = todasGaiolas(), chegaram = cs.filter(c => c.st === 'ok'), cam = cs.filter(c => c.st === 'cam'), porVaga = new Map();
@@ -97,16 +105,16 @@ function drawVagas() {
     if (!g) return `<div class="vc livre" style="--d:${Math.min(i, 30) * 8}ms"><b>${v}</b><span>livre</span></div>`;
     const rs = new Map();
     for (const c of g) for (const r of c.r) { const x = rs.get(r) || {n: 0, t: 0}; x.n++; x.t = Math.max(x.t, c.tc || 0); rs.set(r, x); }
-    let falta = 0;
+    let falta = 0, leva = '';                                    // leva: a primeira rota desta vaga com gaiola ainda no stage. Um toque no cartão a mostra no mapa
     const linhas = [...rs].sort((a, b) => byCode(a[0], b[0])).map(([r, x]) => {
-      const R = RMp.get(r), p = R ? progressoDe(R) : {total: x.n, chegaram: x.n, faltam: 0}, pi = piscar(p.faltam), vindo = primeiroDe(r), feita = !p.faltam;
-      falta = Math.max(falta, p.faltam);
+      const R = RMp.get(r), p = R ? progressoDe(R) : {total: x.n, chegaram: x.n, faltam: 0}, pi = piscar(p.faltam), vindo = primeiroDe(r), feita = !p.faltam, noStage = R ? R.N : 0;
+      falta = Math.max(falta, p.faltam); if (noStage && !leva) leva = r;
       const nota = feita ? gaiolasProntas(r, p.total, R ? R.vagas : [v])
         : p.faltam === 1 ? 'Falta 1 gaiola' : `Faltam ${p.faltam} gaiolas`;
-      return `<div class="vr"><span class="vrc${pi.c}${feita ? ' ok' : ''}" style="${pi.s}">${feita ? CHECK : ''}${esc(r)}</span><span>${p.chegaram} de ${p.total} ${p.chegaram === 1 ? 'chegou' : 'chegaram'} · ${ha(x.t)}</span><p class="vn${feita ? ' ok' : ''}">${esc(nota)}</p>${vindo.length ? `<button type="button" data-chegou="${vindo[0].id}" data-vaga="${v}">${vindo.length} a caminho · Chegou</button>` : ''}</div>`;
+      return `<div class="vr"${noStage ? ` data-rota="${esc(r)}"` : ''}><span class="vrc${pi.c}${feita ? ' ok' : ''}" style="${pi.s}">${feita ? CHECK : ''}${esc(r)}</span><span>${p.chegaram} de ${p.total} ${p.chegaram === 1 ? 'chegou' : 'chegaram'} · ${ha(x.t)}</span><p class="vn${feita ? ' ok' : ''}">${esc(nota)}</p>${noStage ? `<button type="button" class="ver" data-ver="${esc(r)}">${NO_MAPA}<span><b>Ver no mapa</b>${noStage < p.faltam ? `${noStage} no stage: ` : ''}${esc(ondeEstao(R))}</span></button>` : ''}${vindo.length ? `<button type="button" data-chegou="${vindo[0].id}" data-vaga="${v}">${vindo.length} a caminho · Chegou</button>` : ''}</div>`;
     }).join('');
     const pc = piscar(falta);
-    return `<div class="vc${falta ? ' falta' + pc.c : ' feita'}" style="--d:${Math.min(i, 30) * 8}ms;${pc.s}"><b>${v}</b>${linhas}</div>`;
+    return `<div class="vc${falta ? ' falta' + pc.c : ' feita'}"${leva ? ` data-cartao="${esc(leva)}"` : ''} style="--d:${Math.min(i, 30) * 8}ms;${pc.s}"><b>${v}</b>${linhas}</div>`;
   };
   const corrs = CORREDORES.map((k, i) => { let oc = 0; for (let v = k.de; v <= k.ate; v++) if (porVaga.has(v)) oc++; return {k, i, oc}; });
   if (vagCorr >= CORREDORES.length) vagCorr = -1;
@@ -127,6 +135,7 @@ $('#vagas').addEventListener('click', e => {
   if (e.target === $('#vagas') || e.target.closest('.xb')) { $('#vagas').hidden = true; return; }
   if (e.target.closest('[data-planilha]')) { baixarPlanilha(); return; }
   const t = e.target.closest('[data-corr]'); if (t) { vagCorr = +t.dataset.corr; drawVagas(); const b = $(`#vagB [data-corr="${vagCorr}"]`); if (b) b.focus(); return; }
-  const ch = e.target.closest('[data-chegou]'); if (ch) { if (e.detail > 1) return; const c = camPorId(+ch.dataset.chegou); if (c) abrirChegada(c, +ch.dataset.vaga); }
+  const ch = e.target.closest('[data-chegou]'); if (ch) { if (e.detail > 1) return; const c = camPorId(+ch.dataset.chegou); if (c) abrirChegada(c, +ch.dataset.vaga); return; }
+  const cv = e.target.closest('[data-cartao]'), l = cv && e.target.closest('.vr'), r = cv && (l ? l.dataset.rota : cv.dataset.cartao); if (r) verAsQueFaltam(r);      // com mais de uma rota na vaga, vale a da linha tocada
 });
 $('#bVag').onclick = abrirVagas;

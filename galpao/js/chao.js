@@ -99,7 +99,7 @@ V3.modulo('chao', V3 => {
 
     // sombra suave de contato junto das paredes
     const canto = (x0, y0, x1, y1, h) => { const q = h ? g.createLinearGradient(x(x0), 0, x(x1), 0) : g.createLinearGradient(0, y(y0), 0, y(y1)); q.addColorStop(0, 'rgba(24,28,40,.34)'); q.addColorStop(0.35, 'rgba(24,28,40,.12)'); q.addColorStop(1, 'rgba(24,28,40,0)'); g.fillStyle = q; g.fillRect(Math.min(x(x0), x(x1)), y(y0), Math.abs(x(x1) - x(x0)), y(y1) - y(y0)); };
-    canto(575, 105, 2290, 160, false); canto(34, 107, 100, 1525, true); canto(2290, 107, 2236, 1525, true);
+    canto(575, 105, 2290, 160, false); canto(34, 107, 100, 1525, true); canto(2290, 280, 2236, 1525, true);
   });
   // brilho: concreto mais polido, tinta dos corredores mais fosca, manchas que quebram o reflexo
   const Lr = 1024, Ar = Math.round(Lr * D / W);

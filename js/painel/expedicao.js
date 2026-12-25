@@ -49,7 +49,7 @@ function drawExped() {
   const lugares = R => [...new Set(R.arm.map(whereOf))].join(' · ');
   const vagas = R => R.vagas.slice().sort((a, b) => a - b), destino = R => R.vagas.length ? `${R.vagas.length > 1 ? 'vagas' : 'vaga'} ${vagas(R).join(', ')}` : '';
   const linha = (c, i, lista) => { const R = RMp.get(codigo(c)), d = R && destino(R);
-    return `${titulo(codigo(c), i && codigo(lista[i - 1]))}<div class="xa" style="--d:${Math.min(i, 12) * 20}ms"><span class="xrr">${esc(lbl(c))}</span><span class="d">${c.side ? 'de ' + esc(whereOf(c)) : 'sem stage'}${c.g ? ' · ' + esc(c.g) : ''}${d ? ` <span class="dv">→ ${d}</span>` : ''}</span><time>${ha(c.ts)}</time><span class="who">${esc(c.nsa || '')}</span><button type="button" data-chegou="${c.id}">Chegou</button></div>`; };
+    return `${titulo(codigo(c), i && codigo(lista[i - 1]))}<div class="xa" style="--d:${Math.min(i, 12) * 20}ms"><span class="xrr">${esc(lbl(c))}</span><span class="d">${c.side ? esc(daOnde(c)) : 'sem stage'}${c.g ? ' · ' + esc(c.g) : ''}${d ? ` <span class="dv">→ ${d}</span>` : ''}</span><time>${ha(c.ts)}</time><span class="who">${esc(c.nsa || '')}</span><button type="button" data-chegou="${c.id}">Chegou</button></div>`; };
   // barra da rota: um pedaço por gaiola (verde chegou, amarelo a caminho, cinza no stage); rota muito grande, barra contínua
   const barra = (R, t) => t <= 40 ? `<span class="xbar segs">${'<i class="k"></i>'.repeat(R.exp)}${'<i class="c"></i>'.repeat(R.cam.length)}${'<i class="s"></i>'.repeat(R.N)}</span>`
     : `<span class="xbar"><i class="k" style="width:${pc(R.exp, t)}"></i><i class="c" style="width:${pc(R.cam.length, t)}"></i><i class="s" style="width:${pc(R.N, t)}"></i></span>`;
@@ -89,7 +89,7 @@ $('#exped').addEventListener('keydown', e => { if (e.key === 'Escape' && menuOrd
 $('#bExp').onclick = abrirExped;
 // Expedição, Vagas, Ver tudo e a escolha da vaga, quando abertos, acompanham os bips e as ações sem repetir as animações de entrada.
 function redesenharFolhas() {
-  const f = document.activeElement, raiz = f && f.closest && f.closest('#expB, #vagB, #tudoB'), k = raiz && ['data-mapa', 'data-ord', 'data-menu', 'data-xtab', 'data-chegou', 'data-code', 'data-corr', 'data-vagas', 'data-planilha'].find(a => f.hasAttribute(a));
+  const f = document.activeElement, raiz = f && f.closest && f.closest('#expB, #vagB, #tudoB'), k = raiz && ['data-mapa', 'data-ord', 'data-menu', 'data-xtab', 'data-chegou', 'data-code', 'data-corr', 'data-ver', 'data-vagas', 'data-planilha'].find(a => f.hasAttribute(a));
   const sel = k && `#${raiz.id} [${k}${f.getAttribute(k) ? `="${f.getAttribute(k)}"` : ''}]`;
   if (!$('#exped').hidden) { $('#expB').classList.add('quieto'); drawExped(); }
   if (!$('#vagas').hidden) { $('#vagB').classList.add('quieto'); drawVagas(); }

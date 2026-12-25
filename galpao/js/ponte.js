@@ -14,10 +14,14 @@ V3.ponte = (() => {
     saiu: avisar('saiu'),                                              // quem está olhando mexeu na câmera
     caiu: avisar('caiu'),                                              // o galpão não montou ou parou: o motivo
     montou: avisar('montou'),                                          // tudo no lugar: o painel manda o dia, que já entra no primeiro quadro
+    acabouSaida: avisar('acabouSaida'),                                // a gaiola da saída dada no painel já foi embora da rua. true: o painel leva a câmera para onde ele está; false: alguém já pegou a câmera
     // ---------- do painel para cá ----------
     estado(d) { if (V3.dia && V3.dia.receber) V3.dia.receber(d); },    // {ini, agora, cages, ev}, no formato da planilha. Pode chegar com os arquivos do galpão ainda carregando: em montou o painel manda de novo
     /** O próprio painel stageou: a gaiola c acende já, com o arco de onde ela veio (de), sem esperar a planilha responder. c e de: {side, rua, area, pos}. */
     entrou(c, de) { if (V3.dia.entrou) V3.dia.entrou(c, de); },
+    /** O próprio painel deu a saída destas gaiolas (ids): quem bipa aparece com a prancheta, outra pessoa empurra a gaiola, e a câmera fica ali, sem esperar a planilha
+     *  responder. Quando elas vão embora da rua, acabouSaida. false: nada se anima (outra rua, janela por cima, pouco movimento), e o painel segue como sempre. */
+    darSaida(ids) { const l = V3.dia.darSaida ? V3.dia.darSaida(ids) : []; if (l.length) V3.diretor.acompanhar(l); return l.length > 0; },
     retrato: () => (V3.dia.retrato ? V3.dia.retrato() : []),           // o que está na tela, gaiola por gaiola
     cobrir(on) { if (V3.dia.cobrir) V3.dia.cobrir(on); },              // uma janela cheia do painel abriu ou fechou por cima
     /** Para onde olhar: uma vista de V3.vistas ou {tipo: 'gaiolas', ids}. */

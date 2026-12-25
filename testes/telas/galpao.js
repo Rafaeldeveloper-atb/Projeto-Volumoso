@@ -15,13 +15,14 @@ async function abrirGalpao() {
   });
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
   const br = await navegador().launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), sujeira = [];
-  /** o: {tam: {width, height}, celular, passo, calmo, busca: {vista, hora, cena...}} */
+  /** o: {tam: {width, height}, celular, passo, calmo, busca: {vista, hora, cena...}, antes: o que roda na página antes de ela abrir} */
   async function pagina(o = {}) {
     const ctx = await br.newContext(Object.assign({viewport: o.tam || {width: 1280, height: 720}}, o.celular ? CELULAR : {}, o.calmo ? {reducedMotion: 'reduce'} : {})), pg = await ctx.newPage(), qs = new URLSearchParams(o.busca || {});
     // os avisos do próprio 3D por software (sem placa de vídeo) não são da página
     pg.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver Message/.test(m.text())) sujeira.push(m.type() + ': ' + m.text()); });
     pg.on('pageerror', e => sujeira.push('erro: ' + e.message + ' ' + String(e.stack).split('\n').slice(1, 4).join(' ')));
     if (o.passo) { qs.set('passo', '1'); await pg.addInitScript(() => { let s = 20261223; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }); }      // sempre o mesmo sorteio: a foto de hoje compara com a de amanhã
+    if (o.antes) await pg.addInitScript(o.antes);
     await pg.goto(`http://127.0.0.1:${srv.address().port}/galpao/?${qs}`); await pg.waitForSelector('#carga.fora, #carga.erro', {timeout: 120000, state: 'attached'}); return pg;
   }
   const naoMontou = pg => pg.evaluate(() => (window.V3 ? V3.erros : ['o 3D não abriu']).concat(document.querySelector('#carga').classList.contains('erro') ? [document.querySelector('#cargaT').textContent] : []));

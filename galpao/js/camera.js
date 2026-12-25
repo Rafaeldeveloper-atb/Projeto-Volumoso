@@ -32,7 +32,7 @@ V3.modulo('vistas', V3 => {
     let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; const q = new THREE.Vector3(); for (const c of pontos) { q.set(...c); const x = q.dot(X), y = q.dot(Y), f = q.dot(z); a0 = Math.min(a0, x - hx * f); a1 = Math.max(a1, x + hx * f); b0 = Math.min(b0, y - hy * f); b1 = Math.max(b1, y + hy * f); }
     const longe = Math.max((a1 - a0) / hx, (b1 - b0) / hy) / 2, p = q.set(0, 0, 0).addScaledVector(X, (a0 + a1) / 2).addScaledVector(Y, (b0 + b1) / 2).addScaledVector(z, longe).toArray(), k = p[1] / z.y; return {p, a: [p[0] - z.x * k, 0, p[2] - z.z * k], longe, fov};      // o alvo é o piso, na mesma linha de visão
   }
-  const caixa = (x0, z0, x1, z1, y1 = 3.2) => [x0, x1].flatMap(x => [z0, z1].flatMap(z => [0, y1].map(y => [x, y, z]))), CASCO = [[px(92), 11.4, CASA.Z0], [px(380), 11.4, CASA.Z0], ...caixa(CASA.X0 - 1, CASA.Z0 - 1, CASA.X1 + 1, CASA.Z1 + 0.8, 7.1)];
+  const caixa = (x0, z0, x1, z1, y1 = 3.2) => [x0, x1].flatMap(x => [z0, z1].flatMap(z => [0, y1].map(y => [x, y, z]))), CASCO = [[px(92), 11.4, CASA.Z0], [px(380), 11.4, CASA.Z0], ...caixa(CASA.X0 - 1, CASA.Z0 - 1, CASA.X1 + 1, pz(1470), 7.1), ...caixa(CASA.X0 - 1.4, CASA.Z0, CASA.X1 + 1.4, CASA.Z1 + 0.8, 0.4)];      // as paredes acabam nos portões vermelhos: na frente só há o piso
   const aspecto = () => { const r = V3.livre(); return (r.x1 - r.x0) / (r.y1 - r.y0); }, GW = GAIOLA.w / 2, GD = GAIOLA.d / 2;
   /** A caixa que cobre estes lugares de gaiola, com a gaiola inteira e um respiro. menor: o tamanho mínimo, para um lugar só não ficar colado na câmera. */
   function envolver(l, ar = 0.9, menor = 0) { const x = l.map(p => p[0]), z = l.map(p => p[1]), cx = (Math.min(...x) + Math.max(...x)) / 2, cz = (Math.min(...z) + Math.max(...z)) / 2, dx = Math.max(menor, Math.max(...x) - cx + GW + ar), dz = Math.max(menor * 0.6, Math.max(...z) - cz + GD + ar); return caixa(cx - dx, cz - dz, cx + dx, cz + dz, 3.9); }
@@ -40,6 +40,9 @@ V3.modulo('vistas', V3 => {
   const doXpt = lado => V3.gaiolas.lugares({lado, n: 0}, 'x').map((v, k) => v && V3.gaiolas.lugar({lado, n: 0}, 'x', k)).filter(Boolean).map(c => [c.x, c.z]);
   /** Uma fileira comprida, de frente; em tela estreita e alta, ao longo dela, vista do corredor: assim as gaiolas ficam maiores. */
   function comprida(pontos, s) { const de = encaixar(pontos, 50 * RAD, s * 0.1, 32), ao = encaixar(pontos, 46 * RAD, s * 1.36, 32); return ao.longe < de.longe * 0.72 ? ao : de; }
+
+  /** Um lado inteiro, o mais perto que der: a câmera desce até onde uma fileira ainda não esconde a de trás. Em tela estreita quem manda é a largura, e descer não adianta. */
+  function deLado(pontos, giro) { let m = null; for (let el = 50; el >= 38; el -= 2) { const l = encaixar(pontos, el * RAD, giro, 32, 0.015); if (m && l.longe > m.longe * 0.99) break; m = l; } return m; }
 
   // as vistas dos botões da página do galpão: {tudo} mostra o galpão inteiro; as outras são um lugar bom, que recua em tela estreita
   const FIXAS = {
@@ -59,7 +62,7 @@ V3.modulo('vistas', V3 => {
     const s = V.lado === 'A' ? 1 : -1, r = V.tipo === 'rua' && V3.RUAS.find(r => r.lado === V.lado && r.n === V.rua);
     if (r) return comprida(envolver(lugares(r), 0.7), s);
     if (V.tipo === 'xpt') { const h = V3.G.xpt[V.lado].head; return comprida(envolver([...doXpt(V.lado), [V3.X((h[0] + h[2]) / 2), V3.Z((h[1] + h[3]) / 2)]], 0.7), s); }      // com a placa dele, no chão: sem ela, a palavra ficava atrás dos botões do zoom
-    if (V.tipo === 'lado') return encaixar(envolver([...V3.RUAS.filter(r => r.lado === V.lado).flatMap(lugares), ...(V.xpt ? doXpt(V.lado) : [])], 0.8), 50 * RAD, s * 0.12, 32);
+    if (V.tipo === 'lado') return deLado(envolver([...V3.RUAS.filter(r => r.lado === V.lado).flatMap(lugares), ...(V.xpt ? doXpt(V.lado) : [])], 0.35), s * 0.12);
     if (V.tipo === 'ruas') return encaixar(envolver([...V3.RUAS.flatMap(lugares), ...(V.xpt ? ['B', 'A'].flatMap(doXpt) : [])], 0.6), (40 + 22 * M3.clamp((1.5 - aspecto()) / 0.9, 0, 1)) * RAD, 0, 10, 0.015);      // só as ruas e as sombras dos dois lados (e o XPT, se xpt: true), o maior possível
     if (V.tipo === 'pontos' && V.pontos.length) return encaixar(envolver(V.pontos, 1.6, 7), 50 * RAD, 0.12, 32);
     return lugar('geral');

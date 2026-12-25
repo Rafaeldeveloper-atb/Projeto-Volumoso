@@ -457,7 +457,7 @@ window.V3 = (() => {
     const cv = document.getElementById('cena');
     const F = V3.fluidez, direto = V3.cfg.semAO || !V3.imagem || !F.gl2, ren = V3.ren = new THREE.WebGLRenderer({canvas: cv, antialias: direto, stencil: false, powerPreference: 'high-performance'});      // desenhando num quadro à parte, é lá que as bordas são alisadas
     F.iniciar(ren);
-    const PR = Math.min(devicePixelRatio || 1, V3.fraco ? 1.75 : 2, F.nivel < 3 ? Math.sqrt(4.2e6 / (innerWidth * innerHeight)) : 9);      // tela gigante (4K) em placa comum: até uns 4 milhões de pontos
+    const DPR = devicePixelRatio || 1, TETO = V3.fraco ? 1.75 : 2, PR = Math.min(DPR < TETO * 1.06 ? DPR : TETO, F.nivel < 3 ? Math.sqrt(4.2e6 / (innerWidth * innerHeight)) : 9);      // tela gigante (4K) em placa comum: até uns 4 milhões de pontos. Um tiquinho acima do teto, fica a conta exata da tela: um ponto do galpão em cada ponto dela, sem ampliar nada
     V3.nitidez = PR; ren.setPixelRatio(PR);
     ren.debug.checkShaderErrors = V3.cfg.passo;                                   // no ar não para para conferir cada programa da placa de vídeo: abre bem mais rápido
     ren.outputEncoding = THREE.sRGBEncoding;

@@ -5,7 +5,7 @@
 'use strict';
 const MAPA_PADRAO = '4d';
 const MAPA4D = window.MAPA4D = (() => {
-  const GALPAO = 'galpao/index.html?v=48a3f35a&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
+  const GALPAO = 'galpao/index.html?v=08366a4f&painel', VERSAO = 2;      // VERSAO: a da conversa, igual à de galpao/js/ponte.js
   const PASSO = 500, PARADO = 4;                                       // olha se o galpão está vivo a cada PASSO ms; PARADO olhadas sem um quadro novo: travou
   const SEM_ANDAR = 15000, NO_MAXIMO = 45000;                          // a paciência com a carga: sem nenhum avanço, e no máximo
   const ERROS = 3, JANELA = 5000;                                      // três erros em 5 s: alguma coisa quebrou de vez
@@ -62,7 +62,7 @@ const MAPA4D = window.MAPA4D = (() => {
   /** O galpão sai e a planta de sempre entra. motivo: 'placa' (de vídeo) | 'página' | 'versão' | 'demora' | 'parou' | 'pesado' | 'erro' | 'montagem' ou o texto da tela dele. */
   function cair(motivo) {
     if (fase === 'fora') return;
-    const V = la(), abriu = vivo(), aVista = naTela(); fase = 'fora'; clearInterval(relogio); MAPA4D.motivo = motivo; document.body.classList.remove('m4d-vivo', 'm4d-leve'); abrirVistas(false);
+    const V = la(), abriu = vivo(), aVista = naTela(); fase = 'fora'; ficou = -1; clearInterval(relogio); MAPA4D.motivo = motivo; document.body.classList.remove('m4d-vivo', 'm4d-leve'); abrirVistas(false);
     if (V && V.ren && motivo !== 'placa') try { V.ren.forceContextLoss(); } catch (e) { /* a placa de vídeo já tinha soltado */ }
     quadro.remove(); quadro = null;
     MAPA4D.filme(false); if (aVista) { document.body.classList.remove('m4d'); usarPlanta(); toast(`O mapa 4D ${motivo === 'pesado' ? 'ficou pesado neste aparelho' : abriu ? 'parou' : 'não abriu neste aparelho'}. Mostrando o mapa simples.`); }
@@ -83,10 +83,14 @@ const MAPA4D = window.MAPA4D = (() => {
   }
   /** O stage feito aqui acende no galpão na hora, com o arco até a sombra, sem esperar a planilha responder. c: a gaiola; de: a da mesma rota que já estava na rua. */
   const entrou = (c, de) => { const onde = p => p && {side: p.side, rua: p.rua, area: p.area, pos: p.pos}; if (vivo()) pedir(V => V.ponte.entrou(onde(c), onde(de))); };
+  /** A saída dada aqui se anima no galpão na hora: quem bipa, com a prancheta, e quem empurra a gaiola. true: a câmera fica com ela (comSaida), e só vai para onde o gestor está
+   *  quando a gaiola for embora da rua (acabouSaida). false: nada se anima. Chamar antes de redesenhar: o que vale é a rua, ou a rota, que estava aberta. */
+  let ficou = -1;                                                      // o lugar (nav) em que o gestor estava quando deu a saída; -1: a câmera não está com saída nenhuma
+  const darSaida = ids => { let anima = false; if (vivo() && !cheia()) pedir(V => { anima = V.ponte.darSaida(ids); }); ficou = anima ? nav : -1; return anima; };
   /** A câmera do galpão vai para onde o gestor está. */
   function ver(ja) {
     if (!vivo()) return; const rua = (lado, n) => (n ? {tipo: 'rua', lado, rua: n} : {tipo: 'xpt', lado}), R = (st.v === 'route' || st.v === 'som') && routes().get(st.code);
-    const v = R ? (R.N ? {tipo: 'gaiolas', ids: (st.v === 'som' ? [...R.som, ...R.inRua] : viewList(R)).map(c => c.id)} : rua(R.side, R.rua)) : st.v === 'side' ? {tipo: 'lado', lado: st.side} : st.v === 'xpt' ? rua(st.side, 0) : st.v === 'rua' ? rua(st.side, st.r)
+    const v = R ? (R.N ? {tipo: 'gaiolas', ids: (st.v === 'som' ? [...R.som, ...R.inRua] : st.todas ? R.arm : viewList(R)).map(c => c.id)} : rua(R.side, R.rua)) : st.v === 'side' ? {tipo: 'lado', lado: st.side} : st.v === 'xpt' ? rua(st.side, 0) : st.v === 'rua' ? rua(st.side, st.r)
       : st.v === 'falta' ? Object.assign(st.side ? {tipo: 'lado', lado: st.side} : {tipo: 'ruas'}, {xpt: temNoXpt(st.side)}) : {tipo: 'geral'};
     pedir(V => V.ponte.ver(v, {ja}));
   }
@@ -94,7 +98,7 @@ const MAPA4D = window.MAPA4D = (() => {
   function mostrar() {
     if (!vivo()) return; const R = (st.v === 'route' || st.v === 'som') && routes().get(st.code), lados = ['B', 'A'], contas = {}, sobras = [];
     for (const l of lados) { contas[l] = sideStats(l).arm; contas['x' + l] = xptInfo(l).all.length; for (let r = 1; r <= 7; r++) { const n = alemDoDesenho(l, r); if (n) sobras.push({lado: l, rua: r, n}); } }
-    const o = {lado: R ? R.side : st.side || '', rua: R ? R.rua : st.v === 'xpt' ? 0 : st.v === 'rua' ? st.r : null, rota: R ? st.code : '', ids: R && R.N ? R.arm.map(c => c.id) : null, escolhida: R && R.N > 1 ? selId : 0, nomes: verRotas && st.v !== 'falta', falta: st.v === 'falta', contas, sobras, paradas: [...foraDeUso].sort().map(k => ({lado: k[0], rua: +k[1]}))}, k = JSON.stringify(o);
+    const o = {lado: R ? R.side : st.side || '', rua: R ? R.rua : st.v === 'xpt' ? 0 : st.v === 'rua' ? st.r : null, rota: R ? st.code : '', ids: R && R.N ? R.arm.map(c => c.id) : null, escolhida: R && R.N > 1 ? selId : 0, nomes: verRotas && st.v !== 'falta', falta: st.v === 'falta', expede: emExpedicao(R), procura: !!(R && st.todas), contas, sobras, paradas: [...foraDeUso].sort().map(k => ({lado: k[0], rua: +k[1]}))}, k = JSON.stringify(o);
     if (k !== mostrado) { mostrado = k; pedir(V => V.ponte.mostrar(o)); }
   }
   /** A rua ({lado, rua}, 0 = XPT) ou a gaiola ({id}) apontada na lista do painel acende no mapa. */
@@ -103,7 +107,7 @@ const MAPA4D = window.MAPA4D = (() => {
   const cobrir = () => { const c = cheia(); if (c !== coberto) { coberto = c; pedir(V => V.ponte.cobrir(c)); } };
 
   return {
-    motivo: '', vivo, naTela, mandar, mostrar, acender, entrou, ver,                             // naTela: no lugar da planta, já pronto ou ainda abrindo
+    motivo: '', vivo, naTela, mandar, mostrar, acender, entrou, darSaida, comSaida: () => ficou === nav, ver,                             // naTela: no lugar da planta, já pronto ou ainda abrindo
     /** Abre o galpão no lugar da planta. false: aqui vale a planta. */
     abrir() {
       if (!quer) { if (!window.REPLICA && !pedido && MAPA_PADRAO === '4d') setTimeout(() => toast('Mapa simples por hoje: o 4D ficou pesado neste aparelho.'), 2500); return false; } document.body.classList.add('m4d'); abre = !RM && !location.hash.slice(1) && (!deTeste || url.has('abertura'));      // quem volta para um lado, pelo endereço, vai direto para ele
@@ -120,6 +124,7 @@ const MAPA4D = window.MAPA4D = (() => {
     montou: mandar,
     caiu(m) { setTimeout(() => cair(m || 'montagem')); },              // depois: quem chamou ainda está no meio de uma conta, dentro do quadro
     tecla(k) { if (k === 'Escape') escapar(); },
+    acabouSaida(leva) { const era = ficou; ficou = -1; if (leva && era === nav) ver(cheia()); },      // leva: ninguém pegou a câmera nesse meio tempo. O gestor não saiu dali; com uma janela por cima, ela vai direto, sem voo
     /** Só o mapa na tela: nem Ver tudo, Expedição ou Vagas, nem janela nenhuma, nem busca pela metade. Só assim o modo standby começa. */
     ocioso() { const e = document.activeElement; return !$$('.sheet,.dlg').some(j => !j.hidden) && !(e && e.tagName === 'INPUT' && e.value); },
     /** Alguém tomou a tela, e as barras do painel somem enquanto durar: 'abertura', true (modo standby) ou 'passeio'. false: acabou. */

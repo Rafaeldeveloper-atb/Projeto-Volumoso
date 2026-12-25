@@ -58,6 +58,8 @@ function jaForam(side, r) {
   const l = S.cages.filter(c => c.st !== 'arm' && c.side === side && c.rua === r).sort((a, b) => a.seq - b.seq);
   return {n: l.length, som: l.filter(c => c.area === 's').length, em: new Map(l.map(c => [c.area + c.pos, c]))};
 }
+/** Já saiu gaiola da rua, do XPT ou da rota (R) que está aberta, e ainda há o que expedir? É quando a ficha diz "Faltam N" e, no mapa 4D, as da sombra que faltam piscam. */
+const emExpedicao = R => (R ? R.N > 0 && R.cam.length + R.exp > 0 : (st.v === 'rua' || st.v === 'xpt') && jaForam(st.side, st.r || 0).n > 0);
 /** Ao lado da placa: quantas gaiolas há e, depois da primeira saída, quantas faltam e quantas já foram. */
 function contaHTML(n, foram, outra) {
   const falta = n ? `<span class="y">Falta${n > 1 ? 'm' : ''} ${gaiolasTxt(n)}</span><span class="ja">${CHECK}${foram} expedida${foram > 1 ? 's' : ''}</span>` : `<span class="ja">${CHECK}Tudo expedido · ${gaiolasTxt(foram)}</span>`;
@@ -144,7 +146,7 @@ function renderPanel() {
   const tag = c => c.rua === 0 ? 'XPT' : c.area === 's' ? 'sombra' : c.area === 'i' ? 'ilhota' : 'fileira';
   const chain = R.arm.map((c, i) => `${i ? '<i class="lk"></i>' : ''}<button type="button" class="ck${c.area === 's' ? ' s' : c.area === 'i' ? ' i' : ''}${FORA.has(c.id) ? ' fo' : ''}${c.id === selId ? ' on' : ''}" data-id="${c.id}" style="--d:${130 + i * 55}ms" aria-label="Gaiola ${i + 1}, ${tag(c)}"><span class="cg">${CAGE}${R.N > 1 ? `<b>${i + 1}</b>` : ''}</span><span>${tag(c)}</span></button>`).join('');
   const place = R.rua === 0 ? 'XPT' : list[0].area === 's' ? `Sombra · rua ${R.rua}` : `Rua ${R.rua}`;
-  const plates = `<div class="where"><span${st.v === 'som' || (R.rua && list[0].area === 's') ? ' class="y"' : ''}>${st.v === 'som' ? `Sombra · rua ${R.rua}` : place}</span><span>${SIDE[R.side]}</span>${R.N > 1 ? `<span class="y">${list.length} de ${R.N}</span>` : ''}</div>`;
+  const plates = `<div class="where"><span${st.v === 'som' || (R.rua && list[0].area === 's') ? ' class="y"' : ''}>${st.v === 'som' ? `Sombra · rua ${R.rua}` : place}</span><span>${SIDE[R.side]}</span>${R.N > 1 ? `<span class="y">${list.length < R.N ? `${list.length} das ` : ''}${R.N} gaiolas</span>` : ''}</div>`;
   const fs = FORA.get(sel.id), foraNote = fs ? `<p class="foraP">${AVISO}<span><b>Fora do lugar.</b> ${esc(fs.texto)}: leve para lá.</span></p>` : '';
   const mixNote = (sel.r.length > 1 ? `<p class="mxn">Gaiola mista: <b>${esc(lbl(sel))}</b></p>` : '') + foraNote;
   const many = R.N > 1 ? `<button type="button" class="lnk" data-act="todas">Saíram as ${R.N} gaiolas</button>` : '';

@@ -6,8 +6,12 @@ function drawSug() {
   sList = (v ? all.filter(x => x.code.includes(v)) : all).sort((a, b) => (v ? b.code.startsWith(v) - a.code.startsWith(v) : 0) || byCode(a.code, b.code)).slice(0, 7);
   sIdx = Math.min(sIdx, sList.length - 1);
   sug.innerHTML = `<p>${v ? 'Rotas' : 'No stage agora'}</p>` + (sList.map((x, i) => `<button type="button" data-code="${esc(x.code)}" class="${i === sIdx ? 'on' : ''}"><b>${esc(x.code)}</b><span>${x.rua ? 'Rua ' + x.rua : 'XPT'} · ${SIDE[x.side]}${x.N > 1 ? ` · ${x.N} gaiolas` : ''}</span>${x.som.length ? '<span class="sb">SOMBRA</span>' : ''}</button>`).join('') || '<p>Nenhuma rota com esse nome no stage.</p>');
-  sug.hidden = false;
+  sug.hidden = false; caberLista();
 }
+/** Com o teclado do aparelho aberto, só um pedaço da tela fica à vista: a lista tem o tamanho dele, e a primeira rota não sai pelo alto. */
+const aVista = window.visualViewport;
+function caberLista() { if (aVista && !sug.hidden) sug.style.maxHeight = Math.round(Math.max(116, Math.min(innerHeight * 0.46, $('#search').getBoundingClientRect().bottom - 68 - 10 - aVista.offsetTop))) + 'px'; }
+if (aVista) for (const e of ['resize', 'scroll']) aVista.addEventListener(e, caberLista);
 q.addEventListener('focus', () => { sIdx = -1; drawSug(); });
 q.addEventListener('input', () => { sIdx = 0; drawSug(); });
 q.addEventListener('keydown', e => {

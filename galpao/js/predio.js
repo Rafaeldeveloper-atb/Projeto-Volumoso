@@ -71,9 +71,9 @@ V3.modulo('predio', V3 => {
   for (const [a, y0, y1] of [[41, 268, 492], [2286, 308, 498], [40, 1335, 1467], [2282, 1262, 1467]]) V3.zebra(px(a), 0.42, (pz(y0) + pz(y1)) / 2, 0.46, 0.84, pz(y1) - pz(y0));
 
   // ---------- paredes dos lados: trechos claros e portões vermelhos de enrolar ----------
-  function lateral(pai, xx, giro, trechos) {                           // trechos: [y0, y1, 'parede' | 'portao' | 'vao'] no desenho
+  function lateral(pai, xx, giro, trechos) {                           // trechos: [y0, y1, 'parede' | 'portao' | 'vao'] no desenho; num vão que acaba em aberto, por último, o único lado com batente
     const b = V3.obra('p-' + pai.name, M.tinta, {pai}), z = v => giro > 0 ? -pz(v) : pz(v);
-    for (const [y0, y1, tipo] of trechos) {
+    for (const [y0, y1, tipo, so] of trechos) {
       const u0 = Math.min(z(y0), z(y1)), u1 = Math.max(z(y0), z(y1));
       b.em(xx, 0, 0, giro, () => {
         if (tipo === 'parede') { telha(b, u0, u1, 0, ALT, COR); rodape(b, u0, u1); capa(b, u0, u1, ALT); }
@@ -83,17 +83,22 @@ V3.modulo('predio', V3 => {
           b.cubo('#1b1e25', um, 0.17, 0.1, U - 0.34, 0.32, 0.24, {b: 0.06}); b.dobrado('#d9dce2', [[um - 0.5, 1.5, 0.12], [um - 0.5, 1.5, 0.3], [um + 0.5, 1.5, 0.3], [um + 0.5, 1.5, 0.12]], 0.05, {raio: 0.1, seg: 10}); b.cubo('#8d939d', um, 1.02, 0.15, 0.5, 0.26, 0.07, {b: 0.03}); b.cil('#23262d', um + 0.12, 1.02, 0.2, 0.045, 0.06, {eixo: 'z', seg: 12});
           b.cubo('#c4c8cf', um, ALT + 0.12, -ESP / 2, U, 0.26, ESP + 0.3, {b: 0.07}); b.cubo('#474c57', um, ALT + 0.1, -ESP - 0.2, U, 0.24, 0.42, {b: 0.08});
         }
-        if (tipo === 'vao') for (const u of [u0, u1]) { b.cubo('#3c414d', u, ALT / 2, 0, 0.5, ALT, 1.1, {b: 0.08}); b.laje('#2a2f39', u, 0.05, 0, 0.86, 0.1, 1.4, {rc: 0.08, b: 0.02}); }
+        if (tipo === 'vao') for (const u of so === undefined ? [u0, u1] : [z(so)]) { b.cubo('#3c414d', u, ALT / 2, 0, 0.5, ALT, 1.1, {b: 0.08}); b.laje('#2a2f39', u, 0.05, 0, 0.86, 0.1, 1.4, {rc: 0.08, b: 0.02}); }
       });
     }
   }
-  const PA = V3.PASSAGENS;                                             // cada portão vermelho tem uma passagem aberta ao lado
-  lateral(G.esq, X0, Math.PI / 2, [[100, PA.veiculos.y0, 'parede'], [PA.veiculos.y0, PA.veiculos.y1, 'vao'], [PA.veiculos.y1, 268, 'parede'], [268, 492, 'portao'], [492, 1335, 'parede'], [1335, PA.expedicao.y0, 'portao'], [PA.expedicao.y0, PA.expedicao.y1, 'vao'], [PA.expedicao.y1, 1580, 'parede']]);
-  lateral(G.dir, X1, -Math.PI / 2, [[100, PA.recebimento.y0, 'parede'], [PA.recebimento.y0, PA.recebimento.y1, 'vao'], [PA.recebimento.y1, 308, 'parede'], [308, 498, 'portao'], [498, 1262, 'parede'], [1262, PA.corredor.y0, 'portao'], [PA.corredor.y0, PA.corredor.y1, 'vao'], [PA.corredor.y1, 1580, 'parede']]);
+  // Cada portão vermelho tem uma passagem aberta ao lado. As duas da frente vão até a beirada, sem parede no fim: a área segura de pedestres sai reta
+  // por elas. A do recebimento começa já na parede do fundo.
+  const PA = V3.PASSAGENS;
+  lateral(G.esq, X0, Math.PI / 2, [[100, PA.veiculos.y0, 'parede'], [PA.veiculos.y0, PA.veiculos.y1, 'vao'], [PA.veiculos.y1, 268, 'parede'], [268, 492, 'portao'], [492, 1335, 'parede'], [1335, PA.expedicao.y0, 'portao'], [PA.expedicao.y0, 1580, 'vao', PA.expedicao.y0]]);
+  lateral(G.dir, X1, -Math.PI / 2, [[100, PA.recebimento.y1, 'vao', PA.recebimento.y1], [PA.recebimento.y1, 308, 'parede'], [308, 498, 'portao'], [498, 1262, 'parede'], [1262, PA.corredor.y0, 'portao'], [PA.corredor.y0, 1580, 'vao', PA.corredor.y0]]);
   // meio-fio da frente (o galpão fica aberto para quem olha)
   { const b = V3.obra('predio', M.fosco); b.cubo('#4e535d', (X0 + X1) / 2, 0.1, Z1 + 0.35, LARG + 2.6, 0.46, 0.7); b.cubo('#d3d7da', (X0 + X1) / 2, 0.35, Z1 + 0.35, LARG + 2.6, 0.06, 0.7); }
-  // o piso do lado de fora de cada passagem
-  for (const p of Object.values(PA)) V3.obra('patio-' + (p.lado < 0 ? 'esq' : 'dir'), M.fosco, {pai: p.lado < 0 ? G.esq : G.dir}).cubo('#434853', p.x + p.lado * 6, -0.12, p.z, 11, 0.2, p.larg + 1.8);
+  // o piso do lado de fora de cada passagem, da largura do vão
+  for (const p of Object.values(PA)) {
+    const z0 = p === PA.recebimento ? Z0 - 0.7 : p.z - p.larg / 2 - 0.9, z1 = p === PA.expedicao || p === PA.corredor ? Z1 + 0.7 : p.z + p.larg / 2 + 0.9;
+    V3.obra('patio-' + (p.lado < 0 ? 'esq' : 'dir'), M.fosco, {pai: p.lado < 0 ? G.esq : G.dir}).cubo('#434853', p.x + p.lado * 6, -0.12, (z0 + z1) / 2, 11, 0.2, z1 - z0);
+  }
 
   // ---------- barreira amarela da entrada, defensa cinza e guarda-corpo amarelo ----------
   const t = V3.obra('protecoes', M.tinta), mt = V3.obra('protecoes-m', M.metal);

@@ -47,7 +47,7 @@ $('#alerta').addEventListener('click', e => {
 // já mostrou ("previsões") é refeito em cima de cada resposta do script, para o mapa não piscar.
 // t0: o dia da tela em que a pessoa tocou. Se outro computador já começou um novo dia, o script não aceita: não mexe no dia novo.
 let gravando = 0, filaGravar = Promise.resolve();
-const previsoes = new Set();
+const previsoes = new Set(), nascendo = new Map();                    // nascendo: número provisório → a gravação do stage dela, enquanto o script não diz o número de verdade
 function gravar(pedidos, prever) {
   const dia = S ? S.ini : 0;
   gravando++;
@@ -96,8 +96,8 @@ async function stageAoVivo(codes, z, confirmar) {
     stageEnviando = true; const b = $('#stgB [data-go]'); if (b) { b.disabled = true; b.textContent = 'Conferindo…'; }
   }
   const pend = gravar([['stage', {raw, zona, confirmar: !!confirmar}]], temp && (() => S.cages.push(temp)));
-  if (av) { av.pend = pend; mostrarStage(temp, p.prev, av); }
-  const r = await pend;
+  if (av) { nascendo.set(temp.id, pend); av.pend = pend; mostrarStage(temp, p.prev, av); }
+  const r = await pend; if (temp) setTimeout(() => nascendo.delete(temp.id), 60000);
   stageEnviando = false;
   const bt = $('#stgB [data-go]'); if (bt && bt.disabled) { bt.disabled = false; bt.textContent = 'Stagear'; }
   if (temp && (!r || r.status !== 'ok')) S.cages = S.cages.filter(c => c !== temp);   // não gravou: a gaiola mostrada antes sai do mapa
@@ -126,13 +126,17 @@ function mostrarStage(c, prev, av) {
 
 // ---------- saída para a vaga, chegada e desfazer: um toque no painel, e o mapa muda na hora ----------
 async function saidaAoVivo(cs, code) {
+  if (cs.some(c => c.id < 0)) {                                  // o script ainda não respondeu ao stage dela: a saída espera o número de verdade
+    toast(`Gravando o stage de ${lbl(cs.find(c => c.id < 0))}. A saída vai em seguida.`); const rs = await Promise.all(cs.map(c => nascendo.get(c.id)));
+    cs = cs.map((c, i) => (c.id < 0 ? S.cages.find(x => rs[i] && rs[i].cage && x.id === rs[i].cage.id) : S.cages.find(x => x.id === c.id))).filter(c => c && c.st === 'arm'); if (!cs.length) return;
+  }
   const ids = cs.map(c => c.id), agora = Date.now() + DRIFT, c0 = cs[0];
   const prever = () => { for (const c of S.cages) if (ids.indexOf(c.id) >= 0) { c.st = 'cam'; c.ts = agora; c.nsa = 'Painel'; } atualizarExpN(); };
-  const av = aviso(cs.length > 1 ? `${code}: ${cs.length} gaiolas a caminho da vaga` : `${lbl(c0)} a caminho da vaga · saiu da ${whereOf(c0)}`);
+  const av = aviso(cs.length > 1 ? `${code}: ${cs.length} gaiolas a caminho da vaga` : `${lbl(c0)} a caminho da vaga · saiu ${daOnde(c0)}`);
   const pend = gravar(ids.map(id => ['saida', {raw: code, id}]), prever);
-  av.pend = pend;
+  av.pend = pend; MAPA4D.darSaida(ids);                          // no 4D ela já vai andando, e a câmera fica com ela até ela ir embora da rua
   const R = routes().get(code);
-  if (!R || !R.N) { let v = st.volta; while (v && v.code === code) v = v.volta; st = ondeVoltar(v) || (c0.rua ? {v: 'rua', side: c0.side, r: c0.rua} : {v: 'xpt', side: c0.side}); }      // saiu a última da rota: volta para onde ela foi aberta
+  if (!R || !R.N) { let v = st.volta; while (v && (v.code === code || v.abre)) v = v.volta; st = ondeVoltar(v) || (c0.rua ? {v: 'rua', side: c0.side, r: c0.rua} : {v: 'xpt', side: c0.side}); }      // saiu a última da rota: volta para onde ela foi aberta
   render(); irJunto();
   syncSprites('anim'); for (const c of cs) ring(slotOf(c));
   redesenharFolhas();

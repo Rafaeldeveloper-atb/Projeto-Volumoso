@@ -61,19 +61,24 @@ V3.imagem = (() => {
     const mw = Math.ceil(w / 2), mh = Math.ceil(h / 2), o = {depthBuffer: false}; meia = new T.WebGLRenderTarget(mw, mh, o); meia2 = new T.WebGLRenderTarget(mw, mh, o);
     I.w = w; I.h = h; I.mw = mw; I.mh = mh; I.ew = 0;
   };
-  const janela = (a, w, h) => { a.viewport.set(0, 0, w, h); a.scissor.set(0, 0, w, h); a.scissorTest = w < a.width || h < a.height; };
-  function usar() {                                                    // só uma parte do quadro: menos pontos para a placa pintar
+  const janela = (a, w, h, W, H) => { a.viewport.set(0, 0, w, h); a.scissor.set(0, 0, w, h); a.scissorTest = w < W || h < H; };
+  // só uma parte do quadro: menos pontos para a placa pintar. width e height dizem ao three.js quanto copiar do quadro de bordas lisas para a imagem: só a
+  // parte pintada, e não o quadro inteiro, que num tablet custava quase tanto quanto pintar. O tamanho de verdade, na placa, é I.w por I.h.
+  function usar() {
     const w = Math.max(2, Math.round(I.w * I.esc)), h = Math.max(2, Math.round(I.h * I.esc)); if (w === I.ew && h === I.eh) return; I.ew = w; I.eh = h; const mw = Math.ceil(w / 2), mh = Math.ceil(h / 2);
-    janela(quadro, w, h); janela(meia, mw, mh); janela(meia2, mw, mh); I.fw = 1 / mw; I.fh = 1 / mh;
+    janela(quadro, w, h, I.w, I.h); quadro.width = w; quadro.height = h; janela(meia, mw, mh, I.mw, I.mh); janela(meia2, mw, mh, I.mw, I.mh); I.fw = 1 / mw; I.fh = 1 / mh;
     for (const m of [mAO, mBorra, mFim, mLimpo]) { const u = m.uniforms; u.uso.value.set(w / I.w, h / I.h); u.usoM.value.set(mw / I.mw, mh / I.mh); u.beira.value.set(0.5 / w, 0.5 / h); if (u.realce) u.realce.value = Math.max(0, 1 - w / I.w) * 1.7; }
     mBorra.uniforms.beira.value.set(0.5 / mw, 0.5 / mh); mAO.uniforms.px.value.set(1 / w, 1 / h); mFim.uniforms.meio.value.set(1 / mw, 1 / mh);
   }
-  I.alvo = () => quadro;
+  /** O quadro, com o tamanho de verdade de volta: é com ele que o three.js o refaz na placa, se ela soltou a página. */
+  I.alvo = () => { if (quadro) { quadro.width = I.w; quadro.height = I.h; I.ew = 0; } return quadro; };
   /** Os quatro acabamentos já ficam prontos na partida: trocar de nível no meio do caminho não faz a placa preparar nada. */
   I.preparar = () => { for (const [m, alvo] of [[mAO, meia], [mBorra, meia], [mFim, null], [mLimpo, null]]) { q.material = m; ren.setRenderTarget(alvo); ren.compile(tela, olho); } ren.setRenderTarget(null); };
   const passar = (m, alvo) => { q.material = m; ren.setRenderTarget(alvo); ren.render(tela, olho); };
+  /** A profundidade só é copiada quando o sombreado dos cantos vai precisar dela. */
   I.desenhar = () => {
-    usar(); ren.setRenderTarget(quadro); ren.render(cena, cam); V3.fluidez.contar(); if (!I.fino) { mLimpo.uniforms.cor.value = quadro.texture; passar(mLimpo, null); return; }
+    if (!ren.properties.get(quadro).__webglFramebuffer) ren.setRenderTarget(I.alvo());      // quadro novo (a janela mudou de tamanho): ele nasce na placa inteiro, e só depois se usa uma parte
+    usar(); ren.setRenderTarget(quadro); ren.properties.get(quadro).__ignoreDepthValues = !I.fino; ren.render(cena, cam); V3.fluidez.contar(); if (!I.fino) { mLimpo.uniforms.cor.value = quadro.texture; passar(mLimpo, null); return; }
     const fim = Math.min(3000, cam.position.distanceTo(V3.ctl.target) * 3 + 160);
     for (const m of [mAO, mBorra, mFim]) { m.uniforms.prof.value = quadro.depthTexture; m.uniforms.desfaz.value.copy(cam.projectionMatrixInverse); }
     mAO.uniforms.fim.value = mFim.uniforms.fim.value = fim; mAO.uniforms.escala.value = I.eh * 0.5 / Math.tan(cam.fov * Math.PI / 360);

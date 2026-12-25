@@ -1,9 +1,11 @@
 // Galpão 4D do volumoso · RÓTULOS: o que se lê por cima do galpão no modo painel (galpao/?painel). Quem diz o que mostrar é o painel, por
-// V3.ponte.mostrar({lado, rua, rota, ids, escolhida, nomes, falta, contas, sobras}). Sem nomes, o mapa fica limpo: só as placas dos lados e do XPT e, por uns
+// V3.ponte.mostrar({lado, rua, rota, ids, escolhida, nomes, falta, expede, contas, sobras}). Sem nomes, o mapa fica limpo: só as placas dos lados e do XPT e, por uns
 // segundos, a rota da gaiola que acabou de ser stageada. Com nomes ("Ver rotas no mapa"):
 //   Início               uma faixa por rua, com o número e as letras que estão nela; as placas dos lados sobem para o alto da lista
 //   Lado, rua ou XPT     a rota de cada gaiola dali, numa faixa por fileira
-// A rota procurada mostra sempre as gaiolas dela, e "Ver no mapa" (falta), só as gaiolas que ainda não foram expedidas, piscando em amarelo.
+// A rota procurada mostra sempre as gaiolas dela, e "Ver no mapa" (falta), só as gaiolas que ainda não foram expedidas, piscando em amarelo. Também piscam
+// as que faltam na rua, no XPT ou na rota abertos, depois que a primeira dali saiu (expede).
+// A sombra com mais gaiolas do que a planta tem de lugares ganha uma plaquinha, "+10 na sombra", que aponta para ela.
 // Um rótulo nunca cobre outro. As gaiolas de uma fileira ficam sempre na mesma altura; se as fileiras se apertam, elas se afastam o mínimo; se
 // nem assim cabe, a rua vira um rótulo só ("VF ×18"). O texto é desenhado numa folha por cima da imagem, e não dentro dela: continua nítido
 // mesmo quando o galpão baixa a nitidez para não travar.
@@ -17,7 +19,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   const xPlaca = {B: px(911.5), A: px(2077)};
 
   // ===================== o que o painel pediu =====================
-  const NADA = {lado: '', rua: null, rota: '', ids: null, escolhida: 0, nomes: false, falta: false, contas: null, sobras: [], paradas: []}; let P = NADA, ordem = new Map(), naMira = null, daMao = 0, aceso = null, pedidoNovo = true;      // ordem: gaiola → o número dela na rota aberta; naMira: debaixo da seta do mouse; daMao: a gaiola debaixo dela, com a rua, o XPT ou a rota aberta; aceso: o que o painel destacou
+  const NADA = {lado: '', rua: null, rota: '', ids: null, escolhida: 0, nomes: false, falta: false, expede: false, procura: false, contas: null, sobras: [], paradas: []}; let P = NADA, ordem = new Map(), naMira = null, daMao = 0, aceso = null, pedidoNovo = true;      // ordem: gaiola → o número dela na rota aberta; naMira: debaixo da seta do mouse; daMao: a gaiola debaixo dela, com a rua, o XPT ou a rota aberta; aceso: o que o painel destacou
   const daRua = (r, lado, n) => r.lado === lado && r.n === n;
   /** O feixe de luz passa quando um lado, uma rua ou o XPT acaba de abrir. Voltar de uma rua para o lado dela, ou de uma rota para a rua dela, não repete. */
   const acabouDeAbrir = (de, p) => { if (p.falta || p.rota || !p.lado) return false; const lado = de.falta || de.rua === 0 ? '' : de.lado, rua = de.rua ? de.lado + de.rua : ''; return p.rua === null ? lado !== p.lado : p.rua ? rua !== p.lado + p.rua : de.rua !== 0 || de.lado !== p.lado; };
@@ -33,10 +35,12 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   /** O que se lê nela: a rota ou, com a rota aberta na ficha, qual das gaiolas dela é esta, com o mesmo número da ficha: "1/3". */
   const escrito = g => (!g.solta && P.ids && P.ids.size > 1 && ordem.has(g.id) ? `${ordem.get(g.id)}/${P.ids.size}` : g.rota);
   const EXTENSO = 13, extenso = t => t.replace('/', ' de ');            // onde a letra passa deste tamanho, em pixels, o número vai por extenso: "1 de 3"
-  /** A luz em volta dela: 0 nenhuma | 1 amarela, piscando (falta expedir) | 2 amarela (a rota aberta, ou acabou de entrar) | 3 laranja (fora do lugar) | 4 branca (o painel ou a seta do mouse apontou ou, na rota aberta, a gaiola escolhida na ficha). */
+  /** A luz em volta dela: 0 nenhuma | 1 amarela, piscando (falta expedir) | 2 amarela (a rota aberta, ou acabou de entrar) | 3 laranja (fora do lugar) | 4 forte: amarela, com o contorno grosso (o painel ou a seta do mouse apontou ou, na rota aberta, a gaiola escolhida na ficha, ou a única dela) | 5 laranja, piscando (falta expedir, e está fora do lugar) | 6 forte, piscando (a escolhida ou a única da rota aberta, quando ela falta expedir). */
   function luzDe(g, agora) {
     if (!g.rota || g.solta) return 0; if ((aceso && aceso.id === g.id) || (daMao === g.id && noFoco(g))) return 4;
-    if (P.falta && !P.ids && P.rua === null) return noFoco(g) ? 1 : 0; if (P.ids && P.ids.has(g.id)) return g.id === P.escolhida ? 4 : 2; if (g.novo && agora - g.novo < NOVO) return 2;
+    if (P.falta && !P.ids && P.rua === null) return noFoco(g) ? 1 : 0; const pisca = P.expede && (g.area === 's' || P.procura);      // regra do dono: em expedição, só piscam as da sombra. As da rua, nunca; a não ser as de uma rota, para quem veio da janela Vagas atrás delas
+    if (P.ids && P.ids.has(g.id)) return g.id === P.escolhida || P.ids.size < 2 ? (pisca ? 6 : 4) : pisca ? 1 : 2; if (g.novo && agora - g.novo < NOVO) return 2;
+    if (pisca && !P.ids && P.rua !== null && noFoco(g)) return g.fora ? 5 : 1;
     return g.fora && (P.ids || noFoco(g)) ? 3 : 0;
   }
 
@@ -61,7 +65,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
 
   // A cara dos rótulos: vidro azul com letra branca. Só o que pede atenção tem cor: amarelo para a que acabou de entrar e a que está a caminho, laranja
   // para a que está fora do lugar.
-  const VIDRO = 'rgba(15,18,56,.88)', FIO = 'rgba(255,255,255,.17)', CORES = {normal: ['', '#ffffff'], falta: ['', '#FFE600'], novo: ['#FFE600', '#17191E'], cam: ['#FFE600', '#17191E'], fora: ['#FF8A1F', '#17191E'], mais: ['', '#FFE600']}, larguras = new Map();
+  const VIDRO = 'rgba(15,18,56,.88)', FIO = 'rgba(255,255,255,.17)', CORES = {normal: ['', '#ffffff'], falta: ['', '#FFE600'], novo: ['#FFE600', '#17191E'], cam: ['#FFE600', '#17191E'], fora: ['#FF8A1F', '#17191E']}, larguras = new Map();
   /** A largura do texto, em letras (vezes o tamanho da letra). */
   const largo = t => { let l = larguras.get(t); if (!l) { c.font = V3.fonte(800, 100); larguras.set(t, l = c.measureText(t).width / 100); } return l; };
   function vidro(x, y, w, h, cor = VIDRO) {
@@ -70,10 +74,11 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   }
   function escrita(t, x, y, f, cor, larg) { c.font = V3.fonte(800, f); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = cor; c.fillText(t, x, y + f * 0.35, larg); }
   // Com a câmera andando, cada texto é uma figura pronta que só muda de lugar e de tamanho; parada, ele é escrito de novo, no tamanho exato.
-  const figuras = new Map(), FF = 26;
+  // V3.pincel guarda a figura na memória comum: na da placa de vídeo, o tablet a apagava quando a pessoa trocava de aplicativo, e o rótulo aparecia vazio.
+  const figuras = new Map(), FF = 26; document.addEventListener('visibilitychange', () => { if (!document.hidden) { figuras.clear(); pedidoNovo = true; } });
   function figura(txt, cor) {
     const k = cor + txt; let f = figuras.get(k); if (f) return f; if (figuras.size > 700) figuras.clear();
-    const w = FF * largo(txt) + 6, h = FF * 1.1, t = document.createElement('canvas'), g = t.getContext('2d'); t.width = Math.ceil(w * PR); t.height = Math.ceil(h * PR); g.scale(PR, PR); g.font = V3.fonte(800, FF); g.textAlign = 'center'; g.fillStyle = cor; g.fillText(txt, w / 2, h / 2 + FF * 0.35); figuras.set(k, f = {t, w, h}); return f;
+    const w = FF * largo(txt) + 6, h = FF * 1.1, t = document.createElement('canvas'), g = V3.pincel(t); t.width = Math.ceil(w * PR); t.height = Math.ceil(h * PR); g.scale(PR, PR); g.font = V3.fonte(800, FF); g.textAlign = 'center'; g.fillStyle = cor; g.fillText(txt, w / 2, h / 2 + FF * 0.35); figuras.set(k, f = {t, w, h}); return f;
   }
   function letra(t, x, y, f, cor, larg, exato) { if (exato) escrita(t, x, y, f, cor, larg); else { const q = figura(t, cor), k = f / FF, kx = Math.min(k, larg / (q.w - 6)); c.drawImage(q.t, x - q.w * kx / 2, y - q.h * k / 2, q.w * kx, q.h * k); } }
   /** As gaiolas vizinhas de uma fileira dividem a mesma faixa, que segue a inclinação dela. */
@@ -116,6 +121,17 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     if (l.length < 5 && P.ids && P.ids.size > 1 && l.every(it => ordem.has(it.g.id))) return `${l.map(it => ordem.get(it.g.id)).sort((a, b) => a - b).join(' · ')} de ${P.ids.size}`;
     if (l.every(it => it.txt === l[0].txt)) return l[0].txt + (l.length > 1 ? ` ×${l.length}` : ''); const n = new Map(); for (const it of l) for (const f of new Set(it.g.rotas.map(familia))) n.set(f, (n.get(f) || 0) + 1); const m = [...n].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(x => x[0]); return `${m.slice(0, 2).join(', ')}${m.length > 2 ? '…' : ''} ×${l.length}`;
   }
+  /** A plaquinha da sombra que tem mais gaiolas do que a planta: fica no corredor, com um bico que aponta para ela. Perto, o número e a legenda; longe, só o número. */
+  const LEGENDA = 'na sombra';
+  function aMais(e) {
+    const z = e.fila.z + GD / 2, p = ver(e.x, GH * 0.55, z, {}), q = ver(e.x - e.s, GH * 0.55, z, {}), u = Math.hypot(q.x - p.x, q.y - p.y), perto = u > 21, f = perto ? prender(u * 0.72, 17, 27) : prender(u * 0.86, 12, 17), g = perto ? Math.max(11, f * 0.52) : 0;      // u: quantos pontos da tela vale um passo ali
+    const w = Math.max(f * largo(e.txt), g * largo(LEGENDA)) + (perto ? 20 : 14), h = perto ? f * 0.86 + g * 1.12 + 15 : f * 1.12 + 7, s = q.x > p.x ? -1 : 1; return {txt: e.txt, estilo: 'mais', a: 1, x: p.x - s * (w / 2 + 10), y: p.y, w, h, f, g, s, fora: p.fora, tipo: 'mais', id: e.id};      // s: para que lado fica a sombra
+  }
+  function pintarMais(r) {
+    const {x, y, w, h, f, g, s} = r, x0 = x - w / 2, y0 = y - h / 2, b = x + s * w / 2, R = g ? 8 : 6, faixa = g ? 4 : 3; c.fillStyle = 'rgba(4,6,24,.42)'; V3.caixaR(c, x0 - 1, y0 + 1, w + 2, h + 2.5, R + 1); c.fill();
+    c.fillStyle = '#FFE600'; c.beginPath(); c.moveTo(b - s, y - h * 0.2); c.lineTo(b + s * 8, y); c.lineTo(b - s, y + h * 0.2); c.closePath(); c.fill(); V3.caixaR(c, x0, y0, w, h, R); c.fill(); c.fillStyle = '#2D3277'; V3.caixaR(c, x0, y0, w, h - faixa, R); c.fill();
+    letra(r.txt, x, g ? y0 + 5 + f * 0.43 : y0 + (h - faixa) / 2, f, '#FFFFFF', w - 6, true); if (g) letra(LEGENDA, x, y0 + h - faixa - 4 - g * 0.5, g, '#D6DAFF', w - 8, true);
+  }
   /** Os rótulos de um lado, vistos de frente ou do alto. Devolve o que desenhar; false: a câmera está ao longo das ruas, e isto não serve. */
   function porFileira(lado, itens, extras, dt, firme) {
     const filas = FILAS[lado], comUns = new Map(); for (const it of itens) { const f = it.fila; if (!comUns.has(f)) comUns.set(f, []); comUns.get(f).push(it); } for (const e of extras) if (!comUns.has(e.fila)) comUns.set(e.fila, []);
@@ -135,7 +151,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
         const txt = resumo(juntos), xc = (lado === 'B' ? pri.b.x - pri.p * 4 : pri.a.x + pri.p * 4), f = prender(Math.min((alto - 3) / LINHA, (pri.p * 8.6 - 4) / (largo(txt) + 0.34)), 6, 15), h = f * LINHA;
         sai.push({txt, estilo: juntos[0].estilo, a: Math.max(...juntos.map(it => it.a)), x: juntos.length > 1 ? xc : juntos[0].x, y: (alt(pri, xc) + alt(ult, xc)) / 2 + (alto * 0.12), w: f * (largo(txt) + 0.34) + 2, h, f, tipo: 'rua', id: lado + r});
       }
-      for (const e of extras) { const p = ver(e.x, GH, e.fila.z + GD / 2, {}); sai.push({txt: e.txt, estilo: 'mais', a: 1, x: p.x, y: p.y, w: MENOR * (largo(e.txt) + 0.4) + 2, h: MENOR * LINHA, f: MENOR, tipo: 'mais', id: e.id}); }
+      for (const e of extras) sai.push(aMais(e));
       for (const f of filas) f.dy = null; return sai;
     }
     // a altura de cada linha: na beira de cima da frente da gaiola, afastando só o que encostar
@@ -147,15 +163,23 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
       const f = l[i], alvo = v - y[i]; if (f.dy === null || k === 1) { f.dy = alvo; f.f = f.quer; } else { f.dy += (alvo - f.dy) * k; f.f += (f.quer - f.f) * k; if (Math.abs(alvo - f.dy) + Math.abs(f.quer - f.f) > 0.05) mexendo = true; else { f.dy = alvo; f.f = f.quer; } }
       const h = f.f * LINHA, base = x => alt(f, x) + h / 2 + f.dy;
       const daFila = comUns.get(f).sort((a, b) => a.x - b.x); daFila.forEach((it, i) => { const prox = daFila[i + 1]; sai.push({txt: it.diz, estilo: it.estilo, a: it.a, x: it.x, y: base(it.x), w: Math.min(f.p - 0.5, f.f * (largo(it.diz) + 0.5) + 2), h, f: f.f, m: f.m, fim: !prox || prox.x - it.x > f.p * 1.4, tipo: 'gaiola', id: it.g.id}); });
-      for (const e of extras) if (e.fila === f) { const p = ver(e.x, GH, f.z + GD / 2, {}); sai.push({txt: e.txt, estilo: 'mais', a: 1, x: p.x, y: base(p.x), w: f.f * (largo(e.txt) + 0.4) + 2, h, f: f.f, tipo: 'mais', id: e.id}); }
+      for (const e of extras) if (e.fila === f) sai.push(aMais(e));
     });
     for (const f of filas) if (!comUns.has(f)) f.dy = null; return sai;
   }
   /** Câmera solta ou ao longo das ruas: cada rótulo na gaiola dele. Se dois se encostam, fica o da frente. */
   function soltos(itens, extras) {
     const p = {}, q = {}, l = itens.map(it => { ver(it.wx, GH, it.wz, p); ver(it.wx + 1.22, GH, it.wz, q); const ex = Math.hypot(q.x - p.x, q.y - p.y); ver(it.wx, GH, it.wz + 1.22, q); const u = Math.max(ex, Math.hypot(q.x - p.x, q.y - p.y)) * 2, f = prender((u - 3.5) / 2.1, MENOR, MAIOR), txt = f >= EXTENSO ? extenso(it.txt) : it.txt; return {txt, estilo: it.estilo, a: it.a, x: it.x, y: it.y + f * LINHA / 2, w: f * (largo(txt) + 0.5) + 2, h: f * LINHA, f, fim: true, tipo: 'gaiola', id: it.g.id, it}; });
-    for (const e of extras) { ver(e.x, GH, e.fila.z + GD / 2, p); if (!p.fora) l.push({txt: e.txt, estilo: 'mais', a: 1, x: p.x, y: p.y, w: 12 * (largo(e.txt) + 0.4) + 2, h: 12 * LINHA, f: 12, tipo: 'mais', id: e.id}); }
+    for (const e of extras) { const m = aMais(e); if (!m.fora) l.push(m); }
     l.sort((a, b) => b.y - a.y); const sai = []; for (const r of l) { if (sai.some(o => Math.abs(o.x - r.x) < (o.w + r.w) / 2 + 1 && Math.abs(o.y - r.y) < (o.h + r.h) / 2 + 1)) continue; sai.push(r); } return sai;
+  }
+
+  /** A rota aberta tem gaiola na sombra? Só aí interessa saber quantas mais estão lá. */
+  const naSombra = () => GA.lista.some(g => g && g.area === 's' && P.ids.has(g.id));
+  /** s: {lado, rua, n}, quantas passaram do desenho, na conta do painel. As que uma figura já mostra num lugar vazio não contam. */
+  function aSobra({lado, rua, n}) {
+    const r = {lado, n: rua}, falta = n - V3.dia.trazidas(lado, rua); if (falta < 1) return null; const l = GA.lugares(r, 's').map((_, k) => GA.lugar(r, 's', k)), s = lado === 'B' ? -1 : 1, x = l.map(p => p.x * s), k = l.length - 1;      // s: para que lado, em x, fica a sombra, vista do corredor
+    return {txt: '+' + falta, id: '+' + lado + rua, lado, s, x: Math.min(...x) * s - s * (GW / 2 + 0.1), fila: filaDe.get(chave(r, 's', k))};
   }
 
   // ===================== o véu, a luz das gaiolas e a área acesa =====================
@@ -249,12 +273,12 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     }
     uV.quantas.value = n; return n > 0;
   }
-  // a luz: uma caixa fina em volta da gaiola, com as arestas fortes
+  // a luz: uma caixa fina em volta da gaiola, com as arestas fortes. A força vai no quarto número da cor: até 1; de 1 a 2, com o contorno grosso; de 2 a 3, piscando; de 3 em diante, as duas coisas
   const NL = 480, geoL = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), luz = new THREE.InstancedBufferAttribute(new Float32Array(NL * 4), 4); geoL.setAttribute('luz', luz);
   const matL = new THREE.ShaderMaterial({uniforms: {pulso: {value: 1}},
-    vertexShader: 'attribute vec4 luz; uniform float pulso; varying vec3 vP, vN, vT; varying vec4 vL; void main() { vP = position - vec3( 0.0, 0.5, 0.0 ); vN = abs( normal ); vT = vec3( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 1 ].xyz ), length( instanceMatrix[ 2 ].xyz ) ); vL = vec4( luz.rgb, luz.a >= 2.0 ? ( luz.a - 2.0 ) * pulso : luz.a ); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); }',
-    fragmentShader: 'varying vec3 vP, vN, vT; varying vec4 vL; void main() { vec3 e = ( 0.5 - abs( vP ) ) * vT + vN * 9.0; float aro = 1.0 - smoothstep( 0.04, 0.13, min( e.x, min( e.y, e.z ) ) ); gl_FragColor = vec4( vL.rgb, vL.a * max( aro, 0.3 + 0.22 * ( 0.5 - vP.y ) ) ); }', transparent: true, depthWrite: false, toneMapped: false});
-  const luzes = new THREE.InstancedMesh(geoL, matL, NL), CORLUZ = [null, [1, 0.88, 0], [1, 0.9, 0.05], [1, 0.48, 0], [1, 1, 0.82]]; luzes.frustumCulled = false; luzes.renderOrder = 5; luzes.count = 0; luzes.name = 'luzes'; cena.add(luzes);
+    vertexShader: 'attribute vec4 luz; uniform float pulso; varying vec3 vP, vN, vT; varying vec4 vL; varying float grosso; void main() { grosso = ( luz.a > 1.0 && luz.a < 2.0 ) || luz.a > 3.0 ? 2.1 : 1.0; vP = position - vec3( 0.0, 0.5, 0.0 ); vN = abs( normal ); vT = vec3( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 1 ].xyz ), length( instanceMatrix[ 2 ].xyz ) ); vL = vec4( luz.rgb, luz.a > 3.0 ? ( luz.a - 3.0 ) * pulso : luz.a >= 2.0 ? ( luz.a - 2.0 ) * pulso : luz.a > 1.0 ? luz.a - 1.0 : luz.a ); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); }',
+    fragmentShader: 'varying vec3 vP, vN, vT; varying vec4 vL; varying float grosso; void main() { vec3 e = ( 0.5 - abs( vP ) ) * vT + vN * 9.0; float aro = 1.0 - smoothstep( 0.04, 0.13, min( e.x, min( e.y, e.z ) ) / grosso ); gl_FragColor = vec4( vL.rgb, vL.a * max( aro, 0.3 + 0.22 * ( 0.5 - vP.y ) ) ); }', transparent: true, depthWrite: false, toneMapped: false});
+  const luzes = new THREE.InstancedMesh(geoL, matL, NL), CORLUZ = [null, [1, 0.88, 0], [1, 0.9, 0.05], [1, 0.48, 0], [1, 0.93, 0.12], [1, 0.48, 0], [1, 0.93, 0.12]]; luzes.frustumCulled = false; luzes.renderOrder = 5; luzes.count = 0; luzes.name = 'luzes'; cena.add(luzes);
   // a área acesa: a rua ou a área debaixo da seta do mouse, no mapa ou na lista do painel
   const piso = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({uniforms: {tam: {value: new THREE.Vector2(1, 1)}, forca: {value: 0}, fundo: {value: 0}}, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
     fragmentShader: 'uniform vec2 tam; uniform float forca, fundo; varying vec2 vUv; void main() { vec2 e = ( 0.5 - abs( vUv - 0.5 ) ) * tam; float aro = 1.0 - smoothstep( 0.14, 0.22, min( e.x, e.y ) ); gl_FragColor = vec4( 1.0, 0.9, 0.0, forca * max( aro, fundo ) ); }', transparent: true, depthWrite: false, toneMapped: false})), piso2 = new THREE.Mesh(piso.geometry, piso.material.clone());
@@ -309,7 +333,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     for (const [g, it] of itens) if (GA.lista[g.i] !== g || (!it.a && !it.l)) { itens.delete(g); mudou = true; }
     // a luz em volta das gaiolas
     for (const it of itens.values()) {
-      if (!it.l || nl >= NL) continue; const g = it.g, cor = CORLUZ[it.q], f = it.q === 1 ? 2 + it.l : it.l * (it.q === 3 ? 0.85 : 1), i = nl++; const m = luzes.instanceMatrix.array, o = i * 16, v = luz.array, w = i * 4, s = g.s;
+      if (!it.l || nl >= NL) continue; const g = it.g, cor = CORLUZ[it.q], f = it.q === 1 || it.q === 5 ? 2 + it.l : it.q === 4 ? 1 + it.l * 0.999 : it.q === 6 ? 3 + it.l : it.l * (it.q === 3 ? 0.85 : 1), i = nl++; const m = luzes.instanceMatrix.array, o = i * 16, v = luz.array, w = i * 4, s = g.s;
       if (m[o + 12] !== it.wx || m[o + 14] !== g.z + g.dz || m[o + 13] !== g.y + 0.02 || m[o] !== (GW + 0.2) * s) { m.fill(0, o, o + 16); m[o] = (GW + 0.2) * s; m[o + 5] = (GH + 0.1) * s; m[o + 10] = (GD + 0.05) * s; m[o + 15] = 1; m[o + 12] = it.wx; m[o + 13] = g.y + 0.02; m[o + 14] = g.z + g.dz; luzMudou = true; }
       if (v[w] !== Math.fround(cor[0]) || v[w + 1] !== Math.fround(cor[1]) || v[w + 2] !== Math.fround(cor[2]) || v[w + 3] !== Math.fround(f)) { v[w] = cor[0]; v[w + 1] = cor[1]; v[w + 2] = cor[2]; v[w + 3] = f; luzMudou = true; }
     }
@@ -342,7 +366,7 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     const firme = !andou && agora - parada > 90; if (!mudou && !mexendo && firme === firmeAntes) return; const seguia = mexendo; mexendo = entrando; firmeAntes = firme; ultima = [];
     if (vale) {
       if (listaA) for (const lado of ['B', 'A']) ultima.push(...lista(lado, desde, !P.nomes));
-      const extras = P.sobras.filter(s => (P.rua !== null ? daRua({lado: s.lado, n: s.rua}, P.lado, P.rua) : P.lado ? P.lado === s.lado : P.falta)).map(s => { const n = GA.lugares({lado: s.lado, n: s.rua}, 's').length - 1, p = GA.lugar({lado: s.lado, n: s.rua}, 's', n); return {txt: '+' + s.n, id: '+' + s.lado + s.rua, lado: s.lado, x: p.x + (s.lado === 'B' ? 2.3 : -2.3), fila: filaDe.get(chave({lado: s.lado, n: s.rua}, 's', n))}; });
+      const extras = P.sobras.filter(s => (P.rua !== null ? daRua({lado: s.lado, n: s.rua}, P.lado, P.rua) && (!P.ids || naSombra()) : P.lado ? P.lado === s.lado : P.falta)).map(aSobra).filter(Boolean);
       const vivos = [...itens.values()].filter(it => it.a > 0 && it.txt); for (const it of vivos) { ver(it.wx, GH + it.g.y, it.wz, it); it.some = it.fora; } const parados = vivos.filter(it => it.fila && !it.some), andando = vivos.filter(it => !it.fila && !it.some), livre = [];
       for (const lado of ['B', 'A']) { const m = parados.filter(it => it.g.rua.lado === lado), e = extras.filter(s => s.lado === lado); if (!m.length && !e.length) continue; const l = porFileira(lado, m, e, dt, andou || !seguia && pedidoNovo); if (l) ultima.push(...l); else livre.push([m, e]); }
       if (livre.length) ultima.push(...soltos(livre.flatMap(x => x[0]), livre.flatMap(x => x[1])));
@@ -350,11 +374,11 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     }
     pedidoNovo = false; const contornos = inicio && !P.falta ? [...itens.values()].filter(it => it.q === 3 && it.l > 0).map(it => [emVolta(it.g), it.l]).filter(q => q[0]) : []; if (!ultima.length && !contornos.length) { mostrarFolha(folha, false); return; }
     const exato = firme && !mexendo; let seg = [], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [b] of contornos) { x0 = Math.min(x0, b[0] - 3); y0 = Math.min(y0, b[1] - 3); x1 = Math.max(x1, b[2] + 3); y1 = Math.max(y1, b[3] + 3); }
-    for (const r of ultima) { const w = r.w / 2 + 6 + (r.tipo === 'gaiola' ? r.w * 0.05 : 0), h = r.h / 2 + 6 + (r.tipo === 'gaiola' ? r.w * 0.17 : 0); if (r.x - w < x0) x0 = r.x - w; if (r.x + w > x1) x1 = r.x + w; if (r.y - h < y0) y0 = r.y - h; if (r.y + h > y1) y1 = r.y + h; }      // a folga: o contorno, a sombra e a inclinação da faixa
+    for (const r of ultima) { const w = r.w / 2 + (r.tipo === 'mais' ? 12 : 6) + (r.tipo === 'gaiola' ? r.w * 0.05 : 0), h = r.h / 2 + 6 + (r.tipo === 'gaiola' ? r.w * 0.17 : 0); if (r.x - w < x0) x0 = r.x - w; if (r.x + w > x1) x1 = r.x + w; if (r.y - h < y0) y0 = r.y - h; if (r.y + h > y1) y1 = r.y + h; }      // a folga: o contorno, a sombra e a inclinação da faixa
     if (!caber(folha, x0, y0, x1, y1, firme)) return;
     for (const r of ultima) {
       if (r.tipo === 'gaiola') { seg.push(r); if (r.fim) { if (seg.some(r => r.x > -60 && r.x < W + 60 && r.y > -30 && r.y < H + 30)) regua(seg, exato); seg = []; } continue; }
-      if (r.x < -120 || r.y < -30 || r.x > W + 120 || r.y > H + 30) continue; c.globalAlpha = r.tipo === 'lista' ? r.a * listaA * (r.parada ? 0.5 : 1) : r.a; if (r.tipo === 'lista') { pintarLista(r); continue; }
+      if (r.x < -120 || r.y < -30 || r.x > W + 120 || r.y > H + 30) continue; c.globalAlpha = r.tipo === 'lista' ? r.a * listaA * (r.parada ? 0.5 : 1) : r.a; if (r.tipo === 'lista') { pintarLista(r); continue; } if (r.tipo === 'mais') { pintarMais(r); continue; }
       const [fundo, cor] = CORES[r.estilo]; vidro(r.x - r.w / 2, r.y - r.h / 2, r.w, r.h, fundo || VIDRO); letra(r.txt, r.x, r.y, r.f, cor, r.w - 3, exato);
     }
     for (const [b, q] of contornos) { c.globalAlpha = q; c.lineWidth = 3; c.strokeStyle = '#FF7A00'; V3.caixaR(c, b[0], b[1], b[2] - b[0], b[3] - b[1], 5); c.stroke(); } c.globalAlpha = 1;
@@ -365,11 +389,11 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
   Object.assign(V3.rotulos, {
     /** Esta rua é a que está aberta no painel? Com uma rota aberta, só valem as gaiolas (g) dela. */
     aberta: (rua, g) => P.rua !== null && daRua(rua, P.lado, P.rua) && !(g && P.rota && !g.rotas.includes(P.rota)),
-    /** O painel manda a cada mudança de lugar. contas: {B, A, xB, xA}, quantas gaiolas; sobras: [{lado, rua, n}], as da sombra além do desenho; paradas: [{lado, rua}], as ruas fora de uso. */
+    /** O painel manda a cada mudança de lugar. expede: já saiu gaiola dali, e as da sombra que faltam piscam; procura: a pessoa veio da janela Vagas atrás das que faltam da rota, e todas elas piscam; contas: {B, A, xB, xA}, quantas gaiolas; sobras: [{lado, rua, n}], as da sombra além do desenho; paradas: [{lado, rua}], as ruas fora de uso. */
     mostrar(o) {
       const de = P; P = Object.assign({}, NADA, o, {rua: o.rua === undefined ? null : o.rua, ids: o.ids ? new Set(o.ids) : null, sobras: o.sobras || [], paradas: o.paradas || []}); pedidoNovo = true; ordem = new Map((o.ids || []).map((id, i) => [id, i + 1])); if (de.rota !== P.rota) comTrilha = false; if (de.lado !== P.lado || de.rua !== P.rua || de.rota !== P.rota || de.falta !== P.falta) lugarNovo = V3.agora();
       if (acabouDeAbrir(de, P)) pedirFeixe(P.rua === null ? [area(P.lado)] : areasDaRua(P.lado, P.rua)); else if (de.lado !== P.lado || de.rua !== P.rua || de.rota !== P.rota || de.falta !== P.falta) feixe = null;      // o feixe de antes não fica sobre o lugar novo
-      if (V3.dia.cenario) V3.dia.cenario(!P.falta); },
+      if (V3.dia.pedir) V3.dia.pedir(o.ids, o.escolhida); if (V3.dia.cenario) V3.dia.cenario(!P.falta); },
     /** O que está debaixo da seta do mouse, como vai para V3.ponte.tocou (nada: null). */
     sobre(o) { const g = o && o.tipo === 'gaiola' ? GA.lista.find(g => g && g.id === o.id) : null; daMao = g && P.rua !== null ? g.id : 0; naMira = g && g.rua ? {tipo: g.rua.n ? 'rua' : 'xpt', lado: g.rua.lado, rua: g.rua.n} : o && o.tipo !== 'nada' ? o : null; },
     /** O painel aponta uma rua ({lado, rua}, 0 = XPT), uma gaiola ({id}) ou nada (null). */
@@ -387,8 +411,8 @@ if (V3.cfg.painel) V3.modulo('rotulos', V3 => {
     trilha: () => (trilha && trilha.t0 ? {a: trilha.a, b: trilha.b} : null),
     /** O feixe que está passando agora: quanto dele já foi, de 0 a 1 (0: nenhum). */
     feixe: () => (feixe && feixe.t0 ? feixe.ha || 0.001 : 0),
-    /** As gaiolas com luz em volta: [[id, 'pisca' | 'amarela' | 'laranja' | 'branca']]. */
-    luzes: () => [...itens.values()].filter(it => it.l > 0.5).map(it => [it.g.id, ['', 'pisca', 'amarela', 'laranja', 'branca'][it.q]]),
+    /** As gaiolas com luz em volta: [[id, 'pisca' | 'amarela' | 'laranja' | 'forte' | 'laranja, piscando' | 'forte, piscando']]. */
+    luzes: () => [...itens.values()].filter(it => it.l > 0.5).map(it => [it.g.id, ['', 'pisca', 'amarela', 'laranja', 'forte', 'laranja, piscando', 'forte, piscando'][it.q]]),
   });
   lerRuas();
 }, 90);

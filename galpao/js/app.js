@@ -161,10 +161,12 @@ function tela(V3) {
   /** O botão do mouse que ainda está apertado não arrasta mais nada: a câmera está voltando para o lugar. */
   const largar = () => { const b = baixo; baixo = null; if (b) cv.dispatchEvent(new PointerEvent('pointerup', {pointerId: b.id})); };
   addEventListener('pointerdown', e => { if (e.target === cv && (V3.descansando() || V3.firme())) { baixo = null; e.stopPropagation(); } }, true);      // o toque que acorda o standby, ou que cai enquanto a câmera volta para o lugar, não chega ao mapa: não abre nem arrasta nada
+  // Um toque treme: o dedo e a caneta andam alguns pontos entre encostar e soltar. Com a folga do mouse, o toque da caneta virava arrasto e nada abria.
+  const folga = e => (e.pointerType === 'mouse' ? 7 : 13);
   cv.addEventListener('pointerdown', e => { baixo = {x: e.clientX, y: e.clientY, id: e.pointerId, pinca: !!baixo}; if (V3.cfg.painel || comCena()) return; parar(); V3.mexeram(); marcarVista(null); });      // no painel e durante uma cena, só um arrasto pega a câmera
-  cv.addEventListener('pointermove', e => { if ((V3.cfg.painel || comCena()) && baixo && !baixo.mexeu && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) >= 7) { baixo.mexeu = true; parar(); V3.mexeram(); } if (e.pointerType === 'mouse') { porTela(e); mouseMudou = true; } });
+  cv.addEventListener('pointermove', e => { if ((V3.cfg.painel || comCena()) && baixo && !baixo.mexeu && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) >= folga(e)) { baixo.mexeu = true; parar(); V3.mexeram(); } if (e.pointerType === 'mouse') { porTela(e); mouseMudou = true; } });
   cv.addEventListener('pointerup', e => {
-    if (baixo && !baixo.mexeu && !baixo.pinca && e.pointerId === baixo.id && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) < 7 && (V3.cfg.painel || !comCena())) {      // durante uma cena, um toque no galpão não abre ficha nenhuma
+    if (baixo && !baixo.mexeu && !baixo.pinca && e.pointerId === baixo.id && Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) < folga(e) && (V3.cfg.painel || !comCena())) {      // durante uma cena, um toque no galpão não abre ficha nenhuma
       if (tomou) { baixo = null; V3.vistas.sair(); return; }      // no painel, um toque no meio do passeio sai dele
       porTela(e); const o = alvo(); if (V3.cfg.painel) V3.ponte.tocou(o || {tipo: 'nada'}); else if (!o) fecharInfo(); else if (o.rota) mostrarGaiola(o); else if (o.gaiolas) mostrarRua(o);
     }
@@ -172,6 +174,9 @@ function tela(V3) {
   });
   cv.addEventListener('pointercancel', () => { baixo = null; });
   if (V3.cfg.painel) cv.addEventListener('pointerleave', () => { mouseMudou = false; V3.rotulos.sobre(null); });
+  // Depois que o dedo ou a caneta sai, o navegador ainda solta um clique no mesmo ponto, e ele caía em cima do que o toque acabou de abrir: a janela da área em
+  // construção abria e fechava na mesma hora. O foco vem para cá de qualquer jeito: o teclado do aparelho fecha, e o painel sabe que tocaram no mapa.
+  cv.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); focus(); }, {passive: false});
   cv.addEventListener('wheel', () => { if (V3.descansando() || V3.firme() || (V3.cfg.painel && !passeio)) return; parar(); V3.mexeram(); marcarVista(null); }, {passive: true});
 
   // ===================== quadro a quadro =====================

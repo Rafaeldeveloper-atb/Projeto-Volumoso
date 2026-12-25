@@ -27,6 +27,8 @@ const eVagas = R => { const v = R.vagas.slice().sort((a, b) => a - b); return v.
 const daVaga = R => R.vagas.length ? ` ${R.vagas.length > 1 ? 'das' : 'da'} ${eVagas(R)}` : '';
 const paraVaga = R => R.vagas.length ? ` para ${R.vagas.length > 1 ? 'as' : 'a'} ${eVagas(R)}` : '';
 const whereOf = c => c.rua === 0 ? `XPT · ${SIDE[c.side]}` : `${{r: 'Rua', i: 'Ilhota da rua', s: 'Sombra da rua'}[c.area]} ${c.rua} · ${SIDE[c.side]}`;
+/** De onde a gaiola saiu: "da Rua 3 · Lado A", "da Sombra da rua 3 · Lado A", "do XPT · Lado B". */
+const daOnde = c => (c.rua === 0 ? 'do ' : 'da ') + whereOf(c);
 function ruaInfo(side, r) {
   const g = G[side][r - 1], cells = Array.from({length: 18}, () => []), ilh = Array.from({length: 5}, () => []), som = [];
   for (const c of S.cages) if (c.st === 'arm' && c.side === side && c.rua === r) (c.area === 'r' ? cells[c.pos] : c.area === 'i' ? ilh[c.pos] : som).push(c);

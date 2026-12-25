@@ -1,7 +1,7 @@
 // Painel · navegação: onde o gestor está (início, lado, rua, XPT, rota, sombra, falta expedir), a câmera de cada lugar, o caminho no topo e o endereço (#lado-b...).
 'use strict';
 // ================= navegação =================
-let st = {v: 'home'}, camT = 0, nav = 0;                    // nav: conta as mudanças de lugar (um efeito atrasado não toca no lugar errado)
+let st = {v: 'home'}, camT = 0, nav = 0;                    // nav: conta as mudanças de lugar (um efeito atrasado não toca no lugar errado). st.todas: a pessoa veio de Vagas atrás do que falta da rota: a câmera mostra as da rua e as da sombra, e elas piscam
 const curSide = () => st.side || (st.code && (routes().get(st.code) || {}).side) || '';
 const viewList = R => st.v === 'som' ? R.som : (R.inRua.length ? R.inRua : R.som);
 const temNoXpt = sd => S.cages.some(c => c.st === 'arm' && !c.rua && (!sd || c.side === sd));
@@ -14,7 +14,7 @@ function camRect() {
     if (R.rua === 0) return [union(R.N ? [...viewList(R).map(slotOf), G.xpt[R.side].head] : [G.xpt[R.side].area]), 2.6];
     const g = G[R.side][R.rua - 1];
     if (!R.N) return [union([g.head, g.block]), 4.2];
-    const bs = viewList(R).map(slotOf);
+    const bs = (st.todas ? R.arm : viewList(R)).map(slotOf);
     return [union(st.v === 'som' ? [...bs, ...R.inRua.map(slotOf), g.head] : [...bs, g.head]), 2.5];
   }
   return null;
@@ -34,8 +34,8 @@ function camera() {
 }
 const hashOf = () => !$('#tudo').hidden ? 'ver-tudo' : st.v === 'home' ? '' : st.v === 'falta' ? 'falta-expedir' : st.v === 'xpt' || (st.code && (routes().get(st.code) || {}).rua === 0) ? (curSide() === 'A' ? 'xpt-a' : 'xpt-b') : curSide() === 'A' ? 'lado-a' : 'lado-b';
 function syncHash() { const want = hashOf(); if (location.hash.slice(1) !== want) history.replaceState(null, '', want ? '#' + want : location.pathname + location.search); }
-/** O lugar da tela mudou sem ninguém tocar: o endereço e a câmera acompanham. */
-function irJunto() { syncHash(); requestAnimationFrame(() => requestAnimationFrame(camera)); }
+/** O lugar da tela mudou sem ninguém tocar: o endereço e a câmera acompanham. Com a câmera do 4D numa saída dada aqui, ela vai quando a gaiola for embora. */
+function irJunto() { syncHash(); if (!MAPA4D.comSaida()) requestAnimationFrame(() => requestAnimationFrame(camera)); }
 const ruaAberta = () => { const R = ehRota(st) && routes().get(st.code); return R ? R.side + R.rua : ''; };
 function go(ns) {
   if ((ns.v === 'route' || ns.v === 'som') && !routes().get(ns.code)) return;
@@ -68,8 +68,8 @@ function abrirMapa() {
   const n = nav;
   aposCamera(() => { stage.classList.remove('intro'); if (n === nav && st.v === 'side') feixe([G.zone[st.side]], 12, gaiolasDoLado(st.side)); }, 2200);
 }
-// O caminho de volta. Um lugar lembra de onde foi aberto (volta) quando veio de dentro do "Ver no mapa", ou quando é uma rota aberta numa rua: a
-// gaiola pode estar fora do lugar, e o Voltar tem de devolver à rua em que a pessoa estava.
+// O caminho de volta. Um lugar lembra de onde foi aberto (volta) quando veio de dentro do "Ver no mapa" ou da janela Vagas, ou quando é uma rota
+// aberta numa rua: a gaiola pode estar fora do lugar, e o Voltar tem de devolver à rua em que a pessoa estava.
 const mesmoLugar = (a, b) => a.v === b.v && a.side === b.side && a.r === b.r && a.code === b.code, ehRota = v => v.v === 'route' || v.v === 'som';
 const veioDaFalta = v => !!v && (v.v === 'falta' || veioDaFalta(v.volta));
 function caminho(ns) {
@@ -89,7 +89,7 @@ function abrirGaiola(c, abre = abrirLugar, code = st.code && c.r.includes(st.cod
   selId = c.id; if (mesmoLugar(st, ns)) renderPanel(); else abre(ns, c.side);
 }
 function back() {
-  const v = ondeVoltar(st.volta); if (st.v === 'falta') voltarDaFalta(); else if (v) go(v);
+  const v = ondeVoltar(st.volta); if (st.v === 'falta') voltarDaFalta(); else if (v) { go(v); if (v.abre === 'vagas') abrirVagas(); }      // abre: a janela de onde a pessoa veio
   else if (st.v === 'som') go({v: 'route', code: st.code});
   else if (st.v === 'route') { const R = routes().get(st.code); go(!R ? {v: 'home'} : R.rua === 0 ? {v: 'xpt', side: R.side} : {v: 'rua', side: R.side, r: R.rua}); }
   else if (st.v === 'rua') go({v: 'side', side: st.side}); else go({v: 'home'});

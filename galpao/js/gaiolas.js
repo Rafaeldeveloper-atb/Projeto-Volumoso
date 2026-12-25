@@ -290,7 +290,7 @@ V3.modulo('gaiolas', V3 => {
     for (let i = ondas.length - 1; i >= 0; i--) { const o = ondas[i], k = (agora - o.t0) / 1000; if (k >= 1) { cena.remove(o.m); o.m.material.dispose(); ondas.splice(i, 1); continue; } o.m.scale.setScalar(1 + k * 1.5); o.m.material.opacity = 0.9 * (1 - k); }
     if (andam.size) {
       const quietas = [...andam].filter(g => agora - g.vt > 700 || lista[g.i] !== g); if (quietas.length === andam.size || (quietas.length > 20 && agora - varreu > 4000)) { varreu = agora; quietas.forEach(parar); }
-      if (quietas.length < andam.size) { V3.sombraViva(); if (![...andam].every(g => g.calma)) V3.fluidez.acordar(0.6); }      // calma: quem anda é do cenário, e o galpão continua no ritmo de descanso
+      if (quietas.length < andam.size) { V3.sombraViva(); if (![...andam].every(g => g.calma)) V3.fluidez.encenar(0.6); }      // calma: quem anda é do cenário, e o galpão continua no ritmo de descanso
     }
     if (sujo) { sujo = false; usar(); } if (refazer) arrumar();
     if (quadrosSujos.size) mandarFolhas();

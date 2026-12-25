@@ -1,5 +1,6 @@
-// O que acontece em volta das ruas do Galpão 4D, sem bip nenhum. Cada parte roda sozinha: node telas/entorno.test.js [veiculos goleiro reprocesso vez areas parada palete etiqueta horas]
+// O que acontece em volta das ruas do Galpão 4D, sem bip nenhum. Cada parte roda sozinha: node telas/entorno.test.js [veiculos pedestres goleiro reprocesso vez areas parada palete etiqueta horas]
 //   veiculos     um por vez, na ordem, entram pela ENTRADA DE VEÍCULOS, dobram à direita de quem dirige e somem na passagem, sem encostar em nada
+//   pedestres    a faixa verde sai reta pelos dois lados, sem parede no caminho; quem anda por ela só some lá fora, e ninguém atravessa ninguém
 //   goleiro      o PS vai até o goleiro, os dois conversam de frente um para o outro e voltam para o posto
 //   reprocesso   alguém leva a gaiola do reprocesso até a bancada do Flow e a traz de volta, sem atravessar nada, e parada no meio ela volta ao lugar
 //   vez          com gaiolas saindo das 14 ruas, o reprocesso dá a vez: ninguém se encosta e ninguém fica preso
@@ -89,6 +90,27 @@ PARTES.veiculos = async () => {
   pg = await g.pagina({passo: true, tam: {width: 480, height: 270}, busca: Object.assign({painel: 1}, LEVE)}); const painel = await pg.evaluate(async () => { V3.cena.visible = false; let veio = null; for (let i = 0; i < 40 && !veio; i++) { await V3.adiantar(0.5, 0.25); const t = V3.veiculos.tipos.find(t => t.g.visible); if (t) veio = t.nome; } return {veio, erros: V3.erros, ocupado: V3.cenas.ocupado()}; });
   chk('veículos: também chegam no mapa do painel, sem ocupar a vez das cenas do bip', painel.veio === 'caminhão' && !painel.erros.length && !painel.ocupado, painel); await pg.context().close();
   chk('veículos: nenhum erro nem aviso no console', g.sujeira.length === 0, g.sujeira); await g.fechar();
+};
+
+PARTES.pedestres = async () => {
+  const g = await abrirGalpao(), pg = await g.pagina({passo: true, tam: {width: 320, height: 200}, busca: Object.assign({vista: 'geral', semui: 1}, LEVE)});
+  const r = await pg.evaluate(async () => {
+    const {X0, X1} = V3.CASA, raio = new THREE.Raycaster(), alvos = [], r = {bate: [], parede: 0, zmin: 99, zmax: 0, perto: 99, sumiuDentro: 0, saiuPor: {esquerda: 0, direita: 0}, quem: 0}; raio.camera = V3.cam; raio.far = 3.7; V3.cena.updateMatrixWorld(true);
+    V3.cena.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && o.material.visible !== false && !/pessoas|veu|luzes|chao/.test(o.name)) alvos.push(o); });
+    /** Alguma coisa atravessada na linha da parede, vindo de 3 passos lá fora? */
+    const tapado = (lado, y, z) => { raio.ray.origin.set((lado < 0 ? X0 : X1) + lado * 3, y, z); raio.ray.direction.set(-lado, 0, 0); const b = raio.intersectObjects(alvos, false)[0]; return b ? b.object.name + ' a ' + b.distance.toFixed(1) : ''; };
+    for (const lado of [-1, 1]) for (const y of [1, 2.5, 4]) for (const z of [42.9, 43.74, 44.4, 45.1, 45.7]) { const b = tapado(lado, y, z); if (b) r.bate.push(['faixa', lado, y, z, b]); }      // as duas pontas da área segura
+    for (const y of [1, 2.5, 4]) for (const v of [112, 140, 170, 200, 230]) { const b = tapado(1, y, V3.pz(v)); if (b) r.bate.push(['quina', y, v, b]); }      // a quina do recebimento, ao lado da Doca 5
+    for (const lado of [-1, 1]) if (tapado(lado, 2.5, V3.pz(800))) r.parede++;      // e onde há parede, o raio bate
+    V3.cena.visible = false; await V3.adiantar(3, 0.1); const antes = new Map(), viu = new Set();
+    V3.animar(() => {
+      const l = V3.pessoas.filter(p => !p.some && p.z > 42.5 && Math.abs(Math.cos(p.ry)) < 0.4); for (const p of l) { viu.add(p.i + ' ' + Math.sign(Math.sin(p.ry))); r.zmin = Math.min(r.zmin, p.z); r.zmax = Math.max(r.zmax, p.z); if (p.vulto < 0.95 && p.x > X0 + 0.5 && p.x < X1 - 0.5) r.sumiuDentro++; for (const q of l) if (q !== p && Math.abs(q.z - p.z) < 0.5) r.perto = Math.min(r.perto, Math.abs(q.x - p.x)); }
+      for (const [p, x] of antes) if (!l.includes(p) && (x < X0 || x > X1)) r.saiuPor[x < X0 ? 'esquerda' : 'direita']++; antes.clear(); for (const p of l) antes.set(p, p.x);
+    }, true);
+    await V3.adiantar(240, 0.05); r.quem = viu.size; return Object.assign(r, {erros: V3.erros});
+  });
+  chk('pedestres: a área segura sai reta pelos dois lados, e a quina do recebimento está aberta: nenhuma parede no caminho', !r.bate.length && r.parede === 2, r); chk('pedestres: quatro minutos na linha deles, sem pisar no corredor das gaiolas', r.zmin > 43.5 && r.zmax < 45.4, r);
+  chk('pedestres: quem anda pela faixa só some e só aparece do lado de fora', r.sumiuDentro === 0 && r.saiuPor.esquerda > 0 && r.saiuPor.direita > 0, r); chk('pedestres: ninguém passa por dentro de ninguém', r.perto > 1.2, r); chk('pedestres: nenhum erro', !r.erros.length && !g.sujeira.length, [r.erros, g.sujeira]); await g.fechar();
 };
 
 PARTES.goleiro = async () => {
